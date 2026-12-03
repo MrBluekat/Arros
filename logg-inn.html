@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arros – Logg inn</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
+    <div class="topbar-spacer"></div>
+    <div data-theme-picker></div>
+  </header>
+
+  <main class="auth-wrap">
+    <div class="panel auth-box">
+
+      <!-- Innlogging / registrering -->
+      <div id="view-main">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-login" aria-selected="true" type="button">Logg inn</button>
+          <button role="tab" id="tab-register" aria-selected="false" type="button">Opprett konto</button>
+        </div>
+        <div class="panel-body">
+          <div id="main-notice" class="notice hidden"></div>
+
+          <button class="google-btn" type="button" id="google-btn">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            <span id="google-label">Fortsett med Google</span>
+          </button>
+          <div class="divider">eller med e-post</div>
+
+          <!-- Logg inn -->
+          <form id="form-login" novalidate>
+            <div class="field">
+              <label for="li-email">E-post</label>
+              <input id="li-email" type="email" autocomplete="email" required>
+            </div>
+            <div class="field">
+              <label for="li-pw">Passord</label>
+              <input id="li-pw" type="password" autocomplete="current-password" required>
+            </div>
+            <button class="primary block" type="submit">Logg inn</button>
+            <div id="li-error" class="error-text"></div>
+            <div id="li-resend" class="hidden small">
+              Fikk du ikke e-posten? <button type="button" class="linkish" id="resend-btn">Send bekreftelse på nytt</button>
+            </div>
+            <p class="small" style="text-align:center;margin:0.8rem 0 0">
+              <button type="button" class="linkish" id="forgot-link">Glemt passord?</button>
+            </p>
+          </form>
+
+          <!-- Registrering -->
+          <form id="form-register" class="hidden" novalidate>
+            <div class="field">
+              <label for="re-name">Fullt navn</label>
+              <input id="re-name" autocomplete="name" required>
+            </div>
+            <div class="field">
+              <label for="re-org">Organisasjon / arrangør <span class="small">(valgfritt)</span></label>
+              <input id="re-org" autocomplete="organization">
+            </div>
+            <div class="field">
+              <label for="re-email">E-post</label>
+              <input id="re-email" type="email" autocomplete="email" required>
+            </div>
+            <div class="field">
+              <label for="re-pw">Passord <span class="small">(minst 10 tegn)</span></label>
+              <input id="re-pw" type="password" autocomplete="new-password" minlength="10" required>
+              <div class="pw-meter"><span id="pw-bar"></span></div>
+            </div>
+            <div class="field">
+              <label for="re-pw2">Gjenta passord</label>
+              <input id="re-pw2" type="password" autocomplete="new-password" required>
+            </div>
+            <button class="primary block" type="submit">Opprett konto</button>
+            <div id="re-error" class="error-text"></div>
+            <p class="small" style="margin:0.6rem 0 0">Du får en e-post med en lenke for å bekrefte adressen før du kan logge inn.</p>
+          </form>
+        </div>
+      </div>
+
+      <!-- Sjekk e-posten -->
+      <div id="view-check" class="panel-body hidden">
+        <h1>Sjekk e-posten din</h1>
+        <p class="intro">Hvis adressen kan brukes, har vi sendt en bekreftelseslenke til <strong id="check-email"></strong>. Klikk på lenken for å aktivere kontoen. Sjekk også søppelpost.</p>
+        <button class="block" type="button" data-show="main">Tilbake til innlogging</button>
+      </div>
+
+      <!-- Glemt passord -->
+      <form id="view-forgot" class="panel-body hidden" novalidate>
+        <h1>Glemt passord</h1>
+        <p class="intro">Skriv inn e-postadressen din, så sender vi en lenke for å lage nytt passord.</p>
+        <div class="field">
+          <label for="fo-email">E-post</label>
+          <input id="fo-email" type="email" autocomplete="email" required>
+        </div>
+        <button class="primary block" type="submit">Send lenke</button>
+        <div id="fo-msg" class="error-text"></div>
+        <p class="small" style="text-align:center;margin:0.8rem 0 0"><button type="button" class="linkish" data-show="main">Tilbake</button></p>
+      </form>
+
+      <!-- Nytt passord (etter lenke fra e-post) -->
+      <form id="view-reset" class="panel-body hidden" novalidate>
+        <h1>Lag nytt passord</h1>
+        <p class="intro">Velg et nytt passord på minst 10 tegn.</p>
+        <div class="field">
+          <label for="rs-pw">Nytt passord</label>
+          <input id="rs-pw" type="password" autocomplete="new-password" minlength="10" required>
+        </div>
+        <div class="field">
+          <label for="rs-pw2">Gjenta passord</label>
+          <input id="rs-pw2" type="password" autocomplete="new-password" required>
+        </div>
+        <button class="primary block" type="submit">Lagre passord</button>
+        <div id="rs-error" class="error-text"></div>
+      </form>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const MIN_PW = 10;
+
+    function show(view) {
+      ["main", "check", "forgot", "reset"].forEach((v) => $("view-" + v).classList.toggle("hidden", v !== view));
+    }
+    document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => show(b.dataset.show)));
+
+    function tab(which) {
+      const reg = which === "register";
+      $("tab-login").setAttribute("aria-selected", String(!reg));
+      $("tab-register").setAttribute("aria-selected", String(reg));
+      $("form-login").classList.toggle("hidden", reg);
+      $("form-register").classList.toggle("hidden", !reg);
+      $("google-label").textContent = reg ? "Registrer med Google" : "Fortsett med Google";
+      history.replaceState(null, "", reg ? "#registrer" : location.pathname);
+    }
+    $("tab-login").onclick = () => tab("login");
+    $("tab-register").onclick = () => tab("register");
+    if (location.hash === "#registrer") tab("register");
+
+    function notice(text, kind = "") {
+      const n = $("main-notice");
+      n.className = "notice " + kind;
+      n.textContent = text;
+    }
+
+    function busy(form, on) {
+      form.querySelectorAll("button[type=submit]").forEach((b) => (b.disabled = on));
+    }
+
+    // ---------- Google ----------
+    $("google-btn").onclick = async () => {
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: Auth.url("panel.html") },
+      });
+      if (error) notice(Auth.message(error), "error");
+    };
+
+    // ---------- Logg inn ----------
+    $("form-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      $("li-error").textContent = "";
+      $("li-resend").classList.add("hidden");
+      const email = $("li-email").value.trim();
+      const password = $("li-pw").value;
+      if (!email || !password) { $("li-error").textContent = "Fyll inn e-post og passord."; return; }
+      busy(f, true);
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      busy(f, false);
+      if (error) {
+        $("li-error").textContent = Auth.message(error);
+        if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message)) $("li-resend").classList.remove("hidden");
+        return;
+      }
+      location.replace(Auth.url("panel.html"));
+    });
+
+    $("resend-btn").onclick = async () => {
+      const email = $("li-email").value.trim();
+      const { error } = await sb.auth.resend({
+        type: "signup", email,
+        options: { emailRedirectTo: Auth.url("logg-inn.html") + "?bekreftet=1" },
+      });
+      $("li-error").textContent = error ? Auth.message(error) : "";
+      if (!error) notice("Ny bekreftelseslenke er sendt hvis adressen har en ubekreftet konto.", "success");
+    };
+
+    // ---------- Registrering ----------
+    function strength(pw) {
+      let s = 0;
+      if (pw.length >= MIN_PW) s++;
+      if (pw.length >= 14) s++;
+      if (/[a-zæøå]/.test(pw) && /[A-ZÆØÅ]/.test(pw)) s++;
+      if (/\d/.test(pw)) s++;
+      if (/[^A-Za-z0-9æøåÆØÅ]/.test(pw)) s++;
+      return s;
+    }
+    $("re-pw").addEventListener("input", (e) => {
+      const s = strength(e.target.value);
+      const bar = $("pw-bar");
+      bar.style.width = (s / 5) * 100 + "%";
+      bar.style.background = s <= 1 ? "var(--danger)" : s <= 3 ? "var(--warn)" : "var(--success)";
+    });
+
+    $("form-register").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const err = $("re-error");
+      err.textContent = "";
+      const full_name = $("re-name").value.trim();
+      const organization = $("re-org").value.trim();
+      const email = $("re-email").value.trim();
+      const pw = $("re-pw").value;
+      if (!full_name) return (err.textContent = "Skriv inn navnet ditt.");
+      if (!/^\S+@\S+\.\S+$/.test(email)) return (err.textContent = "Skriv inn en gyldig e-postadresse.");
+      if (pw.length < MIN_PW) return (err.textContent = `Passordet må ha minst ${MIN_PW} tegn.`);
+      if (pw !== $("re-pw2").value) return (err.textContent = "Passordene er ikke like.");
+
+      busy(f, true);
+      const { error } = await sb.auth.signUp({
+        email,
+        password: pw,
+        options: {
+          data: { full_name, organization: organization || null },
+          emailRedirectTo: Auth.url("logg-inn.html") + "?bekreftet=1",
+        },
+      });
+      busy(f, false);
+      // Av sikkerhetshensyn viser vi samme beskjed om adressen allerede er i bruk,
+      // så ingen kan bruke skjemaet til å sjekke hvem som har konto.
+      if (error && error.code !== "user_already_exists") { err.textContent = Auth.message(error); return; }
+      $("check-email").textContent = email;
+      f.reset();
+      $("pw-bar").style.width = 0;
+      show("check");
+    });
+
+    // ---------- Glemt / nytt passord ----------
+    $("forgot-link").onclick = () => { $("fo-email").value = $("li-email").value; show("forgot"); };
+
+    $("view-forgot").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = $("fo-email").value.trim();
+      const msg = $("fo-msg");
+      if (!email) { msg.className = "error-text"; msg.textContent = "Skriv inn e-postadressen."; return; }
+      busy(e.target, true);
+      const { error } = await sb.auth.resetPasswordForEmail(email, {
+        redirectTo: Auth.url("logg-inn.html") + "?modus=nytt-passord",
+      });
+      busy(e.target, false);
+      msg.className = error ? "error-text" : "ok-text";
+      msg.textContent = error ? Auth.message(error) : "Hvis adressen har en konto, er en lenke på vei. Sjekk innboksen.";
+    });
+
+    $("view-reset").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = $("rs-pw").value;
+      const err = $("rs-error");
+      if (pw.length < MIN_PW) return (err.textContent = `Passordet må ha minst ${MIN_PW} tegn.`);
+      if (pw !== $("rs-pw2").value) return (err.textContent = "Passordene er ikke like.");
+      busy(e.target, true);
+      const { error } = await sb.auth.updateUser({ password: pw });
+      busy(e.target, false);
+      if (error) return (err.textContent = Auth.message(error));
+      location.replace(Auth.url("panel.html"));
+    });
+
+    // ---------- Oppstart: håndter lenker fra e-post ----------
+    (async () => {
+      const urlError = params.get("error_description") || new URLSearchParams(location.hash.slice(1)).get("error_description");
+      const session = await Auth.session();
+
+      if (params.get("modus") === "nytt-passord") {
+        if (session) { show("reset"); return; }
+        notice("Lenken for nytt passord er ugyldig eller utløpt. Be om en ny.", "error");
+        return;
+      }
+      if (session) { location.replace(Auth.url("panel.html")); return; }
+      if (params.get("bekreftet") === "1") {
+        notice("E-postadressen er bekreftet. Logg inn for å fortsette.", "success");
+        history.replaceState(null, "", location.pathname);
+      } else if (urlError) {
+        notice("Lenken fungerte ikke: " + urlError.replace(/\+/g, " "), "error");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arros – ROS-analyse for arrangementer</title>
+<meta name="description" content="Arros lager ROS-analyser for arrangementer med hjelp av AI. Beskriv arrangementet, svar på noen spørsmål, og få en strukturert risiko- og sårbarhetsanalyse.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros <span class="tag hide-sm">– ROS for arrangementer</span></a>
+    <div class="topbar-spacer"></div>
+    <div data-theme-picker></div>
+    <a class="btn ghost" href="logg-inn.html" id="nav-login">Logg inn</a>
+    <a class="btn primary" href="logg-inn.html#registrer" id="nav-register">Kom i gang</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">Risiko- og sårbarhetsanalyse</div>
+          <h1>ROS-analysen for arrangementet ditt, <em>på minutter</em>, ikke dager.</h1>
+          <p class="lead">Beskriv arrangementet, svar på noen målrettede oppfølgingsspørsmål, og Arros setter opp en strukturert ROS-analyse med risikomatrise og tiltak, klar til å gjennomgå og dele.</p>
+          <div class="row">
+            <a class="btn primary lg" href="logg-inn.html#registrer">Opprett konto</a>
+            <a class="btn lg" href="#slik-fungerer-det">Slik fungerer det</a>
+          </div>
+        </div>
+
+        <div class="panel matrix-card" aria-label="Eksempel på risikomatrise">
+          <div class="panel-head"><span>Risikomatrise</span><span class="badge accent mono">EKSEMPEL</span></div>
+          <div class="matrix" id="matrix"></div>
+          <div class="matrix-legend small mono"><span>Konsekvens →</span><span>↑ Sannsynlighet</span></div>
+          <ul class="risk-list">
+            <li><span class="mono">R-03</span> Trengsel ved hovedscene <span class="badge warn">Middels</span></li>
+            <li><span class="mono">R-07</span> Kraftig vind under opprigg <span class="badge" style="color:var(--danger);border-color:var(--danger)">Høy</span></li>
+            <li><span class="mono">R-11</span> Bortkommet barn <span class="badge success">Lav</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="block-section" id="slik-fungerer-det">
+      <div class="container">
+        <h2>Slik fungerer det</h2>
+        <p class="sub">Arros bygger på en fast ROS-mal og stiller deg de spørsmålene en erfaren sikkerhetsansvarlig ville stilt.</p>
+        <div class="steps">
+          <div class="panel step"><div class="num">01</div><h3>Beskriv arrangementet</h3><p>Type arrangement, sted, publikumstall, tidspunkt og hva som skjer på området.</p></div>
+          <div class="panel step"><div class="num">02</div><h3>Svar på oppfølgingsspørsmål</h3><p>Arros spør om det som faktisk påvirker risikoen: adkomst, servering, vær, beredskap og mer.</p></div>
+          <div class="panel step"><div class="num">03</div><h3>Få ferdig ROS-analyse</h3><p>Uønskede hendelser, sannsynlighet, konsekvens og forslag til tiltak, samlet i én analyse.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block-section">
+      <div class="container">
+        <h2>Laget for arrangører</h2>
+        <p class="sub">Fra den lille konserten til den store festivalen. Arros er laget av folk med lang erfaring fra norske arrangementer.</p>
+        <div class="features">
+          <div class="panel feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
+            <div><h3>Risikomatrise</h3><p>Hver hendelse plasseres etter sannsynlighet og konsekvens, så du ser hva som må prioriteres.</p></div>
+          </div>
+          <div class="panel feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+            <div><h3>Konkrete tiltak</h3><p>Forslag til forebyggende og skadebegrensende tiltak, med ansvar som du fyller inn.</p></div>
+          </div>
+          <div class="panel feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg></div>
+            <div><h3>Fast metodikk</h3><p>Samme mal hver gang gir analyser som er enkle å sammenligne og gjennomgå.</p></div>
+          </div>
+          <div class="panel feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></div>
+            <div><h3>Klar til å dele</h3><p>Ferdig analyse du kan gjennomgå med samarbeidspartnere, kommune og nødetater.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="container">
+        <h2>Klar for neste arrangement?</h2>
+        <p>Opprett en konto og se et eksempel på en ferdig ROS-analyse.</p>
+        <a class="btn primary lg" href="logg-inn.html#registrer">Opprett konto</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© <span id="year"></span> Arros</span>
+      <span>ROS-analysen er et beslutningsstøtteverktøy. Arrangøren har alltid ansvaret for sikkerheten.</span>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+
+    // Risikomatrise: 5x5, sannsynlighet (rad) x konsekvens (kolonne)
+    const m = document.getElementById("matrix");
+    const marks = { "3-3": "R-03", "4-4": "R-07", "1-4": "R-11" };
+    let html = "";
+    for (let p = 5; p >= 1; p--) {
+      html += `<div class="axis">${p}</div>`;
+      for (let k = 1; k <= 5; k++) {
+        const score = p * k;
+        const cls = score >= 12 ? "r3" : score >= 5 ? "r2" : "r1";
+        const mark = marks[`${p}-${k}`];
+        html += `<div class="cell ${cls}">${mark ? `<span class="dot">${mark.slice(2)}</span>` : ""}</div>`;
+      }
+    }
+    html += `<div></div>` + [1, 2, 3, 4, 5].map((k) => `<div class="axis">${k}</div>`).join("");
+    m.innerHTML = html;
+
+    // Innlogget? Bytt knappene i toppen til "Kontrollpanel".
+    Auth.session().then((s) => {
+      if (!s) return;
+      document.getElementById("nav-login").classList.add("hidden");
+      const r = document.getElementById("nav-register");
+      r.textContent = "Kontrollpanel";
+      r.href = "panel.html";
+    });
+  </script>
+</body>
+</html>

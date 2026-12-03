@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arros – Kontrollpanel</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css">
+<style>body.loading main { visibility: hidden; }</style>
+</head>
+<body class="loading">
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
+    <div class="topbar-spacer"></div>
+    <div class="userinfo hide-sm"><strong id="user-name"></strong><span id="user-org"></span></div>
+    <div data-theme-picker></div>
+    <button class="ghost" type="button" id="logout-btn">Logg ut</button>
+  </header>
+
+  <main class="container dash">
+    <div class="dash-head">
+      <div>
+        <div class="small mono" id="today"></div>
+        <h1 id="greeting">Velkommen</h1>
+      </div>
+      <button class="primary" type="button" data-new-ros>+ Ny ROS-analyse</button>
+    </div>
+
+    <div class="dash-grid">
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-head"><span>Eksempel på ROS-analyse</span><span class="badge accent mono">EKSEMPEL</span></div>
+          <div class="panel-body">
+            <div class="ros-card">
+              <div class="thumb" aria-hidden="true">
+                <i style="opacity:.45"></i><i></i><i></i>
+                <i style="opacity:.18"></i><i style="opacity:.45"></i><i></i>
+                <i style="opacity:.18"></i><i style="opacity:.18"></i><i style="opacity:.45"></i>
+              </div>
+              <div>
+                <h3>Eksempelanalyse: utendørs festival</h3>
+                <div class="meta"><span>Laget med Arros</span><span class="badge warn">Kommer snart</span></div>
+                <p class="small" style="margin:0 0 0.8rem">Her kan du snart se en komplett ROS-analyse laget med Arros, med risikomatrise, uønskede hendelser og tiltak. Slik ser du hva du får før du lager din egen.</p>
+                <button type="button" disabled>Åpne eksempel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>Mine ROS-analyser</span><span class="small mono" id="ros-count">0</span></div>
+          <div class="panel-body">
+            <div class="empty">Du har ingen ROS-analyser ennå.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="new-ros panel">
+          <div class="plus">+</div>
+          <h3>Lag ny ROS-analyse</h3>
+          <p>Beskriv arrangementet, svar på oppfølgingsspørsmål og få en ferdig analyse.</p>
+          <button class="primary block" type="button" data-new-ros>Kom i gang</button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>Konto</span></div>
+          <div class="panel-body">
+            <dl class="kv">
+              <dt>Navn</dt><dd id="acc-name">–</dd>
+              <dt>E-post</dt><dd id="acc-email">–</dd>
+              <dt>Organisasjon</dt><dd id="acc-org">–</dd>
+              <dt>Innlogging</dt><dd id="acc-provider">–</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="pay-dialog">
+    <div class="panel-body">
+      <h2>Kjøp tilgang for å lage ROS-analyser</h2>
+      <p class="muted" style="margin:0 0 1rem">Du må ha kjøpt tilgang før du kan lage en ny ROS-analyse. Betaling er ikke satt opp ennå. Den kommer i neste versjon av Arros.</p>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" id="pay-close">Lukk</button>
+        <button type="button" class="primary" disabled>Gå til betaling</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    (async () => {
+      const user = await Auth.requireUser();
+      if (!user) return;
+      // Fjern ?code= fra adresselinjen etter innlogging med Google
+      if (location.search) history.replaceState(null, "", location.pathname);
+
+      const p = await Auth.loadProfile();
+      await Auth.syncTheme();
+
+      const name = p?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || user.email;
+      const first = name.split(" ")[0];
+      const h = new Date().getHours();
+      const hello = h < 5 ? "God natt" : h < 10 ? "God morgen" : h < 18 ? "Hei" : "God kveld";
+      $("greeting").textContent = `${hello}, ${first}`;
+      $("today").textContent = new Date().toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+      $("user-name").textContent = name;
+      $("user-org").textContent = p?.organization || "";
+      $("acc-name").textContent = name;
+      $("acc-email").textContent = user.email;
+      $("acc-org").textContent = p?.organization || "–";
+      const provider = user.app_metadata?.provider;
+      $("acc-provider").textContent = provider === "google" ? "Google" : "E-post og passord";
+
+      document.body.classList.remove("loading");
+    })();
+
+    $("logout-btn").onclick = () => Auth.logout();
+
+    // Ny ROS krever betalt tilgang – betaling settes opp i neste steg.
+    const dlg = $("pay-dialog");
+    document.querySelectorAll("[data-new-ros]").forEach((b) => b.addEventListener("click", () => dlg.showModal()));
+    $("pay-close").onclick = () => dlg.close();
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+
+    // Logget ut i en annen fane? Send til innlogging.
+    sb.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") location.replace(Auth.url("logg-inn.html"));
+    });
+  </script>
+</body>
+</html>
