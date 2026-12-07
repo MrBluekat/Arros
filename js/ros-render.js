@@ -43,6 +43,14 @@
     const before = counts(hs, false), after = counts(hs, true);
     const storste = (r.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
     const b = r.beredskap || {};
+    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.annen_type || "Arrangement") : e.type;
+    const stedTxt = e.adresse?.tekst || e.sted || "";
+    const res = row.research || {};
+    const resDel = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"]]
+      .filter(([k]) => res[k]?.tekst);
+    const resText = (t) => esc(t).split(/\n+/).map((l) => l.trim()).filter(Boolean)
+      .map((l) => l.startsWith("- ") ? `<li>${l.slice(2)}</li>` : `<p>${l}</p>`).join("")
+      .replace(/(<li>.*?<\/li>)+/gs, (m) => `<ul>${m}</ul>`);
     const periode = e.dato_til && e.dato_til !== e.dato_fra ? `${dato(e.dato_fra)} – ${dato(e.dato_til)}` : dato(e.dato_fra);
 
     // Hendelsestabell uten tiltak
@@ -79,7 +87,7 @@
       <div>
         <div class="small mono">ROS-ANALYSE · UTKAST LAGET MED ARROS</div>
         <h1>${esc(row.title)}</h1>
-        <div class="small">${esc(e.type)} · ${esc(e.sted)} · ${esc(periode)}</div>
+        <div class="small">${esc(typeTxt)} · ${esc(stedTxt)} · ${esc(periode)}</div>
       </div>
       <div class="row no-print">
         <button type="button" onclick="window.print()">Skriv ut / lagre som PDF</button>
@@ -94,15 +102,16 @@
     <section>
       <h2><span class="mono">01</span>Arrangementet</h2>
       <div class="facts">
-        <div class="panel fact"><span class="small">Type</span><strong>${esc(e.type)}</strong></div>
+        <div class="panel fact"><span class="small">Type</span><strong>${esc(typeTxt)}</strong></div>
         <div class="panel fact"><span class="small">Dato</span><strong>${esc(periode)}</strong></div>
-        <div class="panel fact"><span class="small">Sted</span><strong>${esc(e.sted)}</strong></div>
+        <div class="panel fact"><span class="small">Sted</span><strong>${esc(stedTxt)}</strong>${e.adresse?.kommune ? `<div class="small">${esc(e.adresse.kommune)} kommune</div>` : ""}</div>
         <div class="panel fact"><span class="small">Publikum (maks samtidig)</span><strong>${Number(e.publikum || 0).toLocaleString("nb-NO")}</strong></div>
         <div class="panel fact"><span class="small">Miljø</span><strong>${esc(e.miljo)}</strong></div>
         ${e.malgruppe ? `<div class="panel fact"><span class="small">Målgruppe</span><strong>${esc(e.malgruppe)}</strong></div>` : ""}
         ${e.alkohol ? `<div class="panel fact"><span class="small">Alkohol</span><strong>${esc(e.alkohol)}</strong></div>` : ""}
         ${e.befaring ? `<div class="panel fact"><span class="small">Befaring</span><strong>${esc(e.befaring)}</strong></div>` : ""}
       </div>
+      ${e.artister?.length ? `<p class="small" style="margin-top:0.7rem">Artister: ${e.artister.map(esc).join(" · ")}</p>` : ""}
       ${r.omrader?.length ? `<p class="small" style="margin-top:0.7rem">Områder i analysen: ${r.omrader.map(esc).join(" · ")}</p>` : ""}
     </section>
 
@@ -122,8 +131,16 @@
       </div></div>
     </section>
 
+    ${resDel.length ? `<section>
+      <h2><span class="mono">03</span>Research fra nettsøk</h2>
+      <p class="small">Arros har søkt på nettet om ${resDel.map(([, t]) => t.toLowerCase()).join(", ")}. Kontroller opplysningene mot kildene.</p>
+      <div class="two-col">${resDel.map(([k, t]) => `<div class="panel"><div class="panel-body"><h3>${t}</h3>${resText(res[k].tekst)}
+        ${res[k].kilder?.length ? `<p class="small" style="margin-top:0.6rem">Kilder: ${res[k].kilder.filter((c) => /^https?:\/\//i.test(c.url || "")).map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener nofollow">${esc(c.title || c.url)}</a>`).join(" · ")}</p>` : ""}
+      </div></div>`).join("")}</div>
+    </section>` : ""}
+
     <section>
-      <h2><span class="mono">03</span>Risikomatrise</h2>
+      <h2><span class="mono">04</span>Risikomatrise</h2>
       <div class="matrices">
         <div class="panel"><div class="panel-head"><span>Uten tiltak</span><span class="small">${before.rød} røde · ${before.gul} gule · ${before.grønn} grønne</span></div><div class="panel-body">${matrix(hs, false)}</div></div>
         <div class="panel"><div class="panel-head"><span>Etter tiltak (restrisiko)</span><span class="small">${after.rød} røde · ${after.gul} gule · ${after.grønn} grønne</span></div><div class="panel-body">${matrix(hs, true)}</div></div>
@@ -131,7 +148,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">04</span>Uønskede hendelser uten tiltak</h2>
+      <h2><span class="mono">05</span>Uønskede hendelser uten tiltak</h2>
       <p class="small">Iboende risiko før tiltak. S = sannsynlighet, K = konsekvens, R = risiko (S × K).</p>
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Nr</th><th>Hendelse</th><th>Årsak</th><th>Fase / område</th><th>S</th><th>K</th><th>R</th></tr></thead>
@@ -139,7 +156,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">05</span>Tiltak og restrisiko</h2>
+      <h2><span class="mono">06</span>Tiltak og restrisiko</h2>
       <p class="small"><strong>Risikoreduserende tiltak</strong> er forebyggende og senker sannsynligheten. <strong>Konsekvensreduserende tiltak</strong> er skadebegrensende og senker konsekvensen hvis hendelsen likevel skjer.</p>
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Nr</th><th>Hendelse</th><th>Risikoreduserende</th><th>Konsekvensreduserende</th><th>Før</th><th>Etter</th><th>Kommentar</th></tr></thead>
@@ -147,7 +164,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">06</span>Beredskap</h2>
+      <h2><span class="mono">07</span>Beredskap</h2>
       <p class="small">Bygger på DSB kap. 20 «Beredskap for alvorlige hendelser».</p>
       ${roller ? `<div class="table-wrap" style="margin-bottom:1rem"><table class="rt"><thead><tr><th>Rolle</th><th>Oppgave</th></tr></thead><tbody>${roller}</tbody></table></div>` : ""}
       <div class="two-col">
@@ -160,7 +177,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">07</span>Handlingsplan</h2>
+      <h2><span class="mono">08</span>Handlingsplan</h2>
       <p class="small">Fyll inn ansvarlig, frist og status for hvert tiltak (DSB 2.1.10).</p>
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Hendelse</th><th>Tiltak</th><th>Type</th><th>Ansvarlig</th><th>Frist</th><th>Status</th></tr></thead>
@@ -168,7 +185,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">08</span>Forutsetninger, avgrensninger og neste steg</h2>
+      <h2><span class="mono">09</span>Forutsetninger, avgrensninger og neste steg</h2>
       <div class="two-col">
         <div class="panel"><div class="panel-body"><h3>Forutsetninger</h3>${list(r.forutsetninger)}</div></div>
         <div class="panel"><div class="panel-body"><h3>Avgrensninger</h3>${list(r.avgrensninger)}</div></div>
@@ -177,7 +194,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">09</span>Metode og kilder</h2>
+      <h2><span class="mono">10</span>Metode og kilder</h2>
       <div class="panel"><div class="panel-body">
         <p>Analysen følger metodikken i DSBs <em>Veileder for sikkerhet ved store arrangementer</em> (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert.</p>
         <div class="two-col">

@@ -152,7 +152,7 @@
     })();
 
     const STATUS = {
-      sporsmal: ["Venter på svar", "warn"], analyserer: ["Pågår", "accent"], tiltak: ["Pågår", "accent"],
+      research: ["Pågår", "accent"], detaljer: ["Venter på deg", "warn"], sporsmal: ["Venter på svar", "warn"], analyserer: ["Pågår", "accent"], tiltak: ["Pågår", "accent"],
       oppsummerer: ["Pågår", "accent"], ferdig: ["Ferdig", "success"], feil: ["Feil", ""],
     };
     const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -164,7 +164,7 @@
         const [label, cls] = STATUS[r.status] || [r.status, ""];
         const href = r.status === "ferdig" ? "ros.html?id=" + r.id : "ny-ros.html?id=" + r.id;
         const when = new Date(r.created_at).toLocaleDateString("nb-NO", { day: "numeric", month: "short", year: "numeric" });
-        return `<li><a href="${href}"><div><strong>${escH(r.title)}</strong><div class="meta">${escH(r.event?.sted || "")} · laget ${when}</div></div><span class="badge ${cls}">${label}</span></a></li>`;
+        return `<li><a href="${href}"><div><strong>${escH(r.title)}</strong><div class="meta">${escH(r.event?.adresse?.tekst || r.event?.sted || "")} · laget ${when}</div></div><span class="badge ${cls}">${label}</span></a></li>`;
       }).join("") + "</ul>";
     }
 

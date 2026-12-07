@@ -1,6 +1,8 @@
 // Arros – AI-motor for ROS-analyser.
 // Steg (kalles ett om gangen fra nettsiden, slik at hvert kall holder seg godt under tidsgrensen):
-//   opprett    -> sjekker bekreftelse + kreditt, lagrer arrangementet, lager oppfølgingsspørsmål
+//   opprett    -> sjekker bekreftelse + kreditt, lagrer grunnlaget (type, artister, sted, dato)
+//   research   -> nettsøk om artister/arrangementstype, stedet og datoen (parallelt)
+//   detaljer   -> lagrer detaljer om arrangementet og lager oppfølgingsspørsmål
 //   analyser   -> lagrer svar, finner uønskede hendelser UTEN tiltak
 //   tiltak     -> risikoreduserende og konsekvensreduserende tiltak + restrisiko (parallelle bolker)
 //   oppsummer  -> sammendrag, akseptert risikonivå, beredskap
@@ -11,10 +13,11 @@ import {
 } from "./mal.ts";
 
 const MODEL = "claude-sonnet-5-5";
-// USD per million tokens (Sonnet 5.5): input, output, 5-min cache-skriving, cache-treff
-const PRICE = { in: 2, out: 10, cw: 2.5, cr: 0.1 };
+// USD per million tokens (Sonnet 5.5): input, output, 5-min cache-skriving, cache-treff. Nettsøk: per søk.
+const PRICE = { in: 2, out: 10, cw: 2.5, cr: 0.1, search: 0.01 };
 const DISCLAIMER_VERSION = "2026-12-07.2";
 const ALLOWED_ORIGINS = ["https://arros.events", "https://www.arros.events", "https://mrbluekat.github.io"];
+const MILJO = ["Innendørs", "Utendørs", "Under tak / midlertidig konstruksjon"];
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -40,47 +43,83 @@ class HttpError extends Error {
 // ---------------------------------------------------------------------------
 // Claude
 // ---------------------------------------------------------------------------
-type Usage = { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number };
+type Usage = {
+  input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number;
+  server_tool_use?: { web_search_requests?: number };
+};
 
-async function claude(opts: { context: string; prompt: string; tool: any; maxTokens: number }) {
+async function anthropic(body: unknown) {
   if (!ANTHROPIC_KEY) throw new HttpError(503, "AI er ikke satt opp ennå (mangler API-nøkkel).");
-  const body = {
-    model: MODEL,
-    max_tokens: opts.maxTokens,
-    // Fast instruks først, så arrangementet – begge caches, så gjentatte steg blir billigere.
-    system: [
-      { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
-      { type: "text", text: opts.context, cache_control: { type: "ephemeral" } },
-    ],
-    tools: [opts.tool],
-    tool_choice: { type: "tool", name: opts.tool.name },
-    messages: [{ role: "user", content: opts.prompt }],
-  };
   let lastErr = "";
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: {
-        "x-api-key": ANTHROPIC_KEY,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
+      headers: { "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (res.ok) {
-      const data = await res.json();
-      const block = data.content?.find((c: any) => c.type === "tool_use");
-      if (!block) throw new HttpError(502, "AI-svaret manglet strukturert innhold.");
-      if (data.stop_reason === "max_tokens") throw new HttpError(502, "AI-svaret ble for langt. Prøv igjen.");
-      return { input: block.input, usage: data.usage as Usage };
-    }
+    if (res.ok) return await res.json();
     lastErr = `${res.status} ${await res.text()}`;
-    // Prøv igjen ved overbelastning / rate limit
     if (![429, 500, 502, 503, 529].includes(res.status)) break;
     await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
   }
   console.error("Claude-feil", lastErr);
   throw new HttpError(502, "AI-tjenesten svarte ikke som forventet. Prøv igjen om litt.");
+}
+
+const systemBlocks = (context: string) => [
+  // Fast instruks først, så arrangementet – begge caches, så gjentatte steg blir billigere.
+  { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
+  { type: "text", text: context, cache_control: { type: "ephemeral" } },
+];
+
+// Strukturert svar via tvunget verktøykall
+async function claude(opts: { context: string; prompt: string; tool: any; maxTokens: number }) {
+  const data = await anthropic({
+    model: MODEL,
+    max_tokens: opts.maxTokens,
+    system: systemBlocks(opts.context),
+    tools: [opts.tool],
+    tool_choice: { type: "tool", name: opts.tool.name },
+    messages: [{ role: "user", content: opts.prompt }],
+  });
+  const block = data.content?.find((c: any) => c.type === "tool_use");
+  if (!block) throw new HttpError(502, "AI-svaret manglet strukturert innhold.");
+  if (data.stop_reason === "max_tokens") throw new HttpError(502, "AI-svaret ble for langt. Prøv igjen.");
+  return { input: block.input, usage: data.usage as Usage };
+}
+
+// Research med nettsøk. Returnerer tekst + kilder.
+async function research(opts: { context: string; prompt: string; maxSearches: number }) {
+  const messages: any[] = [{ role: "user", content: opts.prompt }];
+  const usages: Usage[] = [];
+  const texts: string[] = [];
+  const kilder = new Map<string, string>();
+  for (let round = 0; round < 4; round++) {
+    const data = await anthropic({
+      model: MODEL,
+      max_tokens: 2500,
+      system: systemBlocks(opts.context),
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: opts.maxSearches, user_location: { type: "approximate", country: "NO", timezone: "Europe/Oslo" } }],
+      messages,
+    });
+    usages.push(data.usage);
+    for (const c of data.content ?? []) {
+      if (c.type === "text" && c.text) {
+        texts.push(c.text);
+        for (const cit of c.citations ?? []) if (cit.url) kilder.set(cit.url, cit.title || cit.url);
+      }
+    }
+    // Lang søkerunde kan bli satt på pause – send svaret tilbake uendret for å fortsette.
+    if (data.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: data.content }); continue; }
+    break;
+  }
+  const tekst = texts.join("").trim();
+  if (!tekst) throw new HttpError(502, "Nettsøket ga ikke noe svar. Prøv igjen.");
+  return {
+    tekst: tekst.slice(0, 6000),
+    kilder: [...kilder].slice(0, 12).map(([url, title]) => ({ url, title: String(title).slice(0, 200) })),
+    usages,
+  };
 }
 
 function addUsage(prev: any, u: Usage) {
@@ -89,10 +128,11 @@ function addUsage(prev: any, u: Usage) {
     output_tokens: (prev?.output_tokens ?? 0) + (u.output_tokens ?? 0),
     cache_write_tokens: (prev?.cache_write_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
     cache_read_tokens: (prev?.cache_read_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+    web_searches: (prev?.web_searches ?? 0) + (u.server_tool_use?.web_search_requests ?? 0),
     calls: (prev?.calls ?? 0) + 1,
   };
   const usd = (p.input_tokens * PRICE.in + p.output_tokens * PRICE.out +
-    p.cache_write_tokens * PRICE.cw + p.cache_read_tokens * PRICE.cr) / 1e6;
+    p.cache_write_tokens * PRICE.cw + p.cache_read_tokens * PRICE.cr) / 1e6 + p.web_searches * PRICE.search;
   return { ...p, cost_usd: Math.round(usd * 10000) / 10000 };
 }
 
@@ -102,61 +142,89 @@ function addUsage(prev: any, u: Usage) {
 const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const num = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : Number(v) || 0);
 const clamp15 = (v: unknown) => Math.min(5, Math.max(1, Math.round(num(v)) || 1));
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+const ukedag = (s: string) => new Date(s + "T12:00:00Z").toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Oslo" });
 
-function cleanEvent(e: any) {
-  if (!e || typeof e !== "object") throw new HttpError(400, "Mangler arrangementsinformasjon.");
+function cleanGrunnlag(g: any) {
+  if (!g || typeof g !== "object") throw new HttpError(400, "Mangler informasjon om arrangementet.");
+  const arrtype = g.arrtype === "Musikkarrangement" ? "Musikkarrangement" : "Annet";
+  const a = g.adresse ?? {};
   const out = {
-    navn: str(e.navn, 150),
-    type: str(e.type, 80),
-    dato_fra: str(e.dato_fra, 20),
-    dato_til: str(e.dato_til, 20),
-    tidspunkt: str(e.tidspunkt, 120),
-    sted: str(e.sted, 200),
-    miljo: str(e.miljo, 30),
-    publikum: Math.max(0, Math.round(num(e.publikum))),
-    malgruppe: str(e.malgruppe, 200),
-    alkohol: str(e.alkohol, 60),
-    elementer: Array.isArray(e.elementer) ? e.elementer.map((x: unknown) => str(x, 60)).filter(Boolean).slice(0, 20) : [],
-    befaring: str(e.befaring, 60),
-    erfaring: str(e.erfaring, 60),
-    organisasjon: str(e.organisasjon, 1000),
-    beskrivelse: str(e.beskrivelse, 4000),
+    navn: str(g.navn, 150),
+    arrtype,
+    annen_type: arrtype === "Annet" ? str(g.annen_type, 150) : "",
+    artister: arrtype === "Musikkarrangement" && Array.isArray(g.artister)
+      ? [...new Set(g.artister.map((x: unknown) => str(x, 100)).filter(Boolean))].slice(0, 40) : [],
+    adresse: {
+      tekst: str(a.tekst, 200), kommune: str(a.kommune, 100), fylke: str(a.fylke, 100),
+      lat: num(a.lat), lon: num(a.lon), kilde: str(a.kilde, 40),
+    },
+    miljo: MILJO.includes(g.miljo) ? g.miljo : "",
+    dato_fra: str(g.dato_fra, 10),
+    dato_til: str(g.dato_til, 10) || str(g.dato_fra, 10),
+    tidspunkt: str(g.tidspunkt, 120),
   };
-  for (const f of ["navn", "type", "sted", "miljo", "beskrivelse"] as const) {
-    if (!out[f]) throw new HttpError(400, `Feltet «${f}» må fylles ut.`);
-  }
+  if (!out.navn) throw new HttpError(400, "Gi arrangementet et navn.");
+  if (arrtype === "Annet" && !out.annen_type) throw new HttpError(400, "Beskriv hva slags arrangement det er.");
+  if (arrtype === "Musikkarrangement" && !out.artister.length) throw new HttpError(400, "Legg inn minst én artist.");
+  if (!out.adresse.tekst || !out.adresse.lat || !out.adresse.lon) throw new HttpError(400, "Velg en gjenkjent adresse eller et sted fra listen.");
+  if (!out.miljo) throw new HttpError(400, "Velg om arrangementet er innendørs, utendørs eller under tak.");
+  if (!isDate(out.dato_fra) || !isDate(out.dato_til) || out.dato_til < out.dato_fra) throw new HttpError(400, "Sjekk datoene.");
+  return out;
+}
+
+function cleanDetaljer(d: any) {
+  if (!d || typeof d !== "object") throw new HttpError(400, "Mangler detaljer.");
+  const out = {
+    publikum: Math.max(0, Math.round(num(d.publikum))),
+    malgruppe: str(d.malgruppe, 200),
+    alkohol: str(d.alkohol, 60),
+    elementer: Array.isArray(d.elementer) ? d.elementer.map((x: unknown) => str(x, 60)).filter(Boolean).slice(0, 20) : [],
+    befaring: str(d.befaring, 60),
+    erfaring: str(d.erfaring, 60),
+    organisasjon: str(d.organisasjon, 1000),
+    beskrivelse: str(d.beskrivelse, 4000),
+  };
   if (out.publikum < 1) throw new HttpError(400, "Oppgi forventet antall publikum.");
+  if (out.beskrivelse.length < 20) throw new HttpError(400, "Beskriv arrangementet litt mer.");
   return out;
 }
 
 function eventContext(row: any) {
   const e = row.event;
-  const lines = [
+  const type = e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : `Annet: ${e.annen_type}`;
+  const lines: (string | false | undefined)[] = [
     "## Arrangementet som skal analyseres",
     `Navn: ${e.navn}`,
-    `Type: ${e.type}`,
-    `Dato: ${e.dato_fra}${e.dato_til && e.dato_til !== e.dato_fra ? " – " + e.dato_til : ""}`,
-    e.tidspunkt && `Tidspunkt / åpningstider: ${e.tidspunkt}`,
-    `Sted: ${e.sted}`,
+    `Type: ${type}`,
+    e.artister?.length && `Artister: ${e.artister.join(", ")}`,
+    `Sted: ${e.adresse.tekst}${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""} (lat ${e.adresse.lat.toFixed(4)}, lon ${e.adresse.lon.toFixed(4)})`,
     `Innendørs/utendørs: ${e.miljo}`,
-    `Forventet publikum (maks samtidig): ${e.publikum}`,
+    `Dato: ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""}`,
+    e.tidspunkt && `Tidspunkt / åpningstider: ${e.tidspunkt}`,
+    e.publikum && `Forventet publikum (maks samtidig): ${e.publikum}`,
     e.malgruppe && `Målgruppe / alder: ${e.malgruppe}`,
     e.alkohol && `Alkohol: ${e.alkohol}`,
     e.elementer?.length && `Elementer på arrangementet: ${e.elementer.join(", ")}`,
     e.befaring && `Befaring av stedet: ${e.befaring}`,
     e.erfaring && `Gjennomført tidligere: ${e.erfaring}`,
     e.organisasjon && `Sikkerhetsorganisasjon (oppgitt av arrangør): ${e.organisasjon}`,
-    "",
-    "Beskrivelse fra arrangøren:",
-    e.beskrivelse,
-  ].filter((l) => l !== false && l !== undefined && l !== "");
+    e.beskrivelse && "\nBeskrivelse fra arrangøren:\n" + e.beskrivelse,
+  ];
+  const out = lines.filter(Boolean) as string[];
+  const r = row.research ?? {};
+  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"]];
+  if (deler.some(([k]) => r[k]?.tekst)) {
+    out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
+    for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
+  }
   const qs = row.questions ?? [];
   const as = row.answers ?? {};
-  if (qs.length) {
-    lines.push("", "## Svar på oppfølgingsspørsmål");
-    for (const q of qs) lines.push(`- ${q.tekst}\n  Svar: ${str(as[q.id], 1000) || "(ikke besvart)"}`);
+  if (qs.length && row.answers) {
+    out.push("", "## Svar på oppfølgingsspørsmål");
+    for (const q of qs) out.push(`- ${q.tekst}\n  Svar: ${str(as[q.id], 1000) || "(ikke besvart)"}`);
   }
-  return lines.join("\n");
+  return out.join("\n");
 }
 
 async function getRow(id: string, userId: string) {
@@ -175,11 +243,37 @@ function expectStatus(row: any, ...ok: string[]) {
   if (!ok.includes(row.status)) throw new HttpError(409, `Analysen er i steget «${row.status}» og kan ikke gjøre dette nå.`);
 }
 
+// Værvarsel fra MET Norway hvis arrangementet er innen 9 dager
+async function varsel(e: any): Promise<string> {
+  const dager = (Date.parse(e.dato_fra) - Date.now()) / 864e5;
+  if (dager > 9 || Date.parse(e.dato_til) < Date.now() - 864e5) return "";
+  try {
+    const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${e.adresse.lat.toFixed(4)}&lon=${e.adresse.lon.toFixed(4)}`;
+    const res = await fetch(url, { headers: { "User-Agent": "Arros/1.0 https://arros.events" } });
+    if (!res.ok) return "";
+    const ts = (await res.json()).properties?.timeseries ?? [];
+    const perDag = new Map<string, { min: number; max: number; vind: number; nedbor: number }>();
+    for (const t of ts) {
+      const dag = new Date(t.time).toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" });
+      if (dag < e.dato_fra || dag > e.dato_til) continue;
+      const d = t.data?.instant?.details ?? {};
+      const p = t.data?.next_1_hours?.details?.precipitation_amount ?? 0;
+      const v = perDag.get(dag) ?? { min: 99, max: -99, vind: 0, nedbor: 0 };
+      v.min = Math.min(v.min, d.air_temperature ?? 99); v.max = Math.max(v.max, d.air_temperature ?? -99);
+      v.vind = Math.max(v.vind, d.wind_speed ?? 0); v.nedbor += p;
+      perDag.set(dag, v);
+    }
+    if (!perDag.size) return "";
+    return "Værvarsel fra MET Norway (yr) for stedet:\n" + [...perDag].map(([d, v]) =>
+      `${d}: ${v.min.toFixed(0)} til ${v.max.toFixed(0)} °C, maks vind ${v.vind.toFixed(0)} m/s, nedbør ca. ${v.nedbor.toFixed(1)} mm`).join("\n");
+  } catch { return ""; }
+}
+
 // ---------------------------------------------------------------------------
 // Steg
 // ---------------------------------------------------------------------------
 async function opprett(userId: string, body: any) {
-  const event = cleanEvent(body.event);
+  const grunnlag = cleanGrunnlag(body.grunnlag);
 
   // Bekreftelsen («Jeg forstår») må være gitt for gjeldende tekst i løpet av siste time.
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -192,34 +286,89 @@ async function opprett(userId: string, body: any) {
   if (!ok) throw new HttpError(402, "Du må kjøpe en ROS-analyse før du kan starte.");
 
   const { data: row, error } = await admin.from("ros_analyses").insert({
-    user_id: userId, title: event.navn, status: "sporsmal", event,
+    user_id: userId, title: grunnlag.navn, status: "research", event: grunnlag,
     model: MODEL, template_version: TEMPLATE_VERSION, disclaimer_version: DISCLAIMER_VERSION,
-  }).select("*").single();
+  }).select("id").single();
   if (error) { console.error(error); throw new HttpError(500, "Kunne ikke opprette analysen."); }
+  return { id: row.id };
+}
 
-  try {
-    const { input, usage } = await claude({
-      context: eventContext(row),
-      prompt: "Still 6–10 oppfølgingsspørsmål som du trenger svar på for å lage en god ROS-analyse for dette arrangementet. " +
-        "Spør bare om det som faktisk påvirker risikoen og som ikke allerede er oppgitt. Prioriter det viktigste. " +
-        "Bruk ja_nei eller valg der det passer, så det går raskt å svare.",
-      tool: TOOL_SPORSMAL,
-      maxTokens: 3000,
-    });
-    const questions = (input.sporsmal ?? []).slice(0, 12).map((q: any, i: number) => ({
-      id: str(q.id, 20) || `q${i + 1}`,
-      tekst: str(q.tekst, 400),
-      hvorfor: str(q.hvorfor, 300),
-      type: ["ja_nei", "valg", "tekst", "tall"].includes(q.type) ? q.type : "tekst",
-      alternativer: Array.isArray(q.alternativer) ? q.alternativer.map((a: unknown) => str(a, 120)).slice(0, 8) : [],
-    }));
-    await save(row.id, { questions, usage: addUsage({}, usage) });
-    return { id: row.id, questions };
-  } catch (e) {
-    // Analysen er opprettet og kreditten brukt – den kan fortsette senere.
-    await save(row.id, { error: (e as Error).message });
-    throw e;
-  }
+async function researchSteg(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  if (row.status !== "research") return { status: row.status, research: row.research };
+  const e = row.event;
+  const ctx = eventContext(row);
+  const idag = new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Oslo" });
+  const felles = `Dagens dato er ${idag}. Søk på nettet og skriv en kort, saklig oppsummering på norsk (maks ca. 250 ord) som ` +
+    `kan brukes i en ROS-analyse. Bruk korte avsnitt eller linjer som starter med «- ». Ingen overskrifter eller markdown. ` +
+    `Ta bare med det du finner støtte for, og si tydelig fra hvis du ikke fant noe eller er usikker. Ikke ta med personopplysninger ` +
+    `om privatpersoner, og ikke rykter om artisters privatliv som er uten betydning for sikkerheten.`;
+
+  const prompts: Record<string, string> = {
+    arrangement: e.arrtype === "Musikkarrangement"
+      ? `Vurder risiko knyttet til artistene som skal opptre: ${e.artister.join(", ")}. For hver artist: sjanger og publikumsdemografi ` +
+        `(alder, typisk publikum), typisk publikumsatferd (moshpit, crowdsurfing, trengsel foran scenen, rus), popularitet og forventet ` +
+        `pågang, kjente hendelser ved artistens konserter (skader, trengsel, avbrudd, vold, trusler), og forhold ved showet som påvirker ` +
+        `sikkerheten (pyro, oppfordring til stage diving, sene/uforutsigbare oppmøter). Avslutt med de viktigste risikomomentene samlet. ${felles}`
+      : `Arrangementstypen er: «${e.annen_type}». Finn kjente risikoer og typiske uønskede hendelser ved denne typen arrangement, ` +
+        `gjerne fra norske eller nordiske erfaringer, veiledere og hendelser. Avslutt med de viktigste risikomomentene. ${felles}`,
+    lokasjon: `Undersøk stedet: ${e.adresse.tekst}${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""} (lat ${e.adresse.lat.toFixed(4)}, ` +
+      `lon ${e.adresse.lon.toFixed(4)}). Arrangementet er ${e.miljo.toLowerCase()}. Finn kjente farer og forhold: flom og overvann, skred ` +
+      `(kvikkleire, jord-, stein- og snøskred), stormflo, vind og eksponering, terreng, nærhet til vann, jernbane eller sterkt trafikkert vei, ` +
+      `adkomst og kapasitet, avstand til nærmeste sykehus og legevakt, og tidligere hendelser på eller ved stedet. NVE, kommunen og lokale ` +
+      `medier er gode kilder. ${e.miljo === "Innendørs" ? "Finn også det som er kjent om bygget (kapasitet, rømning, tidligere hendelser). " : ""}${felles}`,
+    dato: `Arrangementet er ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""} på ${e.adresse.tekst}` +
+      `${e.adresse.kommune ? ", " + e.adresse.kommune : ""}. Beskriv typisk vær og klima på stedet på denne tiden av året (temperatur, nedbør, ` +
+      `vind, dagslys og mørke, snø og is, varme), og andre risikomomenter knyttet til datoen: helligdager, ferier, 17. mai, russetid, ` +
+      `andre store arrangementer eller kamper i området samtidig, og trafikk. Arrangementet er ${e.miljo.toLowerCase()}. ${felles}`,
+  };
+  const met = await varsel(e);
+  if (met) prompts.dato += `\n\n${met}\nTa med varselet i oppsummeringen.`;
+
+  const keys = Object.keys(prompts);
+  const svar = await Promise.allSettled(keys.map((k) =>
+    research({ context: ctx, prompt: prompts[k], maxSearches: k === "arrangement" && e.artister.length > 3 ? 6 : 4 })));
+
+  let usage = row.usage ?? {};
+  const resultat: Record<string, unknown> = { tidspunkt: new Date().toISOString() };
+  const feil: string[] = [];
+  svar.forEach((s, i) => {
+    if (s.status === "fulfilled") {
+      s.value.usages.forEach((u) => (usage = addUsage(usage, u)));
+      resultat[keys[i]] = { tekst: s.value.tekst, kilder: s.value.kilder };
+    } else feil.push(keys[i]);
+  });
+  if (feil.length === keys.length) throw new HttpError(502, "Nettsøket feilet. Prøv igjen om litt.");
+  // Del-feil: fortsett med det vi har, og noter hva som mangler.
+  if (feil.length) resultat.mangler = feil;
+  await save(row.id, { research: resultat, status: "detaljer", usage });
+  return { status: "detaljer", research: resultat };
+}
+
+async function detaljer(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "detaljer", "sporsmal");
+  row.event = { ...row.event, ...cleanDetaljer(body.detaljer) };
+  await save(row.id, { event: row.event, error: null });
+
+  const { input, usage } = await claude({
+    context: eventContext(row),
+    prompt: "Still 6–10 oppfølgingsspørsmål som du trenger svar på for å lage en god ROS-analyse for dette arrangementet. " +
+      "Bruk det som kom fram i researchen (artister, stedet og datoen) til å stille målrettede spørsmål. " +
+      "Spør bare om det som faktisk påvirker risikoen og som ikke allerede er oppgitt. Prioriter det viktigste. " +
+      "Bruk ja_nei eller valg der det passer, så det går raskt å svare.",
+    tool: TOOL_SPORSMAL,
+    maxTokens: 3000,
+  });
+  const questions = (input.sporsmal ?? []).slice(0, 12).map((q: any, i: number) => ({
+    id: str(q.id, 20) || `q${i + 1}`,
+    tekst: str(q.tekst, 400),
+    hvorfor: str(q.hvorfor, 300),
+    type: ["ja_nei", "valg", "tekst", "tall"].includes(q.type) ? q.type : "tekst",
+    alternativer: Array.isArray(q.alternativer) ? q.alternativer.map((a: unknown) => str(a, 120)).slice(0, 8) : [],
+  }));
+  await save(row.id, { questions, status: "sporsmal", usage: addUsage(row.usage, usage) });
+  return { status: "sporsmal", questions };
 }
 
 async function analyser(userId: string, body: any) {
@@ -233,9 +382,9 @@ async function analyser(userId: string, body: any) {
   const { input, usage } = await claude({
     context: eventContext(row),
     prompt: "Steg 1 av 3: Svartmal og identifiser de uønskede hendelsene for dette arrangementet (DSB 2.1.5–2.1.7). " +
-      "Del arrangementet inn i områder, og vurder hver hendelse UTEN tiltak. Dekk alle relevante kategorier, " +
-      "men ta bare med hendelser som er relevante for nettopp dette arrangementet. 15–25 hendelser er passende. " +
-      "Nummerer fra 1, og sorter etter kategori.",
+      "Del arrangementet inn i områder, og vurder hver hendelse UTEN tiltak. Bruk researchen om artister, sted og dato aktivt. " +
+      "Dekk alle relevante kategorier, men ta bare med hendelser som er relevante for nettopp dette arrangementet. " +
+      "15–25 hendelser er passende. Nummerer fra 1, og sorter etter kategori.",
     tool: TOOL_HENDELSER,
     maxTokens: 9000,
   });
@@ -318,7 +467,8 @@ async function oppsummer(userId: string, body: any) {
       "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), de største risikoene, forutsetninger og avgrensninger, " +
       "og en beredskapsdel etter DSB kap. 20: roller, varsling (110 brann, 112 politi, 113 ambulanse/AMK; meldingen skal si hva " +
       "som har skjedd, omfang, tiltak og kontaktinfo), evakuering, brann, sanitet og kommunikasjon (talemeldinger, media, pårørende). " +
-      "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. Avslutt med konkrete neste steg for arrangøren.",
+      "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. Ta også med at researchen fra nettsøk må kontrolleres. " +
+      "Avslutt med konkrete neste steg for arrangøren.",
     tool: TOOL_OPPSUMMERING,
     maxTokens: 5000,
   });
@@ -353,7 +503,8 @@ Deno.serve(async (req) => {
     if (!user) throw new HttpError(401, "Du må være innlogget.");
 
     const body = await req.json().catch(() => ({}));
-    const steg: Record<string, (u: string, b: any) => Promise<unknown>> = { opprett, analyser, tiltak, oppsummer };
+    const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");
     const out = await fn(user.id, body);
