@@ -80,6 +80,24 @@
     </div>
   </main>
 
+  <dialog id="terms-dialog" class="wide" aria-labelledby="terms-title">
+    <div class="panel-body">
+      <h2 id="terms-title">Før du lager en ROS-analyse</h2>
+      <p class="muted" style="margin:0 0 0.8rem">Arros er et verktøy som gjør grovarbeidet. Det er ikke en erstatning for faglig vurdering.</p>
+      <ul class="terms-list">
+        <li>Arros <strong>henter inn og strukturerer informasjon</strong>, foreslår uønskede hendelser og setter opp risikomatrise og tabeller over tiltak.</li>
+        <li>Forslagene kan være <strong>ufullstendige eller feil</strong>. Arros kjenner ikke stedet, publikummet eller lokale forhold slik du gjør.</li>
+        <li>Alle vurderinger av sannsynlighet, konsekvens og tiltak <strong>må gjennomgås og godkjennes av mennesker</strong> med kjennskap til arrangementet.</li>
+        <li>Arros <strong>kan ikke brukes ukritisk</strong>. Ansvaret for sikkerheten ligger alltid hos arrangøren.</li>
+      </ul>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" id="terms-cancel">Avbryt</button>
+        <button type="button" class="primary" id="terms-accept">Jeg forstår</button>
+      </div>
+      <div id="terms-error" class="error-text" style="text-align:right"></div>
+    </div>
+  </dialog>
+
   <dialog id="pay-dialog">
     <div class="panel-body">
       <h2>Kjøp tilgang for å lage ROS-analyser</h2>
@@ -135,10 +153,31 @@
     $("logout-btn").onclick = () => Auth.logout();
 
     // Ny ROS krever betalt tilgang – betaling settes opp i neste steg.
+    // Steg 1: ansvarsfraskrivelse som må bekreftes. Steg 2: betaling.
+    const DISCLAIMER_VERSION = "2026-12-07";
+    const termsDlg = $("terms-dialog");
     const dlg = $("pay-dialog");
-    document.querySelectorAll("[data-new-ros]").forEach((b) => b.addEventListener("click", () => dlg.showModal()));
+    document.querySelectorAll("[data-new-ros]").forEach((b) => b.addEventListener("click", () => {
+      $("terms-error").textContent = "";
+      termsDlg.showModal();
+    }));
+    $("terms-cancel").onclick = () => termsDlg.close();
+    $("terms-accept").onclick = async () => {
+      const btn = $("terms-accept");
+      btn.disabled = true;
+      // Lagres som dokumentasjon på at brukeren har bekreftet (versjon + tidspunkt satt av serveren).
+      const { error } = await sb.from("disclaimer_acceptances").insert({ version: DISCLAIMER_VERSION, context: "ny_ros" });
+      btn.disabled = false;
+      if (error) {
+        console.warn("Kunne ikke lagre bekreftelse", error);
+        $("terms-error").textContent = "Kunne ikke lagre bekreftelsen. Prøv igjen.";
+        return;
+      }
+      termsDlg.close();
+      dlg.showModal();
+    };
     $("pay-close").onclick = () => dlg.close();
-    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    [termsDlg, dlg].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
     // Logget ut i en annen fane? Send til innlogging.
     sb.auth.onAuthStateChange((event) => {
