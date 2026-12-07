@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arros – ROS-analyse</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css">
+<style>body.loading main { visibility: hidden; }</style>
+</head>
+<body class="loading">
+  <header class="topbar">
+    <a class="brand" href="panel.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
+    <div class="topbar-spacer"></div>
+    <div data-theme-picker></div>
+    <a class="btn ghost" href="panel.html">Kontrollpanel</a>
+  </header>
+  <main class="report" id="report"></main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ros-render.js"></script>
+  <script>
+    (async () => {
+      const user = await Auth.requireUser();
+      if (!user) return;
+      await Auth.loadProfile(); await Auth.syncTheme();
+      const id = new URLSearchParams(location.search).get("id");
+      const { data: row } = id ? await sb.from("ros_analyses").select("*").eq("id", id).maybeSingle() : { data: null };
+      const main = document.getElementById("report");
+      if (!row) main.innerHTML = '<div class="empty">Fant ikke ROS-analysen. <a href="panel.html">Til kontrollpanelet</a></div>';
+      else if (row.status !== "ferdig") location.replace("ny-ros.html?id=" + encodeURIComponent(row.id));
+      else { main.innerHTML = RosRender.report(row); document.title = "ROS-analyse – " + row.title; }
+      document.body.classList.remove("loading");
+    })();
+  </script>
+</body>
+</html>

@@ -51,7 +51,7 @@
 
         <div class="panel">
           <div class="panel-head"><span>Mine ROS-analyser</span><span class="small mono" id="ros-count">0</span></div>
-          <div class="panel-body">
+          <div class="panel-body" id="ros-list-body">
             <div class="empty">Du har ingen ROS-analyser ennå.</div>
           </div>
         </div>
@@ -147,8 +147,26 @@
       const provider = user.app_metadata?.provider;
       $("acc-provider").textContent = provider === "google" ? "Google" : "E-post og passord";
 
+      await loadAnalyses();
       document.body.classList.remove("loading");
     })();
+
+    const STATUS = {
+      sporsmal: ["Venter på svar", "warn"], analyserer: ["Pågår", "accent"], tiltak: ["Pågår", "accent"],
+      oppsummerer: ["Pågår", "accent"], ferdig: ["Ferdig", "success"], feil: ["Feil", ""],
+    };
+    const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    async function loadAnalyses() {
+      const { data, error } = await sb.from("ros_analyses").select("id,title,status,created_at,event").order("created_at", { ascending: false }).limit(50);
+      if (error || !data?.length) return;
+      $("ros-count").textContent = data.length;
+      $("ros-list-body").innerHTML = '<ul class="ros-list">' + data.map((r) => {
+        const [label, cls] = STATUS[r.status] || [r.status, ""];
+        const href = r.status === "ferdig" ? "ros.html?id=" + r.id : "ny-ros.html?id=" + r.id;
+        const when = new Date(r.created_at).toLocaleDateString("nb-NO", { day: "numeric", month: "short", year: "numeric" });
+        return `<li><a href="${href}"><div><strong>${escH(r.title)}</strong><div class="meta">${escH(r.event?.sted || "")} · laget ${when}</div></div><span class="badge ${cls}">${label}</span></a></li>`;
+      }).join("") + "</ul>";
+    }
 
     $("logout-btn").onclick = () => Auth.logout();
 
@@ -174,6 +192,9 @@
         return;
       }
       termsDlg.close();
+      // Admin eller kjøpt kreditt -> rett til veiviseren. Ellers betaling.
+      const prof = Auth.profile;
+      if (prof && (prof.role === "admin" || prof.ros_credits > 0)) { location.href = "ny-ros.html"; return; }
       dlg.showModal();
     };
     $("pay-close").onclick = () => dlg.close();

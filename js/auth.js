@@ -71,6 +71,24 @@
       };
     },
 
+    // Kall AI-motoren (Supabase Edge Function «ros-ai»). Kaster Error med norsk melding ved feil.
+    async ros(action, payload = {}) {
+      const { data, error } = await sb.functions.invoke("ros-ai", { body: { action, ...payload } });
+      if (error) {
+        let msg = "Kunne ikke kontakte serveren. Sjekk nettforbindelsen og prøv igjen.";
+        let status = 0;
+        try {
+          status = error.context?.status || 0;
+          const j = await error.context.json();
+          if (j?.error) msg = j.error;
+        } catch { /* ikke JSON */ }
+        const e = new Error(msg);
+        e.status = status;
+        throw e;
+      }
+      return data;
+    },
+
     async logout() {
       await sb.auth.signOut();
       window.location.replace(url("index.html"));

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arros – Ny ROS-analyse</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css">
+<style>body.loading main { visibility: hidden; }</style>
+</head>
+<body class="loading">
+  <header class="topbar">
+    <a class="brand" href="panel.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
+    <div class="topbar-spacer"></div>
+    <div data-theme-picker></div>
+    <a class="btn ghost" href="panel.html">Kontrollpanel</a>
+  </header>
+
+  <main class="wizard">
+    <ol class="stepper">
+      <li id="st-1" class="active"><span class="mono">STEG 1</span>Arrangementet</li>
+      <li id="st-2"><span class="mono">STEG 2</span>Oppfølgingsspørsmål</li>
+      <li id="st-3"><span class="mono">STEG 3</span>Analyse</li>
+    </ol>
+
+    <div id="global-notice" class="notice error hidden"></div>
+
+    <!-- Steg 1 -->
+    <form id="step-1" class="panel" novalidate>
+      <div class="panel-head"><span>Beskriv arrangementet</span><span class="small">DSB kap. 2.1.4</span></div>
+      <div class="panel-body">
+        <p class="small" style="margin:0 0 1rem">Jo mer konkret du beskriver arrangementet, jo bedre blir analysen. Felt merket * må fylles ut.</p>
+        <div class="form-grid">
+          <div class="field full"><label for="f-navn">Navn på arrangementet *</label><input id="f-navn" required maxlength="150"></div>
+          <div class="field">
+            <label for="f-type">Type arrangement *</label>
+            <select id="f-type" required>
+              <option value="">Velg …</option>
+              <option>Konsert</option><option>Festival (flere dager)</option><option>Klubbkonsert / nattklubb</option>
+              <option>Idrettsarrangement</option><option>Marked / messe</option><option>Byfest / gatefest</option>
+              <option>Fakkeltog / tog / parade</option><option>Konferanse / seminar</option><option>Familie- / barnearrangement</option>
+              <option>Annet</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-miljo">Innendørs eller utendørs *</label>
+            <select id="f-miljo" required><option value="">Velg …</option><option>Utendørs</option><option>Innendørs</option><option>Både innendørs og utendørs</option></select>
+          </div>
+          <div class="field"><label for="f-fra">Dato fra *</label><input id="f-fra" type="date" required></div>
+          <div class="field"><label for="f-til">Dato til</label><input id="f-til" type="date"></div>
+          <div class="field full"><label for="f-tid">Åpningstider / tidspunkt</label><input id="f-tid" placeholder="F.eks. dørene åpner 17:00, siste artist slutter 23:30" maxlength="120"></div>
+          <div class="field full"><label for="f-sted">Sted / adresse *</label><input id="f-sted" required placeholder="F.eks. Tøyenparken, Oslo" maxlength="200"></div>
+          <div class="field"><label for="f-pub">Forventet publikum (maks samtidig) *</label><input id="f-pub" type="number" min="1" step="1" required inputmode="numeric"></div>
+          <div class="field"><label for="f-mal">Målgruppe / alder</label><input id="f-mal" placeholder="F.eks. 18 år, ungdom, familier" maxlength="200"></div>
+          <div class="field">
+            <label for="f-alk">Alkohol</label>
+            <select id="f-alk"><option value="">Velg …</option><option>Ingen alkohol</option><option>Skjenking i avgrenset område</option><option>Skjenking på hele området</option><option>Usikkert</option></select>
+          </div>
+          <div class="field">
+            <label for="f-bef">Er stedet befart?</label>
+            <select id="f-bef"><option value="">Velg …</option><option>Ja, grundig befart</option><option>Delvis befart</option><option>Nei, ikke befart ennå</option></select>
+          </div>
+          <div class="field">
+            <label for="f-erf">Er arrangementet gjennomført før?</label>
+            <select id="f-erf"><option value="">Velg …</option><option>Ja, på samme sted</option><option>Ja, men på et annet sted</option><option>Nei, første gang</option></select>
+          </div>
+          <div class="field full">
+            <label>Hva finnes på arrangementet?</label>
+            <div class="chips" id="f-elementer">
+              <label><input type="checkbox" value="Scene">Scene</label>
+              <label><input type="checkbox" value="Flere scener">Flere scener</label>
+              <label><input type="checkbox" value="Telt">Telt</label>
+              <label><input type="checkbox" value="Tribuner">Tribuner</label>
+              <label><input type="checkbox" value="Pyroteknikk / spesialeffekter">Pyro / effekter</label>
+              <label><input type="checkbox" value="Matservering / foodtrucks">Mat / foodtrucks</label>
+              <label><input type="checkbox" value="Camping / overnatting">Camping</label>
+              <label><input type="checkbox" value="Barneaktiviteter">Barneaktiviteter</label>
+              <label><input type="checkbox" value="Tivoli / fornøyelser">Tivoli</label>
+              <label><input type="checkbox" value="Aggregat / midlertidig strøm">Aggregat</label>
+              <label><input type="checkbox" value="Gasstanker / gass">Gass</label>
+              <label><input type="checkbox" value="Vann / sjø / elv i nærheten">Nær vann</label>
+              <label><input type="checkbox" value="Billettkontroll / inngangssluser">Billettkontroll</label>
+            </div>
+          </div>
+          <div class="field full">
+            <label for="f-org">Sikkerhetsorganisasjon (hvis kjent)</label>
+            <input id="f-org" placeholder="F.eks. 12 vektere fra innleid firma, 40 frivillige, sanitet fra Røde Kors" maxlength="1000">
+          </div>
+          <div class="field full">
+            <label for="f-besk">Beskriv arrangementet *</label>
+            <textarea id="f-besk" required maxlength="4000" placeholder="Hva skjer, hvordan er området, hvordan kommer publikum dit, spesielle forhold, kjente utfordringer fra tidligere …"></textarea>
+            <div class="hint">Ikke skriv inn personopplysninger som navn eller telefonnummer.</div>
+          </div>
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:0.5rem">
+          <a class="btn" href="panel.html">Avbryt</a>
+          <button class="primary" type="submit" id="btn-1">Neste: oppfølgingsspørsmål</button>
+        </div>
+        <div id="err-1" class="error-text" style="text-align:right"></div>
+      </div>
+    </form>
+
+    <!-- Steg 2 -->
+    <form id="step-2" class="panel hidden" novalidate>
+      <div class="panel-head"><span>Oppfølgingsspørsmål</span><span class="small">Svar så godt du kan. Du kan hoppe over spørsmål.</span></div>
+      <div class="panel-body">
+        <div id="questions"></div>
+        <div class="row" style="justify-content:flex-end;margin-top:0.8rem">
+          <button class="primary" type="submit" id="btn-2">Start analysen</button>
+        </div>
+        <div id="err-2" class="error-text" style="text-align:right"></div>
+      </div>
+    </form>
+
+    <!-- Steg 3 -->
+    <div id="step-3" class="panel hidden">
+      <div class="panel-head"><span>Arros lager ROS-analysen</span><span class="small">Tar vanligvis 2–4 minutter</span></div>
+      <div class="panel-body">
+        <ul class="progress-list">
+          <li data-step="analyser"><span class="dot"></span><div><strong>Uønskede hendelser uten tiltak</strong><div class="sub">Svartmaling og vurdering av sannsynlighet og konsekvens</div></div></li>
+          <li data-step="tiltak"><span class="dot"></span><div><strong>Tiltak og restrisiko</strong><div class="sub">Risikoreduserende og konsekvensreduserende tiltak</div></div></li>
+          <li data-step="oppsummer"><span class="dot"></span><div><strong>Sammendrag og beredskap</strong><div class="sub">Akseptert risikonivå, beredskap etter DSB kap. 20</div></div></li>
+        </ul>
+        <p class="small" style="margin:1rem 0 0">Du kan la siden stå åpen. Lukker du den, kan du fortsette fra kontrollpanelet.</p>
+        <div id="err-3" class="error-text"></div>
+        <div class="row hidden" id="retry-row" style="margin-top:0.6rem"><button class="primary" type="button" id="btn-retry">Prøv igjen</button></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let analysisId = new URLSearchParams(location.search).get("id");
+    let questions = [];
+
+    function show(step) {
+      [1, 2, 3].forEach((n) => {
+        $("step-" + n).classList.toggle("hidden", n !== step);
+        $("st-" + n).classList.toggle("active", n === step);
+        $("st-" + n).classList.toggle("done", n < step);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function globalError(msg) { const n = $("global-notice"); n.textContent = msg; n.classList.remove("hidden"); }
+
+    // ---------- Steg 1 ----------
+    $("f-fra").addEventListener("change", (e) => { if (!$("f-til").value) $("f-til").value = e.target.value; });
+
+    $("step-1").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = $("err-1"); err.textContent = "";
+      const event = {
+        navn: $("f-navn").value.trim(), type: $("f-type").value, miljo: $("f-miljo").value,
+        dato_fra: $("f-fra").value, dato_til: $("f-til").value, tidspunkt: $("f-tid").value.trim(),
+        sted: $("f-sted").value.trim(), publikum: Number($("f-pub").value), malgruppe: $("f-mal").value.trim(),
+        alkohol: $("f-alk").value, befaring: $("f-bef").value, erfaring: $("f-erf").value,
+        elementer: [...document.querySelectorAll("#f-elementer input:checked")].map((i) => i.value),
+        organisasjon: $("f-org").value.trim(), beskrivelse: $("f-besk").value.trim(),
+      };
+      const missing = [["navn", "navn"], ["type", "type"], ["miljo", "innendørs/utendørs"], ["dato_fra", "dato"], ["sted", "sted"], ["beskrivelse", "beskrivelse"]]
+        .filter(([k]) => !event[k]).map(([, l]) => l);
+      if (missing.length) return (err.textContent = "Fyll ut: " + missing.join(", ") + ".");
+      if (!(event.publikum >= 1)) return (err.textContent = "Oppgi forventet antall publikum.");
+      if (event.beskrivelse.length < 40) return (err.textContent = "Beskriv arrangementet litt mer (minst et par setninger).");
+
+      const btn = $("btn-1"); btn.disabled = true; btn.textContent = "Arros leser beskrivelsen …";
+      try {
+        const res = await Auth.ros("opprett", { event });
+        analysisId = res.id;
+        history.replaceState(null, "", "?id=" + analysisId);
+        renderQuestions(res.questions);
+        show(2);
+      } catch (ex) {
+        err.textContent = ex.message;
+        if (ex.status === 403 || ex.status === 402) {
+          err.innerHTML = esc(ex.message) + ' <a href="panel.html">Til kontrollpanelet</a>';
+        }
+      } finally {
+        btn.disabled = false; btn.textContent = "Neste: oppfølgingsspørsmål";
+      }
+    });
+
+    // ---------- Steg 2 ----------
+    function renderQuestions(qs, answers = {}) {
+      questions = qs || [];
+      $("questions").innerHTML = questions.map((q) => {
+        const id = "q-" + esc(q.id); const val = answers[q.id] ?? "";
+        let input;
+        if (q.type === "ja_nei" || (q.type === "valg" && q.alternativer?.length)) {
+          const opts = q.type === "ja_nei" ? ["Ja", "Nei", "Vet ikke"] : [...q.alternativer, "Vet ikke"];
+          input = `<div class="chips">${opts.map((o) =>
+            `<label><input type="radio" name="${id}" value="${esc(o)}" ${val === o ? "checked" : ""}>${esc(o)}</label>`).join("")}</div>`;
+        } else if (q.type === "tall") {
+          input = `<input id="${id}" type="number" inputmode="numeric" value="${esc(val)}" style="max-width:200px">`;
+        } else {
+          input = `<textarea id="${id}" style="min-height:70px" maxlength="1000">${esc(val)}</textarea>`;
+        }
+        return `<div class="question"><div class="q">${esc(q.tekst)}</div><div class="why">${esc(q.hvorfor)}</div>${input}</div>`;
+      }).join("");
+    }
+    function collectAnswers() {
+      const a = {};
+      for (const q of questions) {
+        const id = "q-" + q.id;
+        const r = document.querySelector(`input[name="${CSS.escape(id)}"]:checked`);
+        const el = document.getElementById(id);
+        a[q.id] = r ? r.value : el ? el.value.trim() : "";
+      }
+      return a;
+    }
+    $("step-2").addEventListener("submit", (e) => { e.preventDefault(); run(collectAnswers()); });
+
+    // ---------- Steg 3 ----------
+    const STEPS = ["analyser", "tiltak", "oppsummer"];
+    const STATUS_TO_STEP = { sporsmal: 0, analyserer: 0, tiltak: 1, oppsummerer: 2, ferdig: 3 };
+    function mark(i, state) {
+      document.querySelectorAll(".progress-list li").forEach((li, j) => {
+        li.classList.remove("running", "done", "failed");
+        if (j < i) li.classList.add("done");
+        if (j === i && state) li.classList.add(state);
+      });
+    }
+    async function run(answers, startAt = 0) {
+      show(3);
+      $("err-3").textContent = ""; $("retry-row").classList.add("hidden");
+      for (let i = startAt; i < STEPS.length; i++) {
+        mark(i, "running");
+        try {
+          await Auth.ros(STEPS[i], i === 0 ? { id: analysisId, answers } : { id: analysisId });
+        } catch (ex) {
+          mark(i, "failed");
+          $("err-3").textContent = ex.message;
+          $("retry-row").classList.remove("hidden");
+          $("btn-retry").onclick = () => run(answers, i);
+          return;
+        }
+      }
+      mark(3);
+      location.replace("ros.html?id=" + encodeURIComponent(analysisId));
+    }
+
+    // ---------- Oppstart / fortsett ----------
+    (async () => {
+      const user = await Auth.requireUser();
+      if (!user) return;
+      await Auth.loadProfile(); await Auth.syncTheme();
+      if (analysisId) {
+        const { data: row } = await sb.from("ros_analyses").select("id,status,questions,answers,error").eq("id", analysisId).maybeSingle();
+        if (!row) { globalError("Fant ikke analysen."); analysisId = null; }
+        else if (row.status === "ferdig") { location.replace("ros.html?id=" + row.id); return; }
+        else if (row.status === "sporsmal") {
+          if (row.questions?.length) { renderQuestions(row.questions, row.answers || {}); show(2); }
+          else {
+            // Spørsmålene feilet tidligere – analysen kan likevel lages ut fra beskrivelsen.
+            $("questions").innerHTML = '<p class="muted">Oppfølgingsspørsmålene kunne ikke lages. Du kan starte analysen ut fra beskrivelsen du har gitt.</p>';
+            questions = []; show(2);
+          }
+        } else {
+          document.body.classList.remove("loading");
+          run(row.answers || {}, STATUS_TO_STEP[row.status] ?? 0);
+        }
+      }
+      document.body.classList.remove("loading");
+    })();
+  </script>
+</body>
+</html>

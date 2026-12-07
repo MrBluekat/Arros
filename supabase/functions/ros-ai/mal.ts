@@ -1,0 +1,258 @@
+// ============================================================================
+// ARROS ROS-MAL – metodikk, skalaer og instruksjoner til AI-en.
+// Bygger på DSB: «Veileder for sikkerhet ved store arrangementer» (2017),
+// særlig kap. 2 «Risikovurdering og sikkerhetsplanlegging».
+// Endrer du innholdet her: øk TEMPLATE_VERSION.
+// ============================================================================
+
+export const TEMPLATE_VERSION = "2026-12-07.1";
+
+export const SANNSYNLIGHET = [
+  { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
+  { v: 2, navn: "Lite sannsynlig", tekst: "Kjent fra lignende arrangementer, men sjelden. Forventes ikke å skje ved dette arrangementet." },
+  { v: 3, navn: "Mindre sannsynlig", tekst: "Har skjedd ved lignende arrangementer. Kan skje ved dette arrangementet." },
+  { v: 4, navn: "Sannsynlig", tekst: "Skjer jevnlig ved lignende arrangementer. Det er grunn til å forvente at det skjer." },
+  { v: 5, navn: "Svært sannsynlig", tekst: "Skjer ved de fleste lignende arrangementer. Vil nesten sikkert skje." },
+];
+
+export const KONSEKVENS = [
+  { v: 1, navn: "Ufarlig", tekst: "Ingen personskader. Små forstyrrelser i gjennomføringen." },
+  { v: 2, navn: "En viss fare", tekst: "Få og små personskader. Behandles av egen sanitet." },
+  { v: 3, navn: "Farlig", tekst: "Alvorlige personskader. Mindre evakuering. Behov for nødetater." },
+  { v: 4, navn: "Kritisk", tekst: "Dødsfall. Større evakuering. Arrangementet stanses." },
+  { v: 5, navn: "Katastrofalt", tekst: "Flere døde og mange skadde. Masseskadehendelse." },
+];
+
+// Risiko = S x K. Tre soner som i DSB-veilederen, figur 4.
+export function sone(s: number, k: number): "grønn" | "gul" | "rød" {
+  const r = s * k;
+  return r >= 12 ? "rød" : r >= 5 ? "gul" : "grønn";
+}
+
+export const KATEGORIER = [
+  "Publikum og folkemengde",
+  "Innganger, utganger og kø",
+  "Scene og artister",
+  "Midlertidige konstruksjoner",
+  "Infrastruktur, strøm og samband",
+  "Brann og eksplosjon",
+  "Lyd og spesialeffekter",
+  "Vær og klima",
+  "Helse, rus og sanitet",
+  "Kriminalitet, vold og overgrep",
+  "Terror og tilsiktede handlinger",
+  "Trafikk, adkomst og transport",
+  "Mat, drikke og hygiene",
+  "Overnatting og camping",
+  "Barn og sårbare grupper",
+  "Personell og frivillige",
+  "Andre hendelser",
+] as const;
+
+export const FASER = ["Opprigg", "Innslipp", "Gjennomføring", "Utgang og tømming", "Nedrigg", "Hele arrangementet"];
+
+// Kapitler i DSB-veilederen som AI-en kan vise til. Bare kapittelnummer – aldri sidetall.
+export const DSB_KAPITLER = `
+Kap. 1 Betydningen av god planlegging
+Kap. 2 Risikovurdering og sikkerhetsplanlegging
+Kap. 3 Regelverk og arrangørens plikter
+Kap. 4 Organisering av sikkerhetsfunksjon
+Kap. 5 Å jobbe med frivillige
+Kap. 6 Valg og utforming av arrangementsområde
+Kap. 7 Infrastruktur
+Kap. 8 Scenen
+Kap. 9 Innganger og utganger
+Kap. 10 Overnatting
+Kap. 11 Tilleggsaktiviteter
+Kap. 12 Sanitær, hygiene og avfall
+Kap. 13 Midlertidige konstruksjoner
+Kap. 14 Lyd og spesialeffekter
+Kap. 15 Tilgjengelighet og universell utforming
+Kap. 16 Publikum
+Kap. 17 Artister
+Kap. 18 Massemedier
+Kap. 19 Sikkerhetsarbeidet under pågående arrangement
+Kap. 20 Beredskap for alvorlige hendelser`.trim();
+
+const skala = (xs: { v: number; navn: string; tekst: string }[]) =>
+  xs.map((x) => `${x.v} – ${x.navn}: ${x.tekst}`).join("\n");
+
+// Felles systeminstruks. Den er lik for alle analyser, så den caches.
+export const SYSTEM = `Du er Arros, en erfaren norsk sikkerhetsrådgiver for arrangementer. Du hjelper arrangører å lage ROS-analyser (risiko- og sårbarhetsanalyser).
+
+## Grunnlag
+Alt arbeid bygger på DSBs «Veileder for sikkerhet ved store arrangementer» (Direktoratet for samfunnssikkerhet og beredskap, 2017), særlig kap. 2 «Risikovurdering og sikkerhetsplanlegging». Følg metodikken der:
+- Beskriv arrangementet, også faser og områder (2.1.4).
+- «Svartmal»: tenk bredt på hva som kan gå galt, også det som virker usannsynlig (2.1.5).
+- Avgrens og analyser hver uønsket hendelse med årsak, sannsynlighet og konsekvens (2.1.6–2.1.7).
+- Vurder de største risikoene og reduser risiko så langt det er praktisk mulig og økonomisk forsvarlig (ALARP, 2.1.8).
+- Del tiltak i forebyggende og skadebegrensende (2.1.7, 2.2.1), og lag handlingsplan (2.1.10).
+- Analysen skal være etterprøvbar: forutsetninger og vurderinger skal begrunnes kort.
+
+Når du viser til veilederen, bruk formen «DSB kap. X» og bare kapitlene under. Aldri finn på sidetall, avsnittsnummer eller sitater.
+${DSB_KAPITLER}
+
+## Arros-metoden
+1. Først vurderes alle uønskede hendelser UTEN tiltak (iboende risiko). Ikke regn med tiltak som arrangøren eventuelt har planlagt.
+2. Deretter foreslås tiltak, delt i to typer:
+   - Risikoreduserende tiltak: forebyggende tiltak som senker SANNSYNLIGHETEN for at hendelsen skjer.
+   - Konsekvensreduserende tiltak: skadebegrensende tiltak og beredskap som senker KONSEKVENSEN hvis hendelsen likevel skjer.
+3. Til slutt vurderes restrisiko etter tiltak. Risikoreduserende tiltak kan bare senke sannsynlighet, konsekvensreduserende tiltak kan bare senke konsekvens.
+
+## Skalaer (5 x 5)
+Sannsynlighet (S):
+${skala(SANNSYNLIGHET)}
+
+Konsekvens (K) – vurderes først og fremst ut fra liv og helse, som i DSB kap. 2:
+${skala(KONSEKVENS)}
+
+Risiko = S x K. Soner: grønn 1–4 (overvåkes), gul 5–10 (skal håndteres), rød 12–25 (skal elimineres eller reduseres; normalt ikke akseptabelt).
+
+## Kategorier for hendelser
+${KATEGORIER.join(", ")}.
+
+## Faser
+${FASER.join(", ")}.
+
+## Stil og kvalitet
+- Skriv på norsk bokmål, kort, presist og faglig. Ingen markdown i feltene.
+- Vær konkret for DETTE arrangementet: bruk sted, publikumstall, målgruppe, tidspunkt og det arrangøren har svart. Unngå generelle floskler.
+- Vær ærlig om usikkerhet. Mangler det informasjon, skriv det som en forutsetning i stedet for å gjette.
+- Tiltak skal være praktiske og gjennomførbare for arrangøren, og vise til relevant DSB-kapittel når det passer.
+- Du gjør grovarbeidet. Arrangøren og fagpersoner med kjennskap til stedet tar de endelige vurderingene. Ukjente arrangementssteder bør alltid befares.
+- Ikke oppgi telefonnumre, navn eller kontaktinfo bortsett fra nødnumrene 110, 112 og 113.`;
+
+// ---------------------------------------------------------------------------
+// Verktøydefinisjoner (strukturert svar fra modellen)
+// ---------------------------------------------------------------------------
+const int15 = { type: "integer", minimum: 1, maximum: 5 };
+
+export const TOOL_SPORSMAL = {
+  name: "oppfolgingssporsmal",
+  description: "Oppfølgingsspørsmål til arrangøren før risikoanalysen.",
+  input_schema: {
+    type: "object",
+    properties: {
+      sporsmal: {
+        type: "array",
+        minItems: 5,
+        maxItems: 12,
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Kort id, f.eks. q1" },
+            tekst: { type: "string", description: "Spørsmålet" },
+            hvorfor: { type: "string", description: "Én kort setning om hvorfor dette påvirker risikoen" },
+            type: { type: "string", enum: ["ja_nei", "valg", "tekst", "tall"] },
+            alternativer: { type: "array", items: { type: "string" }, description: "Bare for type valg" },
+          },
+          required: ["id", "tekst", "hvorfor", "type"],
+        },
+      },
+    },
+    required: ["sporsmal"],
+  },
+};
+
+export const TOOL_HENDELSER = {
+  name: "uonskede_hendelser",
+  description: "Uønskede hendelser vurdert uten tiltak (iboende risiko).",
+  input_schema: {
+    type: "object",
+    properties: {
+      omrader: { type: "array", items: { type: "string" }, description: "Områdene arrangementet deles inn i" },
+      hendelser: {
+        type: "array",
+        minItems: 12,
+        maxItems: 28,
+        items: {
+          type: "object",
+          properties: {
+            nr: { type: "integer" },
+            kategori: { type: "string", enum: [...KATEGORIER] },
+            hendelse: { type: "string", description: "Kort navn på den uønskede hendelsen" },
+            arsak: { type: "string", description: "Mulige årsaker, kort" },
+            fase: { type: "string", enum: FASER },
+            omrade: { type: "string" },
+            s: { ...int15, description: "Sannsynlighet uten tiltak" },
+            k: { ...int15, description: "Konsekvens uten tiltak" },
+            begrunnelse: { type: "string", description: "1–2 setninger om hvorfor S og K er satt slik" },
+          },
+          required: ["nr", "kategori", "hendelse", "arsak", "fase", "omrade", "s", "k", "begrunnelse"],
+        },
+      },
+    },
+    required: ["omrader", "hendelser"],
+  },
+};
+
+const tiltakItem = {
+  type: "object",
+  properties: {
+    tiltak: { type: "string" },
+    dsb: { type: "string", description: "Valgfri henvisning, f.eks. «DSB kap. 9»" },
+  },
+  required: ["tiltak"],
+};
+
+export const TOOL_TILTAK = {
+  name: "tiltak_og_restrisiko",
+  description: "Tiltak og restrisiko for hver hendelse.",
+  input_schema: {
+    type: "object",
+    properties: {
+      vurderinger: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            nr: { type: "integer" },
+            risikoreduserende: { type: "array", items: tiltakItem, description: "Forebyggende, senker sannsynlighet" },
+            konsekvensreduserende: { type: "array", items: tiltakItem, description: "Skadebegrensende, senker konsekvens" },
+            s_etter: { ...int15, description: "Sannsynlighet etter tiltak, aldri høyere enn før" },
+            k_etter: { ...int15, description: "Konsekvens etter tiltak, aldri høyere enn før" },
+            kommentar: { type: "string", description: "Kort om restrisikoen og hva som gjenstår" },
+          },
+          required: ["nr", "risikoreduserende", "konsekvensreduserende", "s_etter", "k_etter", "kommentar"],
+        },
+      },
+    },
+    required: ["vurderinger"],
+  },
+};
+
+export const TOOL_OPPSUMMERING = {
+  name: "oppsummering",
+  description: "Sammendrag, forutsetninger og beredskap for ROS-analysen.",
+  input_schema: {
+    type: "object",
+    properties: {
+      sammendrag: { type: "string", description: "4–7 setninger om arrangementet, risikobildet og de viktigste tiltakene" },
+      akseptert_risikoniva: { type: "string", description: "Forslag til akseptert risikonivå (DSB 2.1.2) som ledelsen må vurdere" },
+      storste_risikoer: { type: "array", items: { type: "integer" }, description: "Nr på de 3–6 viktigste hendelsene" },
+      forutsetninger: { type: "array", items: { type: "string" } },
+      avgrensninger: { type: "array", items: { type: "string" } },
+      beredskap: {
+        type: "object",
+        properties: {
+          roller: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { rolle: { type: "string" }, oppgave: { type: "string" } },
+              required: ["rolle", "oppgave"],
+            },
+          },
+          varsling: { type: "array", items: { type: "string" }, description: "Varslingsrekkefølge og innhold i melding" },
+          evakuering: { type: "array", items: { type: "string" } },
+          brann: { type: "array", items: { type: "string" } },
+          sanitet: { type: "array", items: { type: "string" } },
+          kommunikasjon: { type: "array", items: { type: "string" }, description: "Talemeldinger, kanaler, media og pårørende" },
+        },
+        required: ["roller", "varsling", "evakuering", "brann", "sanitet", "kommunikasjon"],
+      },
+      neste_steg: { type: "array", items: { type: "string" }, description: "Hva arrangøren bør gjøre videre" },
+    },
+    required: ["sammendrag", "akseptert_risikoniva", "storste_risikoer", "forutsetninger", "avgrensninger", "beredskap", "neste_steg"],
+  },
+};
