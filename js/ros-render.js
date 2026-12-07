@@ -48,7 +48,7 @@
     const res = row.research || {};
     const resDel = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"]]
       .filter(([k]) => res[k]?.tekst);
-    const resText = (t) => esc(t).split(/\n+/).map((l) => l.trim()).filter(Boolean)
+    const resText = (t) => esc(String(t || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "")).split(/\n+/).map((l) => l.trim()).filter(Boolean)
       .map((l) => l.startsWith("- ") ? `<li>${l.slice(2)}</li>` : `<p>${l}</p>`).join("")
       .replace(/(<li>.*?<\/li>)+/gs, (m) => `<ul>${m}</ul>`);
     const periode = e.dato_til && e.dato_til !== e.dato_fra ? `${dato(e.dato_fra)} – ${dato(e.dato_til)}` : dato(e.dato_fra);
