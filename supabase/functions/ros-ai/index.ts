@@ -10,7 +10,17 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, sone,
+  KATEGORIER,
 } from "./mal.ts";
+import { beregn, TOOL_PROFILER } from "./sanitet.ts";
+
+// Hendelser lages i tre parallelle grupper, så hvert svar holder seg kort.
+const KATEGORI_GRUPPER: string[][] = [
+  ["Publikum og folkemengde", "Innganger, utganger og kø", "Scene og artister", "Barn og sårbare grupper"],
+  ["Midlertidige konstruksjoner", "Infrastruktur, strøm og samband", "Brann og eksplosjon", "Lyd og spesialeffekter", "Vær og klima"],
+  ["Helse, rus og sanitet", "Kriminalitet, vold og overgrep", "Terror og tilsiktede handlinger", "Trafikk, adkomst og transport",
+    "Mat, drikke og hygiene", "Overnatting og camping", "Personell og frivillige", "Andre hendelser"],
+];
 
 const MODEL = "claude-sonnet-5-5";
 // USD per million tokens (Sonnet 5.5): input, output, 5-min cache-skriving, cache-treff. Nettsøk: per søk.
@@ -90,24 +100,44 @@ function toSchema(node: any): any {
   return out;
 }
 
-// Strukturert svar via output_config.format (json_schema)
+// Strukturert svar via output_config.format (json_schema).
+// Blir svaret for langt, prøves det én gang til med beskjed om å korte ned.
 async function claude(opts: { context: string; prompt: string; tool: any; maxTokens: number }) {
-  const data = await anthropic({
-    model: MODEL,
-    max_tokens: opts.maxTokens,
-    system: systemBlocks(opts.context),
-    output_config: { format: { type: "json_schema", schema: toSchema(opts.tool.input_schema) } },
-    messages: [{ role: "user", content: opts.prompt }],
-  });
-  if (data.stop_reason === "max_tokens") throw new HttpError(502, "AI-svaret ble for langt. Prøv igjen.");
-  if (data.stop_reason === "refusal") throw new HttpError(502, "AI-en ville ikke svare på denne forespørselen.");
-  const text = (data.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
-  let input: any;
-  try { input = JSON.parse(text); } catch {
-    console.error("Ugyldig JSON fra AI", text.slice(0, 500));
-    throw new HttpError(502, "AI-svaret kunne ikke leses. Prøv igjen.");
+  let prompt = opts.prompt;
+  const usages: Usage[] = [];
+  for (let forsok = 0; forsok < 2; forsok++) {
+    const data = await anthropic({
+      model: MODEL,
+      max_tokens: opts.maxTokens,
+      system: systemBlocks(opts.context),
+      output_config: { format: { type: "json_schema", schema: toSchema(opts.tool.input_schema) } },
+      messages: [{ role: "user", content: prompt }],
+    });
+    usages.push(data.usage);
+    if (data.stop_reason === "max_tokens") {
+      console.warn("max_tokens nådd, prøver kortere", opts.tool.name);
+      prompt = opts.prompt + "\n\nVIKTIG: Forrige svar ble for langt. Skriv vesentlig kortere: korte setninger, færre punkter, ingen gjentakelser.";
+      continue;
+    }
+    if (data.stop_reason === "refusal") throw new HttpError(502, "AI-en ville ikke svare på denne forespørselen.");
+    const text = (data.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+    try {
+      return { input: JSON.parse(text), usage: sumUsage(usages) };
+    } catch {
+      console.error("Ugyldig JSON fra AI", text.slice(0, 500));
+    }
   }
-  return { input, usage: data.usage as Usage };
+  throw new HttpError(502, "AI-en klarte ikke å fullføre dette steget. Trykk «Prøv igjen».");
+}
+
+function sumUsage(us: Usage[]): Usage {
+  return us.reduce((a, u) => ({
+    input_tokens: a.input_tokens + (u?.input_tokens ?? 0),
+    output_tokens: a.output_tokens + (u?.output_tokens ?? 0),
+    cache_creation_input_tokens: (a.cache_creation_input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0),
+    cache_read_input_tokens: (a.cache_read_input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0),
+    server_tool_use: { web_search_requests: (a.server_tool_use?.web_search_requests ?? 0) + (u?.server_tool_use?.web_search_requests ?? 0) },
+  }), { input_tokens: 0, output_tokens: 0 } as Usage);
 }
 
 // Research med nettsøk. Returnerer tekst + kilder.
@@ -239,6 +269,24 @@ function eventContext(row: any) {
   if (deler.some(([k]) => r[k]?.tekst)) {
     out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
     for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
+  }
+  const pp = row.profiler?.publikumsprofil;
+  if (pp) {
+    out.push("", "## Publikumsprofil (DSB vedlegg 3)");
+    for (const [k, v] of Object.entries(pp)) if (v) out.push(`- ${k.replace(/_/g, " ")}: ${v}`);
+  }
+  for (const a of row.profiler?.artistprofiler ?? []) {
+    out.push("", `## Artistprofil: ${a.artist} (DSB vedlegg 4)`);
+    for (const [k, v] of Object.entries(a)) if (k !== "artist" && v) out.push(`- ${k.replace(/_/g, " ")}: ${v}`);
+  }
+  const san = row.sanitet;
+  if (san?.total !== undefined) {
+    const an = san.anbefaling;
+    out.push("", `## Sanitetsberedskap (DSB vedlegg 2, bilag B)`,
+      `Totalpoeng ${san.total}. Anbefalt: ${an.ambulanser} ambulanser, ${an.forstehjelpere} førstehjelpere, ${an.leger} leger, ${an.sykepleiere} sykepleiere.`);
+    const kv = san.kundevalg;
+    if (kv) out.push(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
+      : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt: ${kv.antall} sanitetspersonell. Begrunnelse: ${kv.begrunnelse}`);
   }
   const qs = row.questions ?? [];
   const as = row.answers ?? {};
@@ -372,25 +420,50 @@ async function detaljer(userId: string, body: any) {
   expectStatus(row, "detaljer", "sporsmal");
   row.event = { ...row.event, ...cleanDetaljer(body.detaljer) };
   await save(row.id, { event: row.event, error: null });
+  const ctx = eventContext(row);
 
-  const { input, usage } = await claude({
-    context: eventContext(row),
-    prompt: "Still 6–10 oppfølgingsspørsmål som du trenger svar på for å lage en god ROS-analyse for dette arrangementet. " +
-      "Bruk det som kom fram i researchen (artister, stedet og datoen) til å stille målrettede spørsmål. " +
-      "Spør bare om det som faktisk påvirker risikoen og som ikke allerede er oppgitt. Prioriter det viktigste. " +
-      "Bruk ja_nei eller valg der det passer, så det går raskt å svare.",
-    tool: TOOL_SPORSMAL,
-    maxTokens: 3000,
-  });
-  const questions = (input.sporsmal ?? []).slice(0, 12).map((q: any, i: number) => ({
-    id: str(q.id, 20) || `q${i + 1}`,
-    tekst: str(q.tekst, 400),
-    hvorfor: str(q.hvorfor, 300),
-    type: ["ja_nei", "valg", "tekst", "tall"].includes(q.type) ? q.type : "tekst",
-    alternativer: Array.isArray(q.alternativer) ? q.alternativer.map((a: unknown) => str(a, 120)).slice(0, 8) : [],
+  const [q, p] = await Promise.all([
+    claude({
+      context: ctx,
+      prompt: "Still 5–8 oppfølgingsspørsmål som du trenger svar på for å lage en god ROS-analyse for dette arrangementet. " +
+        "Bruk researchen (artister, stedet og datoen) til å stille målrettede spørsmål. Prioriter det viktigste.\n" +
+        "REGLER:\n- Ikke spør om noe arrangøren allerede har oppgitt over: type, artister, sted, innendørs/utendørs, dato, " +
+        "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
+        "sikkerhetsorganisasjon eller beskrivelsen. Spør bare om detaljer som faktisk mangler.\n" +
+        "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
+        "- Bruk ja_nei eller valg der det passer. Ikke ta med alternativer som «Vet ikke», «Ukjent», «Ikke avklart» eller " +
+        "lignende – «Ukjent» legges til automatisk.",
+      tool: TOOL_SPORSMAL,
+      maxTokens: 8000,
+    }),
+    claude({
+      context: ctx,
+      prompt: "Lag publikumsprofil etter DSB vedlegg 3 og artistprofil etter DSB vedlegg 4 (én per artist, tom liste hvis ikke " +
+        "musikkarrangement), basert på arrangøren og researchen. Velg også faktorene for sanitetsberegningen i DSB vedlegg 2, " +
+        "bilag B (A, B, C, D, E, G, I, J og K). Publikumstall og årstid regnes ut automatisk. Bruk «ukjent» der du ikke har " +
+        "grunnlag. Hold alle tekstfelt korte (maks 1–2 setninger).",
+      tool: TOOL_PROFILER,
+      maxTokens: 12000,
+    }),
+  ]);
+
+  const questions = (q.input.sporsmal ?? []).slice(0, 10).map((x: any, i: number) => ({
+    id: str(x.id, 20) || `q${i + 1}`,
+    tekst: str(x.tekst, 400),
+    hvorfor: str(x.hvorfor, 300),
+    type: ["ja_nei", "valg", "tekst", "tall"].includes(x.type) ? x.type : "tekst",
+    alternativer: (Array.isArray(x.alternativer) ? x.alternativer : []).map((a: unknown) => str(a, 120))
+      .filter((a: string) => a && !/^(vet ikke|ukjent|usikker|ikke avklart|ikke bestemt)/i.test(a)).slice(0, 8),
   }));
-  await save(row.id, { questions, status: "sporsmal", usage: addUsage(row.usage, usage) });
-  return { status: "sporsmal", questions };
+  const profiler = {
+    publikumsprofil: p.input.publikumsprofil ?? {},
+    artistprofiler: Array.isArray(p.input.artistprofiler) ? p.input.artistprofiler.slice(0, 40) : [],
+  };
+  const sanitet = beregn(p.input.sanitetsfaktorer, row.event.publikum, row.event.dato_fra);
+  let usage = addUsage(row.usage, q.usage);
+  usage = addUsage(usage, p.usage);
+  await save(row.id, { questions, profiler, sanitet, status: "sporsmal", usage });
+  return { status: "sporsmal", questions, sanitet };
 }
 
 async function analyser(userId: string, body: any) {
@@ -399,18 +472,45 @@ async function analyser(userId: string, body: any) {
   const answers: Record<string, string> = {};
   for (const q of row.questions ?? []) answers[q.id] = str(body.answers?.[q.id], 1000);
   row.answers = answers;
-  await save(row.id, { answers, status: "analyserer", error: null });
 
-  const { input, usage } = await claude({
-    context: eventContext(row),
-    prompt: "Steg 1 av 3: Svartmal og identifiser de uønskede hendelsene for dette arrangementet (DSB 2.1.5–2.1.7). " +
-      "Del arrangementet inn i områder, og vurder hver hendelse UTEN tiltak. Bruk researchen om artister, sted og dato aktivt. " +
-      "Dekk alle relevante kategorier, men ta bare med hendelser som er relevante for nettopp dette arrangementet. " +
-      "15–25 hendelser er passende. Nummerer fra 1, og sorter etter kategori.",
-    tool: TOOL_HENDELSER,
-    maxTokens: 9000,
+  // Kundens valg om sanitetsbemanning
+  if (row.sanitet?.total !== undefined && body.sanitet_valg) {
+    const v = body.sanitet_valg;
+    const valg = ["anbefalt", "faerre", "flere"].includes(v.valg) ? v.valg : "anbefalt";
+    const kundevalg: any = { valg };
+    if (valg !== "anbefalt") {
+      kundevalg.antall = Math.max(0, Math.round(num(v.antall)));
+      kundevalg.begrunnelse = str(v.begrunnelse, 1000);
+      if (!kundevalg.begrunnelse) throw new HttpError(400, "Begrunn hvorfor sanitetsbemanningen avviker fra anbefalingen.");
+    }
+    row.sanitet = { ...row.sanitet, kundevalg };
+  }
+  await save(row.id, { answers, sanitet: row.sanitet ?? {}, status: "analyserer", error: null });
+
+  const ctx = eventContext(row);
+  const svar = await Promise.all(KATEGORI_GRUPPER.map((gruppe) => claude({
+    context: ctx,
+    prompt: "Steg 1 av 3: Svartmal og identifiser uønskede hendelser for dette arrangementet (DSB 2.1.5–2.1.7), " +
+      `men BARE innenfor disse kategoriene: ${gruppe.join(", ")}.\n` +
+      "Vurder hver hendelse UTEN tiltak. Bruk researchen, publikums- og artistprofilen og svarene aktivt. " +
+      "Ta bare med hendelser som er relevante for nettopp dette arrangementet: 4–9 hendelser for disse kategoriene. " +
+      "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i.",
+    tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe) },
+    maxTokens: 12000,
+  })));
+
+  let usage = row.usage;
+  const omrader = new Set<string>();
+  const alle: any[] = [];
+  svar.forEach((s, gi) => {
+    usage = addUsage(usage, s.usage);
+    (s.input.omrader ?? []).forEach((o: unknown) => str(o, 100) && omrader.add(str(o, 100)));
+    for (const h of s.input.hendelser ?? []) alle.push({ ...h, _g: gi });
   });
-  const hendelser = (input.hendelser ?? []).map((h: any, i: number) => {
+  // Sorter etter kategori-rekkefølgen i malen og nummerer på nytt
+  const rang = (k: string) => { const i = (KATEGORIER as readonly string[]).indexOf(k); return i < 0 ? 99 : i; };
+  alle.sort((a, b) => rang(a.kategori) - rang(b.kategori));
+  const hendelser = alle.slice(0, 35).map((h: any, i: number) => {
     const s = clamp15(h.s), k = clamp15(h.k);
     return {
       nr: i + 1, kategori: str(h.kategori, 80), hendelse: str(h.hendelse, 200), arsak: str(h.arsak, 600),
@@ -419,9 +519,16 @@ async function analyser(userId: string, body: any) {
     };
   });
   if (hendelser.length < 5) throw new HttpError(502, "AI-en fant for få hendelser. Prøv igjen.");
-  const result = { omrader: (input.omrader ?? []).map((o: unknown) => str(o, 100)), hendelser };
-  await save(row.id, { result, status: "tiltak", usage: addUsage(row.usage, usage) });
+  const result = { omrader: [...omrader].slice(0, 15), hendelser };
+  await save(row.id, { result, status: "tiltak", usage });
   return { status: "tiltak", antall: hendelser.length };
+}
+
+// Kopi av hendelsesskjemaet der kategori bare kan være én av gruppens kategorier
+function medKategorier(schema: any, kategorier: string[]) {
+  const c = JSON.parse(JSON.stringify(schema));
+  c.properties.hendelser.items.properties.kategori.enum = kategorier;
+  return c;
 }
 
 async function tiltak(userId: string, body: any) {
@@ -431,9 +538,9 @@ async function tiltak(userId: string, body: any) {
   const liste = (hs: any[]) => hs.map((h) =>
     `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}. Uten tiltak: S=${h.s}, K=${h.k}.`).join("\n");
 
-  // Bolker på 7 kjøres parallelt for å holde hvert kall kort.
+  // Bolker på 5 kjøres parallelt for å holde hvert kall kort.
   const bolker: any[][] = [];
-  for (let i = 0; i < hendelser.length; i += 7) bolker.push(hendelser.slice(i, i + 7));
+  for (let i = 0; i < hendelser.length; i += 5) bolker.push(hendelser.slice(i, i + 5));
   const alle = `Alle hendelsene i analysen (for helhet):\n${liste(hendelser)}`;
 
   const svar = await Promise.all(bolker.map((b) => claude({
@@ -442,9 +549,10 @@ async function tiltak(userId: string, body: any) {
       "For hver hendelse: 2–4 risikoreduserende tiltak (forebyggende, senker sannsynlighet) og 2–4 konsekvensreduserende " +
       "tiltak (skadebegrensende og beredskap, senker konsekvens). Vis til DSB-kapittel der det passer. " +
       "Sett så S og K etter tiltak. S etter kan aldri være høyere enn S før, og K etter aldri høyere enn K før. " +
-      "Vær realistisk: tiltak fjerner sjelden risiko helt. Røde hendelser skal ned til gul eller grønn hvis det er praktisk mulig.",
+      "Vær realistisk: tiltak fjerner sjelden risiko helt. Røde hendelser skal ned til gul eller grønn hvis det er praktisk mulig. " +
+      "Hvert tiltak skal være én kort setning.",
     tool: TOOL_TILTAK,
-    maxTokens: 7000,
+    maxTokens: 12000,
   })));
 
   let usage = row.usage;
@@ -489,10 +597,11 @@ async function oppsummer(userId: string, body: any) {
       "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), de største risikoene, forutsetninger og avgrensninger, " +
       "og en beredskapsdel etter DSB kap. 20: roller, varsling (110 brann, 112 politi, 113 ambulanse/AMK; meldingen skal si hva " +
       "som har skjedd, omfang, tiltak og kontaktinfo), evakuering, brann, sanitet og kommunikasjon (talemeldinger, media, pårørende). " +
+      "Kommenter sanitetsberedskapen i beredskapsdelen, og vurder kort arrangørens eventuelle avvik fra anbefalingen. " +
       "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. Ta også med at researchen fra nettsøk må kontrolleres. " +
       "Avslutt med konkrete neste steg for arrangøren.",
     tool: TOOL_OPPSUMMERING,
-    maxTokens: 5000,
+    maxTokens: 12000,
   });
   const arr = (xs: any, max = 400) => (Array.isArray(xs) ? xs : []).map((x: unknown) => str(x, max)).filter(Boolean).slice(0, 15);
   const b = input.beredskap ?? {};

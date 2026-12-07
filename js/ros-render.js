@@ -36,6 +36,42 @@
     return groups;
   }
 
+  const NAVN = {
+    alder: "Alder", kjonnsfordeling: "Kjønnsfordeling", gruppestorrelse: "Gruppestørrelse", fysikk: "Fysikk",
+    situasjon: "Situasjon", oppforsel: "Oppførsel", vold: "Grad av vold", lovloshet: "Grad av lovløshet",
+    rusmidler: "Rusmidler", berusningsgrad: "Berusningsgrad", ventede_hendelser: "Ventede hendelser",
+    risiko_personskade: "Risiko for personskade", risiko_materiell_skade: "Risiko for materiell skade",
+    generell_risiko: "Generell risiko", saerskilte_behov: "Særskilte behov / tiltak",
+    erfaring_tidligere: "Erfaring fra tidligere opptredener", punktlighet: "Punktlighet",
+    oppfordringer_til_publikum: "Oppfordringer til publikum", tidligere_ulykker: "Tidligere ulykker",
+    budskap: "Kunstnerisk / politisk budskap", radikalitet: "Radikalitet", ut_i_publikum: "Går ut i publikum",
+    publikum_pa_scenen: "Publikum på scenen", spesialeffekter: "Spesialeffekter", pyroteknikk: "Pyroteknikk",
+    samarbeidsvillighet: "Samarbeidsvillighet om sikkerhet", eget_sikkerhetspersonale: "Eget sikkerhetspersonale",
+  };
+  const kv = (obj, skip = []) => `<dl class="kv">${Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
+    .map(([k, v]) => `<dt>${esc(NAVN[k] || k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+
+  function sanitetHtml(san) {
+    if (!san || san.total === undefined) return "";
+    const a = san.anbefaling || {};
+    const v = san.kundevalg;
+    const valgTxt = !v ? "" : v.valg === "anbefalt" ? "Arrangøren legger veilederens anbefaling til grunn."
+      : `Arrangøren planlegger <strong>${v.valg === "faerre" ? "færre" : "flere"}</strong> enn anbefalt: <strong>${esc(v.antall)}</strong> sanitetspersonell. Begrunnelse: ${esc(v.begrunnelse)}`;
+    return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Sanitetsberedskap (DSB vedlegg 2, bilag B)</span><span class="mono">${san.total} poeng</span></div>
+      <div class="panel-body">
+        <div class="sanitet-tall" style="margin-top:0">
+          <div><span class="num">${esc(a.forstehjelpere)}</span><span>førstehjelpere / sanitet</span></div>
+          <div><span class="num">${esc(a.ambulanser)}</span><span>ambulanser</span></div>
+          <div><span class="num">${esc(a.leger)}</span><span>leger</span></div>
+          <div><span class="num">${esc(a.sykepleiere)}</span><span>sykepleiere</span></div>
+        </div>
+        ${valgTxt ? `<p style="margin-top:0.7rem">${valgTxt}</p>` : ""}
+        <div class="table-wrap" style="margin-top:0.7rem"><table class="rt"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
+          ${(san.linjer || []).map((l) => `<tr><td class="n">${esc(l.faktor)}</td><td>${esc(l.navn)}</td><td>${esc(l.valg)}<div class="small">${esc(l.begrunnelse)}</div></td><td class="n">${l.poeng}</td></tr>`).join("")}
+        </tbody></table></div>
+      </div></div>`;
+  }
+
   function report(row) {
     const e = row.event || {};
     const r = row.result || {};
@@ -139,8 +175,17 @@
       </div></div>`).join("")}</div>
     </section>` : ""}
 
+    ${row.profiler?.publikumsprofil && Object.keys(row.profiler.publikumsprofil).length ? `<section>
+      <h2><span class="mono">04</span>Publikums- og artistprofil</h2>
+      <p class="small">Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil).</p>
+      <div class="two-col">
+        <div class="panel"><div class="panel-body"><h3>Publikumsprofil</h3>${kv(row.profiler.publikumsprofil)}</div></div>
+        ${(row.profiler.artistprofiler || []).map((a) => `<div class="panel"><div class="panel-body"><h3>Artistprofil: ${esc(a.artist)}</h3>${kv(a, ["artist"])}</div></div>`).join("")}
+      </div>
+    </section>` : ""}
+
     <section>
-      <h2><span class="mono">04</span>Risikomatrise</h2>
+      <h2><span class="mono">05</span>Risikomatrise</h2>
       <div class="matrices">
         <div class="panel"><div class="panel-head"><span>Uten tiltak</span><span class="small">${before.rød} røde · ${before.gul} gule · ${before.grønn} grønne</span></div><div class="panel-body">${matrix(hs, false)}</div></div>
         <div class="panel"><div class="panel-head"><span>Etter tiltak (restrisiko)</span><span class="small">${after.rød} røde · ${after.gul} gule · ${after.grønn} grønne</span></div><div class="panel-body">${matrix(hs, true)}</div></div>
@@ -148,7 +193,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">05</span>Uønskede hendelser uten tiltak</h2>
+      <h2><span class="mono">06</span>Uønskede hendelser uten tiltak</h2>
       <p class="small">Iboende risiko før tiltak. S = sannsynlighet, K = konsekvens, R = risiko (S × K).</p>
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Nr</th><th>Hendelse</th><th>Årsak</th><th>Fase / område</th><th>S</th><th>K</th><th>R</th></tr></thead>
@@ -156,7 +201,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">06</span>Tiltak og restrisiko</h2>
+      <h2><span class="mono">07</span>Tiltak og restrisiko</h2>
       <p class="small"><strong>Risikoreduserende tiltak</strong> er forebyggende og senker sannsynligheten. <strong>Konsekvensreduserende tiltak</strong> er skadebegrensende og senker konsekvensen hvis hendelsen likevel skjer.</p>
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Nr</th><th>Hendelse</th><th>Risikoreduserende</th><th>Konsekvensreduserende</th><th>Før</th><th>Etter</th><th>Kommentar</th></tr></thead>
@@ -164,8 +209,9 @@
     </section>
 
     <section>
-      <h2><span class="mono">07</span>Beredskap</h2>
+      <h2><span class="mono">08</span>Beredskap</h2>
       <p class="small">Bygger på DSB kap. 20 «Beredskap for alvorlige hendelser».</p>
+      ${sanitetHtml(row.sanitet)}
       ${roller ? `<div class="table-wrap" style="margin-bottom:1rem"><table class="rt"><thead><tr><th>Rolle</th><th>Oppgave</th></tr></thead><tbody>${roller}</tbody></table></div>` : ""}
       <div class="two-col">
         <div class="panel"><div class="panel-body"><h3>Varsling</h3><p class="small">Nødnumre: 110 brann · 112 politi · 113 ambulanse/AMK</p>${list(b.varsling)}</div></div>
@@ -177,7 +223,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">08</span>Handlingsplan</h2>
+      <h2><span class="mono">09</span>Handlingsplan</h2>
       <p class="small">Fyll inn ansvarlig, frist og status for hvert tiltak (DSB 2.1.10).</p>
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Hendelse</th><th>Tiltak</th><th>Type</th><th>Ansvarlig</th><th>Frist</th><th>Status</th></tr></thead>
@@ -185,7 +231,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">09</span>Forutsetninger, avgrensninger og neste steg</h2>
+      <h2><span class="mono">10</span>Forutsetninger, avgrensninger og neste steg</h2>
       <div class="two-col">
         <div class="panel"><div class="panel-body"><h3>Forutsetninger</h3>${list(r.forutsetninger)}</div></div>
         <div class="panel"><div class="panel-body"><h3>Avgrensninger</h3>${list(r.avgrensninger)}</div></div>
@@ -194,7 +240,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">10</span>Metode og kilder</h2>
+      <h2><span class="mono">11</span>Metode og kilder</h2>
       <div class="panel"><div class="panel-body">
         <p>Analysen følger metodikken i DSBs <em>Veileder for sikkerhet ved store arrangementer</em> (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert.</p>
         <div class="two-col">

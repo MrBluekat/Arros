@@ -546,3 +546,31 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
 .el-group { margin-bottom: 0.7rem; }
 .el-group:last-child { margin-bottom: 0; }
 .el-title { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.3rem; font-weight: 600; }
+
+/* Elementvalg som kort */
+.el-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.6rem; }
+.el-card { margin: 0; padding: 0.7rem 0.8rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-raised); min-width: 0; }
+.el-card legend { display: flex; align-items: center; gap: 0.45rem; width: 100%; padding: 0; margin-bottom: 0.4rem; font-size: 0.82rem; font-weight: 700; color: var(--text); float: left; }
+.el-card legend + * { clear: both; }
+.el-ico { font-size: 1rem; line-height: 1; }
+.el-count { margin-left: auto; min-width: 1.4rem; height: 1.4rem; border-radius: 999px; background: var(--accent); color: var(--accent-contrast); font-size: 0.72rem; display: inline-flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; }
+.el-opt { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; padding: 0.3rem 0.25rem; border-radius: 4px; color: var(--text); font-size: 0.85rem; cursor: pointer; clear: both; }
+.el-opt:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.el-opt input { width: auto; margin: 0.15rem 0 0; flex: none; accent-color: var(--accent); }
+.el-opt:has(input:checked) span { color: var(--accent); font-weight: 600; }
+.el-card:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+
+/* Sanitetskort */
+.sanitet { border: 1px solid var(--border); border-left: 3px solid var(--success); border-radius: 6px; padding: 1rem 1.1rem; margin-bottom: 1.2rem; background: var(--panel-raised); }
+.sanitet-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.sanitet-head h3 { margin: 0.2rem 0 0; font-size: 1.05rem; }
+.sanitet-score { text-align: center; line-height: 1.1; }
+.sanitet-score .mono { display: block; font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+.sanitet-tall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 0.9rem 0 0.5rem; }
+.sanitet-tall div { border: 1px solid var(--border); border-radius: 4px; padding: 0.6rem; background: var(--panel); }
+.sanitet-tall .num { display: block; font-family: 'JetBrains Mono', monospace; font-size: 1.4rem; font-weight: 700; }
+.sanitet-tall span:last-child { font-size: 0.75rem; color: var(--text-muted); }
+.sanitet-detaljer { margin-top: 0.6rem; }
+.sanitet-detaljer summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); margin-bottom: 0.5rem; }
+@media (max-width: 560px) { .sanitet-tall { grid-template-columns: 1fr 1fr; } }
+.el-count[hidden] { display: none; }

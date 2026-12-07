@@ -1,0 +1,207 @@
+// ============================================================================
+// SANITETSBEREGNING – DSB «Veileder for sikkerhet ved store arrangementer»,
+// vedlegg 2, bilag B (poengtabell 1–3 og tabell 4 «Anbefalt sanitetsberedskap»).
+// Faktor F (publikumstall) og H (årstid) regnes ut i koden. De øvrige faktorene
+// velges av AI-en ut fra arrangementet og researchen, med begrunnelse.
+//
+// !! TABELL_4 er hentet ut fra PDF-en og må kontrolleres mot originalen før
+//    kundene stoler på tallene. Endre TABELL_4_VERSJON når tabellen er rettet.
+// ============================================================================
+
+export const TABELL_4_VERSJON = "2026-12-07-ukontrollert";
+
+type Valg = { id: string; tekst: string; poeng: number };
+export const FAKTORER: Record<string, { navn: string; valg: Valg[] }> = {
+  A: { navn: "Type arrangement", valg: [
+    { id: "klassisk", tekst: "Klassisk musikk", poeng: 2 },
+    { id: "pop_rock", tekst: "Pop-/rockekonsert", poeng: 5 },
+    { id: "dans", tekst: "Dansetilstelning", poeng: 8 },
+    { id: "festival", tekst: "Musikkfestival", poeng: 3 },
+    { id: "bal_fyrverkeri", tekst: "Bål og fyrverkeri", poeng: 4 },
+  ] },
+  B: { navn: "Lokalitet", valg: [
+    { id: "innendors", tekst: "Innendørs", poeng: 1 },
+    { id: "stadion", tekst: "Stadion / idrettsarena", poeng: 2 },
+    { id: "ute_innhegnet", tekst: "Utendørs, innhegnet", poeng: 2 },
+    { id: "ute_ovrig", tekst: "Utendørs for øvrig", poeng: 3 },
+    { id: "gate", tekst: "Gatearrangement", poeng: 4 },
+    { id: "midl_bygning", tekst: "Midlertidig bygning utendørs", poeng: 4 },
+    { id: "camping", tekst: "Inkludert camping", poeng: 5 },
+  ] },
+  C: { navn: "Stå- eller sitteplasser", valg: [
+    { id: "sitte", tekst: "Sitteplasser", poeng: 1 },
+    { id: "blandet", tekst: "Blandet", poeng: 2 },
+    { id: "sta", tekst: "Ståplasser", poeng: 3 },
+  ] },
+  D: { navn: "Publikumsprofil", valg: [
+    { id: "familier", tekst: "Blandet, med familier", poeng: 2 },
+    { id: "uten_familier", tekst: "Blandet, uten familier", poeng: 3 },
+    { id: "voksne", tekst: "Overveiende voksne", poeng: 3 },
+    { id: "barn_tenaringer", tekst: "Overveiende barn / tenåringer", poeng: 4 },
+    { id: "eldre", tekst: "Overveiende eldre", poeng: 4 },
+    { id: "rivaliserende", tekst: "Blandet, med rivaliserende grupper", poeng: 5 },
+  ] },
+  E: { navn: "Bakgrunnsinformasjon", valg: [
+    { id: "god_lav", tekst: "God dokumentasjon, lav skadefrekvens", poeng: -1 },
+    { id: "god_middels", tekst: "God dokumentasjon, middels skadefrekvens", poeng: 1 },
+    { id: "god_hoy", tekst: "God dokumentasjon, høy skadefrekvens", poeng: 2 },
+    { id: "ingen", tekst: "Ingen dokumentasjon", poeng: 3 },
+  ] },
+  G: { navn: "Forventet køtid", valg: [
+    { id: "under4", tekst: "Under 4 timer", poeng: 1 },
+    { id: "over4", tekst: "Over 4 timer", poeng: 2 },
+    { id: "over12", tekst: "Over 12 timer", poeng: 3 },
+  ] },
+  I: { navn: "Avstand til nærmeste akuttmottak", valg: [
+    { id: "under30", tekst: "Under 30 minutter med bil", poeng: 0 },
+    { id: "over30", tekst: "Over 30 minutter med bil", poeng: 2 },
+  ] },
+  J: { navn: "Type mottaksenhet", valg: [
+    { id: "flere", tekst: "Flere akuttmottak", poeng: 1 },
+    { id: "stort", tekst: "Stort akuttmottak", poeng: 2 },
+    { id: "lite", tekst: "Lite akuttmottak", poeng: 3 },
+  ] },
+};
+
+export const RESSURSER_K: Valg[] = [
+  { id: "sying", tekst: "Sying", poeng: -2 },
+  { id: "rontgen", tekst: "Røntgen", poeng: -2 },
+  { id: "lett_kirurgi", tekst: "Lett kirurgi", poeng: -2 },
+  { id: "gips", tekst: "Gipsing", poeng: -2 },
+  { id: "psykologisk", tekst: "Psykologisk hjelp / primærbehandling", poeng: -2 },
+];
+
+// Faktor F – forventet antall besøkende
+const F_TRINN: [number, number][] = [
+  [1000, 1], [3000, 2], [5000, 8], [10000, 12], [20000, 16], [30000, 20],
+  [40000, 24], [60000, 28], [80000, 34], [100000, 42], [200000, 50], [300000, 58],
+];
+export function faktorF(publikum: number) {
+  for (const [grense, p] of F_TRINN) if (publikum < grense) return { poeng: p, tekst: `Under ${grense.toLocaleString("nb-NO")}` };
+  return { poeng: 58, tekst: "300 000 eller flere (tabellens øverste trinn)" };
+}
+
+// Faktor H – årstid (desember–februar vinter, mars–mai vår, juni–august sommer, september–november høst)
+export function faktorH(dato: string) {
+  const m = Number(dato.slice(5, 7));
+  if ([12, 1, 2].includes(m)) return { poeng: 2, tekst: "Vinter" };
+  if ([3, 4, 5].includes(m)) return { poeng: 1, tekst: "Vår" };
+  if ([6, 7, 8].includes(m)) return { poeng: 2, tekst: "Sommer" };
+  return { poeng: 1, tekst: "Høst" };
+}
+
+// Tabell 4 – anbefalt sanitetsberedskap ut fra totalpoeng. MÅ KONTROLLERES (se toppen).
+export const TABELL_4 = [
+  { fra: -99, til: 20, ambulanser: "0", forstehjelpere: "2", leger: "0", sykepleiere: "0", egen_enhet: false, ekstra_utstyr: false },
+  { fra: 21, til: 25, ambulanser: "1", forstehjelpere: "4", leger: "0", sykepleiere: "1", egen_enhet: false, ekstra_utstyr: false },
+  { fra: 26, til: 30, ambulanser: "1", forstehjelpere: "4", leger: "0", sykepleiere: "2", egen_enhet: false, ekstra_utstyr: false },
+  { fra: 31, til: 35, ambulanser: "2", forstehjelpere: "12", leger: "1", sykepleiere: "2", egen_enhet: false, ekstra_utstyr: false },
+  { fra: 36, til: 40, ambulanser: "2", forstehjelpere: "20", leger: "2", sykepleiere: "4", egen_enhet: false, ekstra_utstyr: false },
+  { fra: 41, til: 50, ambulanser: "2–3", forstehjelpere: "40", leger: "3", sykepleiere: "6", egen_enhet: false, ekstra_utstyr: false },
+  { fra: 51, til: 60, ambulanser: "2–3", forstehjelpere: "60", leger: "4", sykepleiere: "8", egen_enhet: true, ekstra_utstyr: true },
+  { fra: 61, til: 65, ambulanser: "2–3", forstehjelpere: "80", leger: "4", sykepleiere: "10", egen_enhet: true, ekstra_utstyr: true },
+  { fra: 66, til: 999, ambulanser: "2–3", forstehjelpere: "80+", leger: "4+", sykepleiere: "12+", egen_enhet: true, ekstra_utstyr: true },
+];
+
+export function beregn(ai: any, publikum: number, dato: string) {
+  const linjer: { faktor: string; navn: string; valg: string; poeng: number; begrunnelse: string }[] = [];
+  for (const key of ["A", "B", "C", "D", "E"]) {
+    const f = FAKTORER[key];
+    const v = f.valg.find((x) => x.id === ai?.[key]?.valg) ?? f.valg[f.valg.length - 1];
+    linjer.push({ faktor: key, navn: f.navn, valg: v.tekst, poeng: v.poeng, begrunnelse: String(ai?.[key]?.begrunnelse ?? "").slice(0, 400) });
+  }
+  const F = faktorF(publikum);
+  linjer.push({ faktor: "F", navn: "Forventet antall besøkende", valg: F.tekst, poeng: F.poeng, begrunnelse: `Oppgitt publikum: ${publikum.toLocaleString("nb-NO")}.` });
+  const G = FAKTORER.G.valg.find((x) => x.id === ai?.G?.valg) ?? FAKTORER.G.valg[0];
+  linjer.push({ faktor: "G", navn: FAKTORER.G.navn, valg: G.tekst, poeng: G.poeng, begrunnelse: String(ai?.G?.begrunnelse ?? "").slice(0, 400) });
+  const H = faktorH(dato);
+  linjer.push({ faktor: "H", navn: "Årstid", valg: H.tekst, poeng: H.poeng, begrunnelse: "Ut fra datoen." });
+  for (const key of ["I", "J"]) {
+    const f = FAKTORER[key];
+    const v = f.valg.find((x) => x.id === ai?.[key]?.valg) ?? f.valg[f.valg.length - 1];
+    linjer.push({ faktor: key, navn: f.navn, valg: v.tekst, poeng: v.poeng, begrunnelse: String(ai?.[key]?.begrunnelse ?? "").slice(0, 400) });
+  }
+  const valgteK = RESSURSER_K.filter((r) => Array.isArray(ai?.K?.valg) && ai.K.valg.includes(r.id));
+  linjer.push({
+    faktor: "K", navn: "Ressurser på plassen",
+    valg: valgteK.length ? valgteK.map((r) => r.tekst).join(", ") : "Ingen kjente",
+    poeng: valgteK.reduce((s, r) => s + r.poeng, 0),
+    begrunnelse: String(ai?.K?.begrunnelse ?? "").slice(0, 400),
+  });
+  const total = linjer.reduce((s, l) => s + l.poeng, 0);
+  const rad = TABELL_4.find((r) => total >= r.fra && total <= r.til) ?? TABELL_4[TABELL_4.length - 1];
+  return { linjer, total, anbefaling: rad, tabell_versjon: TABELL_4_VERSJON };
+}
+
+// Skjema for AI-ens valg av faktorer + publikums- og artistprofil (DSB vedlegg 3 og 4)
+const faktorValg = (key: string) => ({
+  type: "object",
+  properties: {
+    valg: { type: "string", enum: FAKTORER[key].valg.map((v) => v.id) },
+    begrunnelse: { type: "string", description: "Én kort setning" },
+  },
+  required: ["valg", "begrunnelse"],
+});
+const nivaa = { type: "string", enum: ["lav", "middels", "høy", "ukjent"] };
+const jaNei = { type: "string", enum: ["ja", "nei", "ukjent"] };
+
+export const TOOL_PROFILER = {
+  name: "profiler_og_sanitet",
+  description: "Publikumsprofil (DSB vedlegg 3), artistprofil (vedlegg 4) og faktorer for sanitetsberegning (vedlegg 2, bilag B).",
+  input_schema: {
+    type: "object",
+    properties: {
+      sanitetsfaktorer: {
+        type: "object",
+        properties: {
+          A: { ...faktorValg("A"), description: "Velg nærmeste type. For arrangementer som ikke er musikk: velg den som ligner mest i publikumsatferd, og forklar." },
+          B: faktorValg("B"), C: faktorValg("C"), D: faktorValg("D"), E: faktorValg("E"),
+          G: faktorValg("G"), I: faktorValg("I"), J: faktorValg("J"),
+          K: {
+            type: "object",
+            properties: {
+              valg: { type: "array", items: { type: "string", enum: RESSURSER_K.map((r) => r.id) }, description: "Bare ressurser som er bekreftet planlagt på stedet. Tom liste hvis ukjent." },
+              begrunnelse: { type: "string" },
+            },
+            required: ["valg", "begrunnelse"],
+          },
+        },
+        required: ["A", "B", "C", "D", "E", "G", "I", "J", "K"],
+      },
+      publikumsprofil: {
+        type: "object",
+        properties: {
+          alder: { type: "string" }, kjonnsfordeling: { type: "string" }, gruppestorrelse: { type: "string" },
+          fysikk: { type: "string" }, situasjon: { type: "string", description: "Vær/årstid, helg/hverdag, overnatting" },
+          oppforsel: { type: "string", description: "Forventet oppførsel og livsstil, erfaring fra tidligere" },
+          vold: nivaa, lovloshet: nivaa,
+          rusmidler: { type: "string" }, berusningsgrad: nivaa,
+          ventede_hendelser: { type: "string" },
+          risiko_personskade: nivaa, risiko_materiell_skade: nivaa, generell_risiko: nivaa,
+          saerskilte_behov: { type: "string" },
+        },
+        required: ["alder", "kjonnsfordeling", "gruppestorrelse", "fysikk", "situasjon", "oppforsel", "vold", "lovloshet",
+          "rusmidler", "berusningsgrad", "ventede_hendelser", "risiko_personskade", "risiko_materiell_skade", "generell_risiko", "saerskilte_behov"],
+      },
+      artistprofiler: {
+        type: "array",
+        description: "Én per artist. Tom liste hvis det ikke er et musikkarrangement.",
+        items: {
+          type: "object",
+          properties: {
+            artist: { type: "string" },
+            erfaring_tidligere: { type: "string" }, punktlighet: nivaa,
+            oppfordringer_til_publikum: { type: "string" }, tidligere_ulykker: { type: "string" },
+            budskap: { type: "string" }, radikalitet: nivaa, lovloshet: nivaa, vold: jaNei,
+            ut_i_publikum: jaNei, publikum_pa_scenen: jaNei, spesialeffekter: jaNei, pyroteknikk: jaNei,
+            samarbeidsvillighet: nivaa, eget_sikkerhetspersonale: jaNei,
+          },
+          required: ["artist", "erfaring_tidligere", "punktlighet", "oppfordringer_til_publikum", "tidligere_ulykker", "budskap",
+            "radikalitet", "lovloshet", "vold", "ut_i_publikum", "publikum_pa_scenen", "spesialeffekter", "pyroteknikk",
+            "samarbeidsvillighet", "eget_sikkerhetspersonale"],
+        },
+      },
+    },
+    required: ["sanitetsfaktorer", "publikumsprofil", "artistprofiler"],
+  },
+};
