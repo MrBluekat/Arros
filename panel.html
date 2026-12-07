@@ -98,6 +98,14 @@
     const $ = (id) => document.getElementById(id);
 
     (async () => {
+      // Feil fra Google/Supabase kommer tilbake i adressen – send den videre til innloggingssiden så den vises.
+      const q = new URLSearchParams(location.search);
+      const hq = new URLSearchParams(location.hash.slice(1));
+      const oauthError = q.get("error_description") || hq.get("error_description");
+      if (oauthError) {
+        location.replace(Auth.url("logg-inn.html") + "?error_description=" + encodeURIComponent(oauthError));
+        return;
+      }
       const user = await Auth.requireUser();
       if (!user) return;
       // Fjern ?code= fra adresselinjen etter innlogging med Google

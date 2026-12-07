@@ -292,7 +292,11 @@
         notice("E-postadressen er bekreftet. Logg inn for å fortsette.", "success");
         history.replaceState(null, "", location.pathname);
       } else if (urlError) {
-        notice("Lenken fungerte ikke: " + urlError.replace(/\+/g, " "), "error");
+        const e = urlError.replace(/\+/g, " ");
+        notice(/exchange external code/i.test(e)
+          ? "Innlogging med Google feilet på serveren (" + e + "). Prøv igjen, eller bruk e-post og passord."
+          : "Innloggingen fungerte ikke: " + e, "error");
+        history.replaceState(null, "", location.pathname);
       }
     })();
   </script>
