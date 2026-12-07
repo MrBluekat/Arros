@@ -72,20 +72,42 @@ const systemBlocks = (context: string) => [
   { type: "text", text: context, cache_control: { type: "ephemeral" } },
 ];
 
-// Strukturert svar via tvunget verktøykall
+// JSON-skjema for strukturerte svar: alle objekter lukkes, og tallgrenser fjernes
+// (de håndheves i koden etterpå med clamp15 o.l.).
+function toSchema(node: any): any {
+  if (Array.isArray(node)) return node.map(toSchema);
+  if (!node || typeof node !== "object") return node;
+  const out: any = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (["minimum", "maximum", "minItems", "maxItems", "minLength", "maxLength"].includes(k)) continue;
+    out[k] = toSchema(v);
+  }
+  if (out.type === "object") {
+    out.additionalProperties = false;
+    // Alle felt påkrevd – valgfrie felt (f.eks. alternativer, dsb) kommer da som tom liste / tom tekst.
+    if (out.properties) out.required = Object.keys(out.properties);
+  }
+  return out;
+}
+
+// Strukturert svar via output_config.format (json_schema)
 async function claude(opts: { context: string; prompt: string; tool: any; maxTokens: number }) {
   const data = await anthropic({
     model: MODEL,
     max_tokens: opts.maxTokens,
     system: systemBlocks(opts.context),
-    tools: [opts.tool],
-    tool_choice: { type: "tool", name: opts.tool.name },
+    output_config: { format: { type: "json_schema", schema: toSchema(opts.tool.input_schema) } },
     messages: [{ role: "user", content: opts.prompt }],
   });
-  const block = data.content?.find((c: any) => c.type === "tool_use");
-  if (!block) throw new HttpError(502, "AI-svaret manglet strukturert innhold.");
   if (data.stop_reason === "max_tokens") throw new HttpError(502, "AI-svaret ble for langt. Prøv igjen.");
-  return { input: block.input, usage: data.usage as Usage };
+  if (data.stop_reason === "refusal") throw new HttpError(502, "AI-en ville ikke svare på denne forespørselen.");
+  const text = (data.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  let input: any;
+  try { input = JSON.parse(text); } catch {
+    console.error("Ugyldig JSON fra AI", text.slice(0, 500));
+    throw new HttpError(502, "AI-svaret kunne ikke leses. Prøv igjen.");
+  }
+  return { input, usage: data.usage as Usage };
 }
 
 // Research med nettsøk. Returnerer tekst + kilder.
@@ -179,7 +201,7 @@ function cleanDetaljer(d: any) {
     publikum: Math.max(0, Math.round(num(d.publikum))),
     malgruppe: str(d.malgruppe, 200),
     alkohol: str(d.alkohol, 60),
-    elementer: Array.isArray(d.elementer) ? d.elementer.map((x: unknown) => str(x, 60)).filter(Boolean).slice(0, 20) : [],
+    elementer: Array.isArray(d.elementer) ? d.elementer.map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 50) : [],
     befaring: str(d.befaring, 60),
     erfaring: str(d.erfaring, 60),
     organisasjon: str(d.organisasjon, 1000),
