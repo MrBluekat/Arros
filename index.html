@@ -14,6 +14,7 @@
   <header class="topbar">
     <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros <span class="tag hide-sm">– ROS for arrangementer</span></a>
     <div class="topbar-spacer"></div>
+    <a class="nav-link hide-sm" href="#om">Om Arros</a>
     <div data-theme-picker></div>
     <a class="btn primary" href="logg-inn.html" id="nav-start">Kom i gang</a>
   </header>
@@ -59,7 +60,7 @@
     <section class="block-section">
       <div class="container">
         <h2>Laget for arrangører</h2>
-        <p class="sub">Fra den lille konserten til den store festivalen. Arros er laget av folk med lang erfaring fra norske arrangementer.</p>
+        <p class="sub">Fra den lille konserten til den store festivalen. Arros er laget av folk med lang erfaring fra norske arrangementer. <a href="#om">Les mer om hvem som står bak</a>.</p>
         <div class="features">
           <div class="panel feature">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
@@ -97,6 +98,33 @@
       </div>
     </section>
 
+    <section class="block-section" id="om">
+      <div class="container om-grid">
+        <div>
+          <h2>Om Arros</h2>
+          <p>Arros er laget av meg, Thøger A. Riis, gjennom selskapet mitt Riis Omsorg og Sikkerhet. Målet er å forenkle noe av arbeidet med å lage en ROS-analyse.</p>
+          <p>Jeg har jobbet med arrangementer i over 15 år, fra noen av Norges største konserter og festivaler og helt ned til små, enkle arrangementer. Uansett størrelse er fellesnevneren den samme: kravet til dokumentasjon. Å gjøre prosessen riktig tar tid. Før selve vurderingene kan begynne, må det hentes inn kunnskap om publikum, artister, stedet, været og tidligere hendelser.</p>
+          <p>Slik kom Arros til. Med nøye bygde AI-instrukser tar research og innhenting av data nå langt kortere tid enn før. Da blir det mer tid til det viktigste: vurderingene, som fortsatt gjøres av mennesker.</p>
+          <p class="om-signatur">Thøger A. Riis<br><span class="muted">Riis Omsorg og Sikkerhet</span></p>
+          <a class="btn" href="https://www.linkedin.com/in/th%C3%B8ger-a-riis-b45ba649" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+            LinkedIn
+          </a>
+        </div>
+        <form class="panel kontakt" id="kontakt" novalidate>
+          <h3>Ta kontakt</h3>
+          <p class="muted small">Spørsmål, tilbakemelding eller ønske om en prat? Send en melding, så svarer jeg på e-post.</p>
+          <div class="field"><label for="k-navn">Navn</label><input id="k-navn" name="navn" maxlength="120" autocomplete="name" required></div>
+          <div class="field"><label for="k-epost">E-post</label><input id="k-epost" name="epost" type="email" maxlength="200" autocomplete="email" required></div>
+          <div class="field"><label for="k-melding">Melding</label><textarea id="k-melding" name="melding" maxlength="5000" required></textarea></div>
+          <div class="honning" aria-hidden="true"><label for="k-nettsted">Nettsted</label><input id="k-nettsted" name="nettsted" tabindex="-1" autocomplete="off"></div>
+          <button class="primary" type="submit" id="k-send">Send melding</button>
+          <div class="error-text" id="k-feil" role="alert"></div>
+          <div class="ok-text hidden" id="k-ok" role="status">Takk! Meldingen er sendt.</div>
+        </form>
+      </div>
+    </section>
+
     <section class="cta">
       <div class="container">
         <h2>Klar for neste arrangement?</h2>
@@ -108,7 +136,7 @@
 
   <footer class="site-footer">
     <div class="container">
-      <span>© <span id="year"></span> Arros</span>
+      <span>© <span id="year"></span> Arros · <a href="#om">Om Arros</a> · <a href="#kontakt">Kontakt</a></span>
       <span>ROS-analysen er et beslutningsstøtteverktøy. Arrangøren har alltid ansvaret for sikkerheten.</span>
     </div>
   </footer>
@@ -134,6 +162,30 @@
     }
     html += `<div></div>` + [1, 2, 3, 4, 5].map((k) => `<div class="axis">${k}</div>`).join("");
     m.innerHTML = html;
+
+    // Kontaktskjema
+    document.getElementById("kontakt").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = ev.target, feil = document.getElementById("k-feil"), ok = document.getElementById("k-ok"), knapp = document.getElementById("k-send");
+      feil.textContent = ""; ok.classList.add("hidden");
+      const data = Object.fromEntries(new FormData(f));
+      if (!data.navn.trim()) { feil.textContent = "Skriv navnet ditt."; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.epost.trim())) { feil.textContent = "Sjekk e-postadressen."; return; }
+      if (data.melding.trim().length < 5) { feil.textContent = "Skriv en melding."; return; }
+      knapp.disabled = true; knapp.textContent = "Sender …";
+      try {
+        const c = window.ARROS_CONFIG;
+        const res = await fetch(c.supabaseUrl + "/functions/v1/kontakt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: c.supabaseKey },
+          body: JSON.stringify(data),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || "Kunne ikke sende meldingen. Prøv igjen senere.");
+        f.reset(); ok.classList.remove("hidden");
+      } catch (e) { feil.textContent = e.message; }
+      finally { knapp.disabled = false; knapp.textContent = "Send melding"; }
+    });
 
     // Innlogget? Bytt knappene i toppen til "Kontrollpanel".
     Auth.session().then((s) => {

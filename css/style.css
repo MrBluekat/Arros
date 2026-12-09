@@ -627,3 +627,19 @@ dialog.rediger .label { display: block; font-size: 0.82rem; color: var(--text-mu
 .logo-boks img { max-width: 140px; max-height: 70px; object-fit: contain; background: #fff; border-radius: 4px; padding: 4px; }
 .logo-boks .tom { font-size: 0.85rem; color: var(--text-muted); flex: 1; }
 .logo-boks .btn { font-size: 0.85rem; padding: 0.35rem 0.7rem; }
+
+/* Om Arros og kontaktskjema */
+.nav-link { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; margin-right: 0.75rem; }
+.nav-link:hover { color: var(--text); }
+.om-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 2.5rem; align-items: start; }
+.om-grid p { max-width: 38rem; line-height: 1.6; }
+.om-signatur { font-weight: 600; margin: 1.25rem 0 1rem; }
+.om-grid .btn svg { vertical-align: -2px; margin-right: 0.35rem; }
+.kontakt { padding: 1.4rem; }
+.kontakt h3 { margin: 0 0 0.25rem; }
+.kontakt p { margin: 0 0 1rem; }
+.kontakt textarea { min-height: 8rem; }
+.kontakt button { width: 100%; }
+.honning { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.site-footer a { color: inherit; }
+@media (max-width: 760px) { .om-grid { grid-template-columns: 1fr; } }
