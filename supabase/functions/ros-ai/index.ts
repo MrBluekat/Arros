@@ -140,6 +140,35 @@ function sumUsage(us: Usage[]): Usage {
   }), { input_tokens: 0, output_tokens: 0 } as Usage);
 }
 
+// Redaksjonell gjennomgang av researchteksten (uten nettsøk): fjerner løsrevne sitater,
+// egne formuleringer i førsteperson og markdown. Feiler den, brukes originalteksten.
+const TOOL_VASK = {
+  name: "research_vasket",
+  input_schema: { type: "object", properties: { tekst: { type: "string" } }, required: ["tekst"] },
+};
+async function vask(context: string, tema: string, tekst: string) {
+  try {
+    const { input, usage } = await claude({
+      context,
+      prompt: `Her er en research-tekst om ${tema} til en ROS-rapport:\n\n${tekst}\n\n` +
+        "Rediger teksten slik at den kan stå i rapporten:\n" +
+        "- Fjern setninger som er løsrevet fra sammenhengen eller ikke sier noe konkret om dette arrangementet " +
+        "(f.eks. historiske rekorder, langsiktige trender eller statistikk uten forklaring).\n" +
+        "- Skriv upersonlig: aldri «jeg» eller «vi», og ikke nevn AI eller Arros.\n" +
+        "- Fjern kommentarer om at arrangementet ikke er annonsert, omtalt eller bekreftet.\n" +
+        "- Fjern egne vurderinger som ikke bygger på kilder (behold demografianslag merket «Anslag»).\n" +
+        "- Ingen markdown. Bruk linjer som starter med «- ». Ikke legg til nye fakta.",
+      tool: TOOL_VASK,
+      maxTokens: 3000,
+    });
+    const ny = str(input.tekst, 6000);
+    return { tekst: ny.length > 40 ? ny : tekst, usage };
+  } catch (e) {
+    console.warn("Vask av research feilet, bruker original", e instanceof Error ? e.message : e);
+    return { tekst, usage: null };
+  }
+}
+
 // Research med nettsøk. Returnerer tekst + kilder.
 async function research(opts: { context: string; prompt: string; maxSearches: number }) {
   const messages: any[] = [{ role: "user", content: opts.prompt }];
@@ -379,7 +408,9 @@ async function researchSteg(userId: string, body: any) {
     `Arrangementet er ofte ikke annonsert ennå. Ikke let etter det, og ikke skriv at det ikke er annonsert, ikke er omtalt ` +
     `eller ikke er bekreftet. Ta det arrangøren oppgir som gitt. ` +
     `Skriv upersonlig, som i en fagrapport: aldri «jeg» eller «vi», og ikke nevn AI eller Arros. Skriv f.eks. «Det er hentet inn» og ` +
-    `«Det ble ikke funnet dokumentasjon på …».`;
+    `«Det ble ikke funnet dokumentasjon på …». Skriv med egne ord, ikke kopier setninger fra kildene. Hvert punkt skal gi mening for en ` +
+    `leser som ikke har sett kilden, og det skal gå fram hva det betyr for arrangementet. Ikke ta med løsrevne statistikker, ` +
+    `historiske rekorder eller langsiktige trender som ikke sier noe konkret om forholdene på arrangementsdagen.`;
 
   const prompts: Record<string, string> = {
     arrangement: e.arrtype === "Musikkarrangement"
@@ -403,14 +434,23 @@ async function researchSteg(userId: string, body: any) {
     dato: `Arrangementet er ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""} på ${e.adresse.tekst}` +
       `${e.adresse.kommune ? ", " + e.adresse.kommune : ""}. Beskriv typisk vær og klima på stedet på denne tiden av året (temperatur, nedbør, ` +
       `vind, dagslys og mørke, snø og is, varme), og andre risikomomenter knyttet til datoen: helligdager, ferier, 17. mai, russetid, ` +
-      `andre store arrangementer eller kamper i området samtidig, og trafikk. Arrangementet er ${e.miljo.toLowerCase()}. ${felles}`,
+      `andre store arrangementer eller kamper i området samtidig, og trafikk. Arrangementet er ${e.miljo.toLowerCase()}. ` +
+      `Oppgi normalverdier for akkurat denne tiden av året (f.eks. normal temperatur, nedbør og når det blir mørkt), helst fra ` +
+      `Meteorologisk institutt eller Norsk klimaservicesenter, og si hva de betyr for publikum og gjennomføring. ${felles}`,
   };
   const met = await varsel(e);
   if (met) prompts.dato += `\n\n${met}\nTa med varselet i oppsummeringen.`;
 
   const keys = Object.keys(prompts);
-  const svar = await Promise.allSettled(keys.map((k) =>
-    research({ context: ctx, prompt: prompts[k], maxSearches: k === "arrangement" && e.artister.length > 3 ? 6 : 4 })));
+  const tema: Record<string, string> = {
+    arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : "arrangementstypen",
+    lokasjon: "arrangementsstedet", dato: "dato, årstid og vær",
+  };
+  const svar = await Promise.allSettled(keys.map(async (k) => {
+    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "arrangement" && e.artister.length > 3 ? 6 : 4 });
+    const v = await vask(ctx, tema[k], r.tekst);
+    return { ...r, tekst: v.tekst, usages: v.usage ? [...r.usages, v.usage] : r.usages };
+  }));
 
   let usage = row.usage ?? {};
   const resultat: Record<string, unknown> = { tidspunkt: new Date().toISOString() };
