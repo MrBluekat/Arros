@@ -380,9 +380,15 @@ async function researchSteg(userId: string, body: any) {
       ? `Vurder risiko knyttet til artistene som skal opptre: ${e.artister.join(", ")}. For hver artist: sjanger og publikumsdemografi ` +
         `(alder, typisk publikum), typisk publikumsatferd (moshpit, crowdsurfing, trengsel foran scenen, rus), popularitet og forventet ` +
         `pågang, kjente hendelser ved artistens konserter (skader, trengsel, avbrudd, vold, trusler), og forhold ved showet som påvirker ` +
-        `sikkerheten (pyro, oppfordring til stage diving, sene/uforutsigbare oppmøter). Avslutt med de viktigste risikomomentene samlet. ${felles}`
+        `sikkerheten (pyro, oppfordring til stage diving, sene/uforutsigbare oppmøter). Avslutt med de viktigste risikomomentene samlet. ` +
+        `PUBLIKUMSDEMOGRAFI: Dokumentert demografi for et kommende publikum finnes aldri, så ikke skriv at den mangler. Lag i stedet alltid ` +
+        `et begrunnet ANSLAG per artist og samlet: aldersspenn og tyngdepunkt, kjønnsfordeling, typisk publikum (f.eks. familier, ` +
+        `vennegjenger, par), og forventet rusbruk. Bygg anslaget på sjanger, karrierelengde, fanbase, publikum på artistens tidligere ` +
+        `konserter, lignende artister og det arrangøren har oppgitt om målgruppe. Merk det tydelig som «Anslag». ${felles}`
       : `Arrangementstypen er: «${e.annen_type}». Finn kjente risikoer og typiske uønskede hendelser ved denne typen arrangement, ` +
-        `gjerne fra norske eller nordiske erfaringer, veiledere og hendelser. Avslutt med de viktigste risikomomentene. ${felles}`,
+        `gjerne fra norske eller nordiske erfaringer, veiledere og hendelser. Avslutt med de viktigste risikomomentene. ` +
+        `Lag også et begrunnet ANSLAG på publikumsdemografi (alder, kjønnsfordeling, typisk publikum) for denne typen arrangement, ` +
+        `merket «Anslag». Ikke skriv at demografi ikke er dokumentert. ${felles}`,
     lokasjon: `Undersøk stedet: ${e.adresse.tekst}${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""} (lat ${e.adresse.lat.toFixed(4)}, ` +
       `lon ${e.adresse.lon.toFixed(4)}). Arrangementet er ${e.miljo.toLowerCase()}. Finn kjente farer og forhold: flom og overvann, skred ` +
       `(kvikkleire, jord-, stein- og snøskred), stormflo, vind og eksponering, terreng, nærhet til vann, jernbane eller sterkt trafikkert vei, ` +
@@ -441,8 +447,12 @@ async function detaljer(userId: string, body: any) {
       context: ctx,
       prompt: "Lag publikumsprofil etter DSB vedlegg 3 og artistprofil etter DSB vedlegg 4 (én per artist, tom liste hvis ikke " +
         "musikkarrangement), basert på arrangøren og researchen. Velg også faktorene for sanitetsberegningen i DSB vedlegg 2, " +
-        "bilag B (A, B, C, D, E, G, I, J og K). Publikumstall og årstid regnes ut automatisk. Bruk «ukjent» der du ikke har " +
-        "grunnlag. Hold alle tekstfelt korte (maks 1–2 setninger).",
+        "bilag B (A, B, C, D, E, G, I, J og K). Publikumstall og årstid regnes ut automatisk. " +
+        "Publikumsprofilen skal ALLTID være et begrunnet anslag: alder, kjønnsfordeling, gruppestørrelse, fysikk, oppførsel, " +
+        "rusmidler og berusningsgrad skal fylles ut med et konkret anslag (f.eks. «Anslag: 30–55 år, tyngdepunkt rundt 40») ut fra " +
+        "sjanger, artistenes fanbase, målgruppen arrangøren oppga og lignende arrangementer. Skriv aldri at demografien er ukjent " +
+        "eller ikke dokumentert. «ukjent» kan bare brukes på nivåfelt i artistprofilen der det ikke finnes noe grunnlag. " +
+        "Hold alle tekstfelt korte (maks 1–2 setninger).",
       tool: TOOL_PROFILER,
       maxTokens: 12000,
     }),
