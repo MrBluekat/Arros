@@ -248,8 +248,6 @@ function cleanGrunnlag(g: any) {
     tidspunkt: str(g.tidspunkt, 120),
   };
   if (!out.navn) throw new HttpError(400, "Gi arrangementet et navn.");
-  if (!out.ansvarlig_selskap) throw new HttpError(400, "Oppgi ansvarlig selskap for gjennomføringen.");
-  if (!out.ansvarlig_person) throw new HttpError(400, "Oppgi ansvarlig person.");
   if (arrtype === "Annet" && !out.annen_type) throw new HttpError(400, "Beskriv hva slags arrangement det er.");
   if (arrtype === "Musikkarrangement" && !out.artister.length) throw new HttpError(400, "Legg inn minst én artist.");
   if (!out.adresse.tekst || !out.adresse.lat || !out.adresse.lon) throw new HttpError(400, "Velg en gjenkjent adresse eller et sted fra listen.");

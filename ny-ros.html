@@ -34,8 +34,8 @@
       <div class="panel-body">
         <div class="field"><label for="f-navn">Navn på arrangementet *</label><input id="f-navn" maxlength="150"></div>
         <div class="two-col">
-          <div class="field"><label for="f-selskap">Ansvarlig selskap for gjennomføringen *</label><input id="f-selskap" maxlength="150" autocomplete="organization" placeholder="F.eks. Eventselskapet AS"></div>
-          <div class="field"><label for="f-ansvarlig">Ansvarlig person *</label><input id="f-ansvarlig" maxlength="150" autocomplete="name" placeholder="Navn og eventuelt rolle"></div>
+          <div class="field"><label for="f-selskap">Ansvarlig selskap for gjennomføringen <span class="small">(valgfritt)</span></label><input id="f-selskap" maxlength="150" autocomplete="organization" placeholder="F.eks. Eventselskapet AS"></div>
+          <div class="field"><label for="f-ansvarlig">Ansvarlig person <span class="small">(valgfritt)</span></label><input id="f-ansvarlig" maxlength="150" autocomplete="name" placeholder="Navn og eventuelt rolle"></div>
         </div>
 
         <div class="section-label">1 · Type arrangement</div>
@@ -251,8 +251,6 @@
         adresse: sted, miljo, dato_fra: $("f-fra").value, dato_til: $("f-til").value || $("f-fra").value, tidspunkt: $("f-tid").value.trim(),
       };
       if (!g.navn) return (err.textContent = "Gi arrangementet et navn.");
-      if (!g.ansvarlig_selskap) return (err.textContent = "Oppgi ansvarlig selskap for gjennomføringen.");
-      if (!g.ansvarlig_person) return (err.textContent = "Oppgi ansvarlig person.");
       if (!arrtype) return (err.textContent = "Velg type arrangement.");
       if (arrtype === "Musikkarrangement" && !artister.length) return (err.textContent = "Legg inn minst én artist.");
       if (arrtype === "Annet" && !g.annen_type) return (err.textContent = "Skriv hva slags arrangement det er.");
