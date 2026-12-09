@@ -211,12 +211,15 @@
       </div>
     </section>
 
-    <section>
-      <h2><span class="mono">${nr()}</span>Uønskede hendelser uten tiltak</h2>
-      <p class="small">Iboende risiko før tiltak. S = sannsynlighet, K = konsekvens, R = risiko (S × K).</p>
-      <div class="table-wrap"><table class="rt">
-        <thead><tr><th>Nr</th><th>Hendelse</th><th>Årsak</th><th>Fase / område</th><th>S</th><th>K</th><th>R</th></tr></thead>
-        <tbody>${rowsA}</tbody></table></div>
+    <section class="no-print">
+      <details class="uten-tiltak">
+        <summary class="btn">Vis vurderingen av hendelsene uten tiltak (${hs.length})</summary>
+        <h2>Uønskede hendelser uten tiltak</h2>
+        <p class="small">Iboende risiko før tiltak, med årsak og begrunnelse. S = sannsynlighet, K = konsekvens, R = risiko (S × K). Denne delen er bare til eget bruk og kommer ikke med i PDF/utskrift. Tabellen under, «Tiltak og restrisiko», viser risiko før og etter tiltak.</p>
+        <div class="table-wrap"><table class="rt">
+          <thead><tr><th>Nr</th><th>Hendelse</th><th>Årsak</th><th>Fase / område</th><th>S</th><th>K</th><th>R</th></tr></thead>
+          <tbody>${rowsA}</tbody></table></div>
+      </details>
     </section>
 
     <section>
