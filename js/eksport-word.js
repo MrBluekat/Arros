@@ -1,0 +1,240 @@
+// Lager ROS-analysen som Word-fil (.docx) i nettleseren. Krever docx-biblioteket (global «docx»),
+// som lastes først når kunden velger Word.
+(function () {
+  const S_NAVN = ["", "Usannsynlig", "Lite sannsynlig", "Mindre sannsynlig", "Sannsynlig", "Svært sannsynlig"];
+  const K_NAVN = ["", "Ufarlig", "En viss fare", "Farlig", "Kritisk", "Katastrofalt"];
+  const sone = (s, k) => (s * k >= 12 ? "rød" : s * k >= 5 ? "gul" : "grønn");
+  const FARGE = { grønn: "CFEEDD", gul: "FBE7BF", rød: "F6C9CA" };
+  const NAVN = {
+    alder: "Alder", kjonnsfordeling: "Kjønnsfordeling", gruppestorrelse: "Gruppestørrelse", fysikk: "Fysikk",
+    situasjon: "Situasjon", oppforsel: "Oppførsel", vold: "Grad av vold", lovloshet: "Grad av lovløshet",
+    rusmidler: "Rusmidler", berusningsgrad: "Berusningsgrad", ventede_hendelser: "Ventede hendelser",
+    risiko_personskade: "Risiko for personskade", risiko_materiell_skade: "Risiko for materiell skade",
+    generell_risiko: "Generell risiko", saerskilte_behov: "Særskilte behov / tiltak",
+    erfaring_tidligere: "Erfaring fra tidligere opptredener", punktlighet: "Punktlighet",
+    oppfordringer_til_publikum: "Oppfordringer til publikum", tidligere_ulykker: "Tidligere ulykker",
+    budskap: "Kunstnerisk / politisk budskap", radikalitet: "Radikalitet", ut_i_publikum: "Går ut i publikum",
+    publikum_pa_scenen: "Publikum på scenen", spesialeffekter: "Spesialeffekter", pyroteknikk: "Pyroteknikk",
+    samarbeidsvillighet: "Samarbeidsvillighet om sikkerhet", eget_sikkerhetspersonale: "Eget sikkerhetspersonale",
+  };
+
+  function dataUrlTilBytes(url) {
+    const b64 = url.split(",")[1] || "";
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  const bildeStorrelse = (url) => new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => ok({ w: img.naturalWidth || 300, h: img.naturalHeight || 150 });
+    img.onerror = () => ok({ w: 300, h: 150 });
+    img.src = url;
+  });
+
+  async function lag(row, versjon) {
+    const D = window.docx;
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ShadingType,
+      AlignmentType, ImageRun, PageOrientation, Footer, PageNumber, BorderStyle, ExternalHyperlink, LevelFormat } = D;
+
+    const e = row.event || {};
+    const r = row.result || {};
+    const hs = r.hendelser || [];
+    const dato = window.RosRender.dato;
+    const periode = e.dato_til && e.dato_til !== e.dato_fra ? `${dato(e.dato_fra)} – ${dato(e.dato_til)}` : dato(e.dato_fra);
+    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.annen_type || "Arrangement") : e.type || "";
+    const idag = new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
+
+    // ---------- små hjelpere ----------
+    const p = (tekst, o = {}) => new Paragraph({ spacing: { after: 120 }, ...o, children: [new TextRun({ text: String(tekst ?? ""), ...(o.run || {}) })] });
+    const liten = (tekst) => p(tekst, { run: { size: 18, color: "555555" } });
+    let kap = 0;
+    const h1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 360, after: 160 },
+      children: [new TextRun({ text: `${String(++kap).padStart(2, "0")}  `, color: "2F6FB0" }), new TextRun(t)] });
+    const h2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 200, after: 100 }, children: [new TextRun(t)] });
+    const punkt = (t) => new Paragraph({ numbering: { reference: "punkt", level: 0 }, spacing: { after: 60 }, children: [new TextRun(String(t))] });
+    const punkter = (xs) => (xs?.length ? xs.map(punkt) : [p("–")]);
+    const kant = { style: BorderStyle.SINGLE, size: 4, color: "BBBBBB" };
+    const kanter = { top: kant, bottom: kant, left: kant, right: kant };
+    const celle = (innhold, o = {}) => new TableCell({
+      borders: kanter, margins: { top: 60, bottom: 60, left: 90, right: 90 },
+      shading: o.fyll ? { type: ShadingType.CLEAR, color: "auto", fill: o.fyll } : undefined,
+      width: o.bredde ? { size: o.bredde, type: WidthType.PERCENTAGE } : undefined,
+      columnSpan: o.span,
+      verticalAlign: o.vAlign,
+      children: Array.isArray(innhold) ? (innhold.length ? innhold : [new Paragraph("")])
+        : [new Paragraph({ keepNext: o.hold, alignment: o.midt ? AlignmentType.CENTER : undefined, children: [new TextRun({ text: String(innhold ?? ""), bold: o.fet, size: o.str })] })],
+    });
+    const hode = (titler, bredder) => new TableRow({ tableHeader: true,
+      children: titler.map((t, i) => celle(t, { fet: true, fyll: "E8EDF3", bredde: bredder?.[i], str: 18 })) });
+    const tabell = (rader) => new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rader });
+    const risiko = (s, k) => celle(`${s * k}`, { fyll: FARGE[sone(s, k)], midt: true, fet: true });
+    const tiltakCelle = (xs) => celle((xs || []).map((t) => new Paragraph({ numbering: { reference: "punkt", level: 0 }, spacing: { after: 40 },
+      children: [new TextRun({ text: t.tiltak, size: 18 }), ...(t.dsb ? [new TextRun({ text: `  ${t.dsb}`, size: 16, color: "777777" })] : [])] })));
+
+    // ---------- forside ----------
+    const forside = [];
+    forside.push(new Paragraph({ spacing: { before: 2400 } }));
+    if (row.logo_data) {
+      const { w, h } = await bildeStorrelse(row.logo_data);
+      const skala = Math.min(1, 380 / w, 190 / h);
+      const type = /image\/png/.test(row.logo_data) ? "png" : "jpg";
+      forside.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 },
+        children: [new ImageRun({ type, data: dataUrlTilBytes(row.logo_data), transformation: { width: Math.round(w * skala), height: Math.round(h * skala) } })] }));
+    }
+    forside.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: e.navn || row.title || "", bold: true, size: 56 })] }));
+    if (!row.logo_data && e.arrtype === "Musikkarrangement" && e.artister?.length && e.artister.join(" · ") !== e.navn)
+      forside.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: e.artister.join(" · "), size: 28, color: "444444" })] }));
+    forside.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 400 }, children: [new TextRun({ text: "Risiko- og sårbarhetsanalyse", size: 36 })] }));
+    const meta = [[e.adresse?.tekst, periode], [e.ansvarlig_selskap, e.ansvarlig_person]].map((x) => x.filter(Boolean).join(" · ")).filter(Boolean);
+    meta.forEach((m) => forside.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: [new TextRun({ text: m, size: 22, color: "444444" })] })));
+    forside.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 900 }, children: [new TextRun({ text: `Versjon ${versjon} · ${idag}`, size: 22, color: "444444" })] }));
+
+    // ---------- innhold ----------
+    const inn = [];
+    // Arrangementet
+    inn.push(h1("Arrangementet"));
+    const fakta = [
+      ["Ansvarlig selskap", e.ansvarlig_selskap], ["Ansvarlig person", e.ansvarlig_person], ["Type", typeTxt], ["Dato", periode],
+      ["Sted", [e.adresse?.tekst, e.adresse?.kommune ? e.adresse.kommune + " kommune" : ""].filter(Boolean).join(", ")],
+      ["Publikum (maks samtidig)", e.publikum ? Number(e.publikum).toLocaleString("nb-NO") : ""], ["Miljø", e.miljo],
+      ["Målgruppe", e.malgruppe], ["Alkohol", e.alkohol], ["Befaring", e.befaring],
+      ["Artister", e.artister?.length ? e.artister.join(", ") : ""], ["Områder i analysen", (r.omrader || []).join(", ")],
+    ].filter(([, v]) => v);
+    inn.push(tabell(fakta.map(([k, v]) => new TableRow({ children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
+
+    // Sammendrag
+    const teller = (etter) => { const c = { rød: 0, gul: 0, grønn: 0 }; hs.forEach((h) => c[etter ? sone(h.s_etter, h.k_etter) : sone(h.s, h.k)]++); return c; };
+    const f = teller(false), a = teller(true);
+    const antallTiltak = hs.reduce((n, h) => n + (h.risikoreduserende || []).length + (h.konsekvensreduserende || []).length, 0);
+    inn.push(h1("Sammendrag"));
+    inn.push(p(r.sammendrag));
+    inn.push(tabell([
+      hode(["Uønskede hendelser", "Røde uten tiltak", "Røde etter tiltak", "Tiltak iverksatt"]),
+      new TableRow({ children: [hs.length, f.rød, a.rød, antallTiltak].map((x) => celle(String(x), { midt: true, fet: true, str: 28 })) }),
+    ]));
+    inn.push(h2("Forslag til akseptert risikonivå"));
+    inn.push(liten("DSB 2.1.2 – må fastsettes av arrangementsledelsen"));
+    inn.push(p(r.akseptert_risikoniva));
+    const storste = (r.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
+    if (storste.length) {
+      inn.push(h2("De største risikoene"));
+      storste.forEach((h) => inn.push(punkt(`${h.nr}. ${h.hendelse} – uten tiltak ${h.s * h.k}, etter tiltak ${h.s_etter * h.k_etter}`)));
+    }
+
+    // Metode
+    inn.push(h1("Metode og kilder"));
+    inn.push(p("Analysen følger metodikken i DSBs Veileder for sikkerhet ved store arrangementer (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert."));
+    inn.push(p(`Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.`));
+    inn.push(tabell([hode(["", "Sannsynlighet (S)", "Konsekvens (K)"], [10, 45, 45]),
+      ...[1, 2, 3, 4, 5].map((i) => new TableRow({ children: [celle(String(i), { midt: true, fet: true }), celle(S_NAVN[i]), celle(K_NAVN[i])] }))]));
+    inn.push(liten("Risiko = S × K. Grønn 1–4: overvåkes. Gul 5–10: skal håndteres. Rød 12–25: skal elimineres eller reduseres, normalt ikke akseptabelt."));
+    inn.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Kilde: ", size: 18 }), new ExternalHyperlink({
+      link: "https://www.dsb.no/siteassets/rapporter-og-publikasjoner/veileder/veileder-for-sikkerhet-ved-store-arrangementer.pdf",
+      children: [new TextRun({ text: "DSB – Veileder for sikkerhet ved store arrangementer (PDF)", style: "Hyperlink", size: 18 })] })] }));
+
+    // Research
+    const res = row.research || {};
+    const deler = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"]]
+      .filter(([k]) => res[k]?.tekst);
+    if (deler.length) {
+      inn.push(h1("Research fra nettsøk"));
+      inn.push(liten(`Det er søkt på nettet om ${deler.map(([, t]) => t.toLowerCase()).join(", ")}. Kontroller opplysningene mot kildene.`));
+      for (const [k, t] of deler) {
+        inn.push(h2(t));
+        String(res[k].tekst).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "").split(/\n+/).map((l) => l.trim()).filter(Boolean)
+          .forEach((l) => inn.push(l.startsWith("- ") ? punkt(l.slice(2)) : p(l)));
+        const kilder = (res[k].kilder || []).filter((c) => /^https?:\/\//i.test(c.url || ""));
+        if (kilder.length) inn.push(new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: "Kilder: ", size: 18 }),
+          ...kilder.flatMap((c, i) => [...(i ? [new TextRun({ text: " · ", size: 18 })] : []),
+            new ExternalHyperlink({ link: c.url, children: [new TextRun({ text: c.title || c.url, style: "Hyperlink", size: 18 })] })])] }));
+      }
+    }
+
+    // Profiler
+    const pp = row.profiler?.publikumsprofil;
+    if (pp && Object.keys(pp).length) {
+      inn.push(h1("Publikums- og artistprofil"));
+      inn.push(liten("Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil)."));
+      const kv = (obj, skip = []) => tabell(Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
+        .map(([k, v]) => new TableRow({ children: [celle(NAVN[k] || k, { fet: true, bredde: 32, fyll: "F4F6F8" }), celle(v, { bredde: 68 })] })));
+      inn.push(h2("Publikumsprofil")); inn.push(kv(pp));
+      for (const ap of row.profiler.artistprofiler || []) { inn.push(h2(`Artistprofil: ${ap.artist}`)); inn.push(kv(ap, ["artist"])); }
+    }
+
+    // Risikomatrise
+    const matrise = (etter) => {
+      const rader = [];
+      for (let s = 5; s >= 1; s--) {
+        rader.push(new TableRow({ cantSplit: true, children: [celle(String(s), { fet: true, midt: true, bredde: 8, hold: true }),
+          ...[1, 2, 3, 4, 5].map((k) => celle(hs.filter((h) => (etter ? h.s_etter : h.s) === s && (etter ? h.k_etter : h.k) === k).map((h) => h.nr).join(", "),
+            { fyll: FARGE[sone(s, k)], midt: true, bredde: 18.4, str: 18, hold: true }))] }));
+      }
+      rader.push(new TableRow({ children: [celle("S / K", { midt: true, str: 16 }), ...[1, 2, 3, 4, 5].map((k) => celle(String(k), { fet: true, midt: true }))] }));
+      return tabell(rader);
+    };
+    inn.push(h1("Risikomatrise"));
+    inn.push(h2(`Uten tiltak (${f.rød} røde · ${f.gul} gule · ${f.grønn} grønne)`)); inn.push(matrise(false));
+    inn.push(h2(`Etter tiltak – restrisiko (${a.rød} røde · ${a.gul} gule · ${a.grønn} grønne)`)); inn.push(matrise(true));
+    inn.push(liten("Tallene i cellene er hendelsesnummer. Loddrett: sannsynlighet. Vannrett: konsekvens."));
+
+    // Tiltak og restrisiko
+    inn.push(h1("Tiltak og restrisiko"));
+    inn.push(liten("Risikoreduserende tiltak er forebyggende og senker sannsynligheten. Konsekvensreduserende tiltak er skadebegrensende og senker konsekvensen hvis hendelsen likevel skjer."));
+    inn.push(tabell([
+      hode(["Nr", "Hendelse", "Risikoreduserende", "Konsekvensreduserende", "Før", "Etter", "Kommentar"], [5, 19, 23, 23, 6, 6, 18]),
+      ...hs.map((h) => new TableRow({ cantSplit: true, children: [
+        celle(String(h.nr), { midt: true }),
+        celle([new Paragraph({ children: [new TextRun({ text: h.hendelse, bold: true, size: 18 })] }),
+          new Paragraph({ children: [new TextRun({ text: [h.kategori, h.fase, h.omrade].filter(Boolean).join(" · "), size: 16, color: "666666" })] })]),
+        tiltakCelle(h.risikoreduserende), tiltakCelle(h.konsekvensreduserende),
+        risiko(h.s, h.k), risiko(h.s_etter, h.k_etter),
+        celle(h.kommentar, { str: 16 }),
+      ] })),
+    ]));
+
+    // Sanitet
+    const san = row.sanitet;
+    if (san && san.total !== undefined) {
+      const an = san.anbefaling || {};
+      inn.push(h1("Sanitetsberedskap"));
+      inn.push(liten(`Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Totalt ${san.total} poeng.`));
+      inn.push(tabell([hode(["Førstehjelpere / sanitet", "Ambulanser", "Leger", "Sykepleiere"]),
+        new TableRow({ children: [an.forstehjelpere, an.ambulanser, an.leger, an.sykepleiere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
+      const v = san.kundevalg;
+      if (v) inn.push(p(v.valg === "anbefalt" ? "Arrangøren legger veilederens anbefaling til grunn."
+        : `Arrangøren planlegger ${v.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${v.antall} sanitetspersonell. Begrunnelse: ${v.begrunnelse}`, { spacing: { before: 160, after: 120 } }));
+      (san.merknader || []).forEach((m) => inn.push(punkt(m)));
+      inn.push(tabell([hode(["", "Faktor", "Vurdering", "Poeng"], [6, 30, 54, 10]),
+        ...(san.linjer || []).map((l) => new TableRow({ children: [celle(l.faktor, { midt: true }), celle(l.navn),
+          celle([new Paragraph({ children: [new TextRun({ text: l.valg, size: 18 })] }), new Paragraph({ children: [new TextRun({ text: l.begrunnelse || "", size: 16, color: "666666" })] })]),
+          celle(String(l.poeng), { midt: true })] }))]));
+    }
+
+    // Forutsetninger
+    inn.push(h1("Forutsetninger, avgrensninger og neste steg"));
+    inn.push(h2("Forutsetninger")); inn.push(...punkter(r.forutsetninger));
+    inn.push(h2("Avgrensninger")); inn.push(...punkter(r.avgrensninger));
+    inn.push(h2("Neste steg")); inn.push(...punkter(r.neste_steg));
+
+    const fot = new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [
+      new TextRun({ text: `ROS-analyse – ${e.navn || row.title} · Versjon ${versjon} · Side `, size: 16, color: "777777" }),
+      new TextRun({ children: [PageNumber.CURRENT], size: 16, color: "777777" }),
+    ] })] });
+
+    const doc = new Document({
+      creator: e.ansvarlig_selskap || "", title: `ROS-analyse – ${e.navn || row.title}`, description: `Versjon ${versjon}`,
+      styles: { default: { document: { run: { font: "Calibri", size: 21 } } } },
+      numbering: { config: [{ reference: "punkt", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT,
+        style: { paragraph: { indent: { left: 360, hanging: 240 } } } }] }] },
+      sections: [
+        { properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, children: forside },
+        { properties: { page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 850, bottom: 850, left: 850, right: 850 } } },
+          footers: { default: fot }, children: inn },
+      ],
+    });
+    return Packer.toBlob(doc);
+  }
+
+  window.RosWord = { lag };
+})();

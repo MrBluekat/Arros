@@ -120,7 +120,7 @@
         <div class="small">${esc(typeTxt)} · ${esc(stedTxt)} · ${esc(periode)}</div>
       </div>
       <div class="row no-print">
-        <button type="button" onclick="window.print()">Skriv ut / lagre som PDF</button>
+        <button type="button" class="primary" id="btn-eksport">Eksporter ROS-analyse</button>
       </div>
     </div>
 
@@ -242,5 +242,22 @@
 `;
   }
 
-  window.RosRender = { report };
+  // Forside for eksport (PDF). Logo hvis lastet opp, ellers navnet på arrangementet/artisten.
+  function forside(row, versjon) {
+    const e = row.event || {};
+    const navn = e.navn || row.title || "";
+    const artister = e.arrtype === "Musikkarrangement" && e.artister?.length ? e.artister.join(" · ") : "";
+    const periode = e.dato_til && e.dato_til !== e.dato_fra ? `${dato(e.dato_fra)} – ${dato(e.dato_til)}` : dato(e.dato_fra);
+    return `<div class="forside">
+      ${row.logo_data ? `<img class="forside-logo" src="${esc(row.logo_data)}" alt="">` : ""}
+      <div class="forside-navn">${esc(navn)}</div>
+      ${!row.logo_data && artister && artister !== navn ? `<div class="forside-artister">${esc(artister)}</div>` : ""}
+      <div class="forside-tittel">Risiko- og sårbarhetsanalyse</div>
+      <div class="forside-meta">${esc([e.adresse?.tekst, periode].filter(Boolean).join(" · "))}</div>
+      ${e.ansvarlig_selskap || e.ansvarlig_person ? `<div class="forside-meta">${esc([e.ansvarlig_selskap, e.ansvarlig_person].filter(Boolean).join(" · "))}</div>` : ""}
+      <div class="forside-versjon">Versjon ${esc(versjon)} · ${esc(new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" }))}</div>
+    </div>`;
+  }
+
+  window.RosRender = { report, forside, dato };
 })();

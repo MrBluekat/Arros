@@ -19,6 +19,34 @@
   </header>
   <main class="report" id="report"></main>
 
+  <dialog id="eksport" class="wide" aria-labelledby="eksport-tittel">
+    <form method="dialog" class="panel-body" novalidate>
+      <h2 id="eksport-tittel">Eksporter ROS-analyse</h2>
+      <p class="small muted" style="margin:0 0 0.8rem">Eksporten får en forside med logo eller navnet på arrangementet, og et versjonsnummer som øker for hver nedlasting.</p>
+      <span class="label small muted" style="display:block;margin-bottom:0.3rem">Logo til forsiden (valgfritt)</span>
+      <div class="logo-boks">
+        <img id="e-logo-bilde" alt="Logo" hidden>
+        <span class="tom" id="e-logo-tom">Ingen logo lastet opp. Forsiden viser da navnet på arrangementet. Last opp logoen til arrangementet hvis du vil ha den på forsiden.</span>
+        <span class="row" style="gap:0.4rem">
+          <label class="btn ghost" style="margin:0;cursor:pointer">Last opp<input type="file" id="e-logo-fil" accept="image/png,image/jpeg,image/webp" hidden></label>
+          <button type="button" class="btn ghost" id="e-logo-fjern" hidden>Fjern</button>
+        </span>
+      </div>
+      <span class="label small muted" style="display:block;margin-bottom:0.3rem">Format</span>
+      <div class="eksport-format">
+        <label><input type="radio" name="e-format" value="pdf" checked> PDF</label>
+        <label><input type="radio" name="e-format" value="word"> Word (.docx)</label>
+      </div>
+      <p class="small muted" id="e-versjon" style="margin:0"></p>
+      <p class="small" id="e-status" hidden></p>
+      <p class="error" id="e-feil" role="alert"></p>
+      <div class="row" style="justify-content:flex-end;gap:0.5rem;margin-top:0.6rem">
+        <button type="button" class="btn ghost" id="e-avbryt">Avbryt</button>
+        <button type="button" class="btn primary" id="e-ok">Eksporter</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="ny-hendelse" class="wide" aria-labelledby="ny-tittel">
     <form method="dialog" class="panel-body" novalidate>
       <h2 id="ny-tittel">Legg til hendelse</h2>
@@ -89,6 +117,7 @@
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/ros-render.js"></script>
+  <script src="js/eksport-word.js"></script>
   <script>
     (async () => {
       const user = await Auth.requireUser();
@@ -107,6 +136,7 @@
         main.innerHTML = RosRender.report(row, { editable: true });
         main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
         document.getElementById("btn-ny-hendelse")?.addEventListener("click", () => apneNy());
+        document.getElementById("btn-eksport")?.addEventListener("click", () => apneEksport());
       }
       const $ = (id) => document.getElementById(id);
       const S_NAVN = ["", "Usannsynlig", "Lite sannsynlig", "Mindre sannsynlig", "Sannsynlig", "Svært sannsynlig"];
@@ -236,6 +266,93 @@
         } finally {
           knapper.forEach((b) => (b.disabled = false)); visKreditt(); $("n-status").hidden = true;
         }
+      });
+
+      // ---------- Eksport (PDF / Word) med forside og versjon ----------
+      const versjonFor = (n) => { const v = 99 + Math.max(1, n); const maj = Math.floor(v / 100), min = v % 100;
+        return `${maj}.${min === 0 ? "0" : min % 10 === 0 ? String(min / 10) : String(min).padStart(2, "0")}`; };
+      function visLogo() {
+        const har = !!row.logo_data;
+        $("e-logo-bilde").hidden = !har; if (har) $("e-logo-bilde").src = row.logo_data;
+        $("e-logo-tom").textContent = har ? "Logoen vises på forsiden." :
+          "Ingen logo lastet opp. Forsiden viser da navnet på arrangementet. Last opp logoen til arrangementet hvis du vil ha den på forsiden.";
+        $("e-logo-fjern").hidden = !har;
+      }
+      function apneEksport() {
+        $("e-feil").textContent = ""; $("e-status").hidden = true; visLogo();
+        $("e-versjon").textContent = `Denne eksporten blir versjon ${versjonFor((row.eksport_antall || 0) + 1)}.`;
+        $("eksport").showModal();
+      }
+      // Skalerer ned logoen i nettleseren før den lagres (maks 800 × 400 px).
+      const skalerLogo = (fil) => new Promise((ok, feil) => {
+        const r = new FileReader();
+        r.onerror = () => feil(new Error("Kunne ikke lese bildet."));
+        r.onload = () => {
+          const img = new Image();
+          img.onerror = () => feil(new Error("Filen er ikke et gyldig bilde."));
+          img.onload = () => {
+            const k = Math.min(1, 800 / img.naturalWidth, 400 / img.naturalHeight);
+            const c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            let url = c.toDataURL("image/png");
+            if (url.length > 650000) url = c.toDataURL("image/jpeg", 0.85);
+            ok(url);
+          };
+          img.src = r.result;
+        };
+        r.readAsDataURL(fil);
+      });
+      $("e-logo-fil").addEventListener("change", async (ev) => {
+        const fil = ev.target.files?.[0]; ev.target.value = "";
+        if (!fil) return;
+        $("e-feil").textContent = ""; $("e-status").hidden = false; $("e-status").textContent = "Laster opp logo …";
+        try {
+          const url = await skalerLogo(fil);
+          await Auth.ros("logo", { id: row.id, logo: url });
+          row.logo_data = url; visLogo();
+        } catch (e) { $("e-feil").textContent = e.message || "Kunne ikke laste opp logoen."; }
+        finally { $("e-status").hidden = true; }
+      });
+      $("e-logo-fjern").addEventListener("click", async () => {
+        try { await Auth.ros("logo", { id: row.id, logo: null }); row.logo_data = null; visLogo(); }
+        catch (e) { $("e-feil").textContent = e.message || "Kunne ikke fjerne logoen."; }
+      });
+      $("e-avbryt").addEventListener("click", () => $("eksport").close());
+      const lastDocx = () => window.docx ? Promise.resolve() : new Promise((ok, feil) => {
+        const sc = document.createElement("script");
+        sc.src = "https://cdn.jsdelivr.net/npm/docx@9.8.1/dist/index.iife.js";
+        sc.onload = () => ok(); sc.onerror = () => feil(new Error("Kunne ikke laste Word-modulen. Sjekk nettforbindelsen og prøv igjen."));
+        document.head.appendChild(sc);
+      });
+      const filnavn = (v, ext) => `ROS-analyse ${String(row.title || "arrangement").replace(/[^\p{L}\p{N} _.-]+/gu, "").trim()} v${v}.${ext}`;
+      $("e-ok").addEventListener("click", async () => {
+        const format = document.querySelector('input[name="e-format"]:checked').value;
+        const knapper = document.querySelectorAll("#eksport button, #eksport input"); knapper.forEach((b) => (b.disabled = true));
+        $("e-feil").textContent = ""; $("e-status").hidden = false; $("e-status").textContent = format === "word" ? "Lager Word-fil …" : "Klargjør PDF …";
+        try {
+          if (format === "word") await lastDocx();
+          const res = await Auth.ros("eksport", { id: row.id, format });
+          row.eksport_antall = res.antall;
+          if (format === "word") {
+            const blob = await window.RosWord.lag(row, res.versjon);
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob); a.download = filnavn(res.versjon, "docx");
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            $("eksport").close();
+          } else {
+            $("eksport").close();
+            main.insertAdjacentHTML("afterbegin", RosRender.forside(row, res.versjon));
+            const tittel = document.title;
+            document.title = filnavn(res.versjon, "pdf").replace(/\.pdf$/, "");
+            const rydd = () => { main.querySelector(".forside")?.remove(); document.title = tittel; window.removeEventListener("afterprint", rydd); };
+            window.addEventListener("afterprint", rydd);
+            setTimeout(() => window.print(), 50);
+          }
+        } catch (e) {
+          $("e-feil").textContent = e.message || "Eksporten feilet.";
+        } finally { knapper.forEach((b) => (b.disabled = false)); $("e-status").hidden = true; }
       });
 
       $("r-slett").addEventListener("click", () => {

@@ -605,3 +605,25 @@ dialog.rediger .label { display: block; font-size: 0.82rem; color: var(--text-mu
 .btn.fare:hover { border-color: var(--danger); color: var(--danger); }
 .ny-valg { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.4rem; }
 .ny-valg .btn { justify-content: center; }
+
+/* Forside ved eksport til PDF (vises bare ved utskrift) */
+.forside { display: none; }
+@media print {
+  .forside { display: flex !important; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    min-height: 175mm; break-after: page; page-break-after: always; color: #111; }
+  .forside-logo { max-width: 110mm; max-height: 55mm; object-fit: contain; margin-bottom: 12mm; }
+  .forside-navn { font-size: 28pt; font-weight: 700; line-height: 1.15; }
+  .forside-artister { font-size: 14pt; margin-top: 3mm; color: #333; }
+  .forside-tittel { font-size: 18pt; margin-top: 8mm; letter-spacing: 0.02em; }
+  .forside-meta { font-size: 11pt; margin-top: 4mm; color: #444; }
+  .forside-versjon { font-size: 11pt; margin-top: 14mm; color: #444; }
+}
+/* Eksportvindu */
+.eksport-format { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0.3rem 0 0.8rem; }
+.eksport-format label { display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem 0.8rem; cursor: pointer; color: var(--text); font-size: 0.95rem; margin: 0; }
+.eksport-format label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.eksport-format input { width: auto; margin: 0; }
+.logo-boks { display: flex; align-items: center; gap: 0.8rem; border: 1px dashed var(--border); border-radius: 8px; padding: 0.7rem; margin-bottom: 0.8rem; }
+.logo-boks img { max-width: 140px; max-height: 70px; object-fit: contain; background: #fff; border-radius: 4px; padding: 4px; }
+.logo-boks .tom { font-size: 0.85rem; color: var(--text-muted); flex: 1; }
+.logo-boks .btn { font-size: 0.85rem; padding: 0.35rem 0.7rem; }

@@ -908,6 +908,40 @@ async function leggTil(userId: string, body: any) {
   return { result, nr: ny.nr };
 }
 
+// Versjonsnummer for eksport nr. n: 1.0, 1.01 … 1.09, 1.1, 1.11 … 1.99, 2.0 …
+function versjon(n: number) {
+  const v = 99 + Math.max(1, n);
+  const maj = Math.floor(v / 100), min = v % 100;
+  return `${maj}.${min === 0 ? "0" : min % 10 === 0 ? String(min / 10) : String(min).padStart(2, "0")}`;
+}
+
+// Logo til forsiden (data-URL, PNG/JPEG/WebP, maks ca. 500 kB). null fjerner logoen.
+async function logo(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  let data: string | null = null;
+  if (body.logo) {
+    data = String(body.logo);
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data)) throw new HttpError(400, "Logoen må være et PNG-, JPG- eller WebP-bilde.");
+    if (data.length > 700_000) throw new HttpError(400, "Logoen er for stor. Bruk et mindre bilde.");
+  }
+  await save(row.id, { logo_data: data });
+  return { ok: true };
+}
+
+// Registrerer en eksport og returnerer versjonsnummeret som skal stå på forsiden.
+async function eksport(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const format = body.format === "word" ? "word" : "pdf";
+  const { data: n, error } = await admin.rpc("neste_eksport", { p_id: row.id });
+  if (error || typeof n !== "number") { console.error(error); throw new HttpError(500, "Kunne ikke registrere eksporten."); }
+  const v = versjon(n);
+  const logg = [...(row.result?.eksportlogg ?? []), { versjon: v, format, tid: new Date().toISOString() }].slice(-100);
+  await save(row.id, { result: { ...row.result, eksportlogg: logg } });
+  return { versjon: v, antall: n };
+}
+
 // ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   const headers = { ...cors(req), "Content-Type": "application/json" };
@@ -920,7 +954,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
-      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil };
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, logo, eksport };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");
     const out = await fn(user.id, body);
