@@ -15,8 +15,7 @@
     <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros <span class="tag hide-sm">– ROS for arrangementer</span></a>
     <div class="topbar-spacer"></div>
     <div data-theme-picker></div>
-    <a class="btn ghost" href="logg-inn.html" id="nav-login">Logg inn</a>
-    <a class="btn primary" href="logg-inn.html#registrer" id="nav-register">Kom i gang</a>
+    <a class="btn primary" href="logg-inn.html" id="nav-start">Kom i gang</a>
   </header>
 
   <main>
@@ -139,8 +138,7 @@
     // Innlogget? Bytt knappene i toppen til "Kontrollpanel".
     Auth.session().then((s) => {
       if (!s) return;
-      document.getElementById("nav-login").classList.add("hidden");
-      const r = document.getElementById("nav-register");
+      const r = document.getElementById("nav-start");
       r.textContent = "Kontrollpanel";
       r.href = "panel.html";
     });
