@@ -672,6 +672,7 @@ async function tiltak(userId: string, body: any) {
     prompt: "Steg 2 av 3: Foreslå tiltak og vurder restrisiko for disse hendelsene:\n\n" + liste(b) + "\n\n" +
       "For hver hendelse: 2–4 risikoreduserende tiltak (forebyggende, senker sannsynlighet) og 2–4 konsekvensreduserende " +
       "tiltak (skadebegrensende og beredskap, senker konsekvens). Vis til DSB-kapittel der det passer. " +
+      "Formuler hvert tiltak som besluttet, i presens passiv (f.eks. «Vakter utplasseres i scenegrav»), aldri som imperativ eller anbefaling. " +
       "Sett så S og K etter tiltak. S etter kan aldri være høyere enn S før, og K etter aldri høyere enn K før. " +
       "Vær realistisk: tiltak fjerner sjelden risiko helt. Røde hendelser skal ned til gul eller grønn hvis det er praktisk mulig. " +
       "Hvert tiltak skal være én kort setning.",
@@ -809,8 +810,8 @@ const TOOL_NY_HENDELSE = {
       hendelse: { type: "string" }, kategori: { type: "string", enum: [...KATEGORIER] },
       arsak: { type: "string" }, fase: { type: "string", enum: FASER_LISTE }, omrade: { type: "string" },
       s: { type: "integer" }, k: { type: "integer" }, begrunnelse: { type: "string" },
-      risikoreduserende: { type: "array", items: { type: "object", properties: { tiltak: { type: "string" }, dsb: { type: "string" } }, required: ["tiltak", "dsb"] } },
-      konsekvensreduserende: { type: "array", items: { type: "object", properties: { tiltak: { type: "string" }, dsb: { type: "string" } }, required: ["tiltak", "dsb"] } },
+      risikoreduserende: { type: "array", items: { type: "object", properties: { tiltak: { type: "string", description: "Besluttet tiltak i presens passiv, f.eks. «Vakter utplasseres i scenegrav»" }, dsb: { type: "string" } }, required: ["tiltak", "dsb"] } },
+      konsekvensreduserende: { type: "array", items: { type: "object", properties: { tiltak: { type: "string", description: "Besluttet tiltak i presens passiv, f.eks. «Vakter utplasseres i scenegrav»" }, dsb: { type: "string" } }, required: ["tiltak", "dsb"] } },
       s_etter: { type: "integer" }, k_etter: { type: "integer" }, kommentar: { type: "string" },
     },
     required: ["hendelse", "kategori", "arsak", "fase", "omrade", "s", "k", "begrunnelse", "risikoreduserende",

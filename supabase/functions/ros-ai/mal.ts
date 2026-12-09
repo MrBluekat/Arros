@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-09.6";
+export const TEMPLATE_VERSION = "2026-12-09.7";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -129,6 +129,7 @@ ${FASER.join(", ")}.
 - Vær ærlig om usikkerhet. Mangler det informasjon, skriv det som en forutsetning i stedet for å gjette.
 - ROS-analyser lages ofte lenge før arrangementet er annonsert eller endelig avtalt. Ta alltid arrangementet slik arrangøren beskriver det som gitt og bekreftet. Ikke kommenter at arrangementet ikke er annonsert, ikke finnes omtalt på nettet, ikke er bekreftet av artister eller management, eller må avklares med eieren av arrangementsstedet, kommunen eller andre. Ikke ta slikt med som forutsetning, avgrensning, usikkerhet eller neste steg. Søknader og meldinger som regelverket krever (f.eks. til politi, brannvesen eller for skjenkebevilling) er noe annet og kan fortsatt nevnes.
 - Tiltak skal være praktiske og gjennomførbare for arrangøren, og vise til relevant DSB-kapittel når det passer.
+- Skriv tiltak som besluttede tiltak, ikke som forslag eller oppfordringer. Bruk presens passiv eller en fast konstatering, aldri imperativ, «bør», «skal vurderes», «anbefales» eller «vurder å». Eksempler: «Vakter utplasseres i scenegrav» (ikke «Utplasser vakter i scenegrav»), «Det etableres egen nødutgang mot øst» (ikke «Vurder å etablere nødutgang»), «Sanitet er til stede på området hele åpningstiden» (ikke «Sørg for sanitet»). Det samme gjelder når tiltak omtales i sammendraget.
 - Arrangøren og fagpersoner med kjennskap til stedet tar de endelige vurderingene. Ukjente arrangementssteder bør alltid befares.
 - Ikke oppgi telefonnumre, navn eller kontaktinfo bortsett fra nødnumrene 110, 112 og 113.`;
 
@@ -199,7 +200,7 @@ export const TOOL_HENDELSER = {
 const tiltakItem = {
   type: "object",
   properties: {
-    tiltak: { type: "string" },
+    tiltak: { type: "string", description: "Besluttet tiltak i presens passiv, f.eks. «Vakter utplasseres i scenegrav»" },
     dsb: { type: "string", description: "Valgfri henvisning, f.eks. «DSB kap. 9»" },
   },
   required: ["tiltak"],
