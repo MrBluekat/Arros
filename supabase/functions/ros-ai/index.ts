@@ -10,7 +10,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
-  KATEGORIER,
+  KATEGORIER, FASER as FASER_LISTE,
 } from "./mal.ts";
 import { beregn, TOOL_PROFILER } from "./sanitet.ts";
 
@@ -215,6 +215,17 @@ function addUsage(prev: any, u: Usage) {
   const usd = (p.input_tokens * PRICE.in + p.output_tokens * PRICE.out +
     p.cache_write_tokens * PRICE.cw + p.cache_read_tokens * PRICE.cr) / 1e6 + p.web_searches * PRICE.search;
   return { ...p, cost_usd: Math.round(usd * 10000) / 10000 };
+}
+
+const NOK_PER_USD = 11; // brukes bare for å trekke AI-kreditt i kroner
+function kostnadOre(us: Usage[]) {
+  let usd = 0;
+  for (const u of us) {
+    usd += ((u?.input_tokens ?? 0) * PRICE.in + (u?.output_tokens ?? 0) * PRICE.out +
+      (u?.cache_creation_input_tokens ?? 0) * PRICE.cw + (u?.cache_read_input_tokens ?? 0) * PRICE.cr) / 1e6 +
+      (u?.server_tool_use?.web_search_requests ?? 0) * PRICE.search;
+  }
+  return Math.ceil(usd * NOK_PER_USD * 100);
 }
 
 // ---------------------------------------------------------------------------
@@ -705,7 +716,7 @@ async function oppsummer(userId: string, body: any) {
 
 // Manuell redigering av én hendelse i en ferdig analyse (eller tilbakestilling).
 // Første gang en hendelse endres, lagres den opprinnelige vurderingen i ai_original.
-const FELT_HENDELSE = ["hendelse", "arsak", "fase", "omrade", "s", "k", "begrunnelse", "risikoreduserende",
+const FELT_HENDELSE = ["hendelse", "kategori", "arsak", "fase", "omrade", "s", "k", "begrunnelse", "risikoreduserende",
   "konsekvensreduserende", "s_etter", "k_etter", "kommentar"] as const;
 async function rediger(userId: string, body: any) {
   const row = await getRow(str(body.id, 60), userId);
@@ -746,6 +757,7 @@ async function rediger(userId: string, body: any) {
     const ny: any = {
       ...gammel,
       hendelse: str(inn.hendelse, 200) || gammel.hendelse,
+      kategori: (KATEGORIER as readonly string[]).includes(inn.kategori) ? inn.kategori : gammel.kategori,
       arsak: str(inn.arsak, 600), fase: str(inn.fase, 40) || gammel.fase, omrade: str(inn.omrade, 100),
       s: clamp15(inn.s), k: clamp15(inn.k), begrunnelse: str(inn.begrunnelse, 600),
       risikoreduserende: tiltakListe(inn.risikoreduserende), konsekvensreduserende: tiltakListe(inn.konsekvensreduserende),
@@ -763,6 +775,112 @@ async function rediger(userId: string, body: any) {
   return { result };
 }
 
+// Ny hendelse etter at analysen er ferdig: AI-forslag (trekkes fra kreditten) og lagring.
+const TOOL_NY_HENDELSE = {
+  name: "ny_hendelse",
+  input_schema: {
+    type: "object",
+    properties: {
+      hendelse: { type: "string" }, kategori: { type: "string", enum: [...KATEGORIER] },
+      arsak: { type: "string" }, fase: { type: "string", enum: FASER_LISTE }, omrade: { type: "string" },
+      s: { type: "integer" }, k: { type: "integer" }, begrunnelse: { type: "string" },
+      risikoreduserende: { type: "array", items: { type: "object", properties: { tiltak: { type: "string" }, dsb: { type: "string" } }, required: ["tiltak", "dsb"] } },
+      konsekvensreduserende: { type: "array", items: { type: "object", properties: { tiltak: { type: "string" }, dsb: { type: "string" } }, required: ["tiltak", "dsb"] } },
+      s_etter: { type: "integer" }, k_etter: { type: "integer" }, kommentar: { type: "string" },
+    },
+    required: ["hendelse", "kategori", "arsak", "fase", "omrade", "s", "k", "begrunnelse", "risikoreduserende",
+      "konsekvensreduserende", "s_etter", "k_etter", "kommentar"],
+  },
+};
+const MIN_KREDITT_ORE = 50;
+
+async function aiHendelse(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const igjen = (row.ai_kreditt_ore ?? 0) - (row.ai_brukt_ore ?? 0);
+  if (igjen < MIN_KREDITT_ORE) throw new HttpError(402, "AI-kreditten for denne analysen er brukt opp. Du kan fortsatt fylle ut hendelsen selv.");
+  const navn = str(body.hendelse, 200);
+  if (!navn) throw new HttpError(400, "Skriv hvilken hendelse du vil legge til.");
+  const arsak = str(body.arsak, 600);
+  const hs = (row.result?.hendelser ?? []) as any[];
+  const ctx = eventContext(row) + "\n\n## Hendelser som allerede er i analysen\n" +
+    hs.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse}: uten tiltak S${h.s}×K${h.k}, etter tiltak S${h.s_etter}×K${h.k_etter}`).join("\n");
+  const beskrivelse = `Ny hendelse fra arrangøren: «${navn}»${arsak ? `. Årsak/merknad: ${arsak}` : ""}.`;
+  const usages: Usage[] = [];
+
+  // 1) Nettsøk bare hvis det trengs
+  let funn = "";
+  try {
+    const r = await research({
+      context: ctx,
+      prompt: `${beskrivelse}\nVurder om researchen i analysen er nok til å vurdere denne hendelsen. Søk på nettet BARE hvis det mangler ` +
+        `viktig kunnskap (f.eks. kjente hendelser av denne typen, særlige forhold ved stedet). Svar kort på norsk (maks 120 ord, upersonlig, ` +
+        `ingen markdown) med nye relevante funn. Er det ikke behov for søk eller ingen nye funn, svar bare «Ingen nye funn».`,
+      maxSearches: 2,
+    });
+    usages.push(...r.usages);
+    if (!/^ingen nye funn/i.test(r.tekst.trim())) funn = r.tekst.slice(0, 1500);
+  } catch (e) {
+    console.warn("Søk for ny hendelse feilet, fortsetter uten", e instanceof Error ? e.message : e);
+  }
+
+  // 2) Vurdering
+  const v = await claude({
+    context: ctx,
+    prompt: `${beskrivelse}\n${funn ? `Nye funn fra nettsøk:\n${funn}\n` : ""}` +
+      "Vurder denne ene hendelsen etter Arros-metoden og reglene for S og K: S og K uten tiltak med kort begrunnelse, " +
+      "2–4 risikoreduserende og 2–4 konsekvensreduserende tiltak (dsb tom tekst hvis ingen henvisning), og S og K etter tiltak med kommentar. " +
+      "S etter skal ikke være høyere enn S før, og K etter ikke høyere enn K før. Behold arrangørens formulering av hendelsen hvis den er god. " +
+      "Velg passende kategori, fase og område. Hold tekstene korte.",
+    tool: TOOL_NY_HENDELSE,
+    maxTokens: 4000,
+  });
+  usages.push(v.usage);
+
+  const kost = kostnadOre(usages);
+  const { data: rest, error } = await admin.rpc("bruk_ai_kreditt", { p_id: row.id, p_ore: kost });
+  if (error) console.error("Kunne ikke trekke kreditt", error);
+  let usage = row.usage;
+  for (const u of usages) usage = addUsage(usage, u);
+  await save(row.id, { usage });
+
+  const x = v.input;
+  const tl = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) })).filter((t: any) => t.tiltak).slice(0, 6);
+  const s1 = clamp15(x.s), k1 = clamp15(x.k);
+  const forslag = {
+    hendelse: str(x.hendelse, 200) || navn, kategori: str(x.kategori, 80), arsak: str(x.arsak, 600) || arsak,
+    fase: str(x.fase, 40), omrade: str(x.omrade, 100), s: s1, k: k1, begrunnelse: str(x.begrunnelse, 600),
+    risikoreduserende: tl(x.risikoreduserende), konsekvensreduserende: tl(x.konsekvensreduserende),
+    s_etter: Math.min(s1, clamp15(x.s_etter)), k_etter: Math.min(k1, clamp15(x.k_etter)), kommentar: str(x.kommentar, 600),
+  };
+  return { forslag, kostnad_ore: kost, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
+}
+
+async function leggTil(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const inn = body.hendelse ?? {};
+  const hs = [...(row.result?.hendelser ?? [])];
+  if (hs.length >= 80) throw new HttpError(400, "Analysen har nådd maks antall hendelser.");
+  const navn = str(inn.hendelse, 200);
+  if (!navn) throw new HttpError(400, "Hendelsen må ha et navn.");
+  const tl = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) })).filter((t: any) => t.tiltak).slice(0, 12);
+  const s1 = clamp15(inn.s), k1 = clamp15(inn.k), s2 = clamp15(inn.s_etter), k2 = clamp15(inn.k_etter);
+  const ny = {
+    nr: hs.length + 1, hendelse: navn,
+    kategori: (KATEGORIER as readonly string[]).includes(inn.kategori) ? inn.kategori : "Andre hendelser",
+    arsak: str(inn.arsak, 600), fase: str(inn.fase, 40) || "Hele arrangementet", omrade: str(inn.omrade, 100),
+    s: s1, k: k1, risiko: s1 * k1, sone: sone(s1, k1), begrunnelse: str(inn.begrunnelse, 600),
+    risikoreduserende: tl(inn.risikoreduserende), konsekvensreduserende: tl(inn.konsekvensreduserende),
+    s_etter: s2, k_etter: k2, risiko_etter: s2 * k2, sone_etter: sone(s2, k2), kommentar: str(inn.kommentar, 600),
+    lagt_til: new Date().toISOString(), kilde: body.ai ? "ai" : "manuell",
+  };
+  hs.push(ny);
+  const result = { ...row.result, hendelser: hs };
+  await save(row.id, { result });
+  return { result, nr: ny.nr };
+}
+
 // ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   const headers = { ...cors(req), "Content-Type": "application/json" };
@@ -775,7 +893,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
-      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger };
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");
     const out = await fn(user.id, body);

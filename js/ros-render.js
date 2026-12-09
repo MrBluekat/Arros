@@ -221,6 +221,7 @@
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Nr</th><th>Hendelse</th><th>Risikoreduserende</th><th>Konsekvensreduserende</th><th>Før</th><th>Etter</th><th>Kommentar</th></tr></thead>
         <tbody>${rowsB}</tbody></table></div>
+      ${opts.editable ? '<div class="row no-print" style="margin-top:0.8rem"><button type="button" class="btn" id="btn-ny-hendelse">+ Legg til hendelse</button></div>' : ""}
     </section>
 
     ${row.sanitet?.total !== undefined ? `<section>

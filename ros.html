@@ -19,12 +19,29 @@
   </header>
   <main class="report" id="report"></main>
 
+  <dialog id="ny-hendelse" class="wide" aria-labelledby="ny-tittel">
+    <form method="dialog" class="panel-body" novalidate>
+      <h2 id="ny-tittel">Legg til hendelse</h2>
+      <div class="field"><label for="n-hendelse">Hendelse</label><input id="n-hendelse" maxlength="200" placeholder="F.eks. Strømbrudd under konserten"></div>
+      <div class="field"><label for="n-arsak">Årsak eller merknad <span class="small">(valgfritt)</span></label><textarea id="n-arsak" maxlength="600" style="min-height:4.5rem"></textarea></div>
+      <div class="ny-valg">
+        <button type="button" class="btn primary" id="n-ai">Vurder med AI</button>
+        <button type="button" class="btn" id="n-selv">Fyll ut selv</button>
+      </div>
+      <p class="small muted" id="n-kreditt" style="margin:0.6rem 0 0"></p>
+      <p class="small" id="n-status" hidden></p>
+      <p class="error" id="n-feil" role="alert"></p>
+      <div class="row" style="justify-content:flex-end;margin-top:0.6rem"><button type="button" class="btn ghost" id="n-avbryt">Avbryt</button></div>
+    </form>
+  </dialog>
+
   <dialog id="rediger" class="rediger" aria-labelledby="rediger-tittel">
     <form method="dialog" class="panel-body" id="rediger-form" novalidate>
       <h2 id="rediger-tittel">Rediger hendelse</h2>
       <p class="muted small" style="margin:0 0 1rem">Endringene lagres i analysen. Sammendrag og «De største risikoene» oppdateres ikke automatisk.</p>
       <div class="rediger-grid">
         <div class="field full"><label for="r-hendelse">Hendelse</label><input id="r-hendelse" maxlength="200"></div>
+        <div class="field full"><label for="r-kategori">Kategori</label><select id="r-kategori"></select></div>
         <div class="field full"><label for="r-arsak">Årsak</label><textarea id="r-arsak" maxlength="600"></textarea></div>
         <div class="field"><label for="r-fase">Fase</label><select id="r-fase"></select></div>
         <div class="field"><label for="r-omrade">Område</label><input id="r-omrade" maxlength="100"></div>
@@ -89,6 +106,7 @@
       function tegn() {
         main.innerHTML = RosRender.report(row, { editable: true });
         main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
+        document.getElementById("btn-ny-hendelse")?.addEventListener("click", () => apneNy());
       }
       const $ = (id) => document.getElementById(id);
       const S_NAVN = ["", "Usannsynlig", "Lite sannsynlig", "Mindre sannsynlig", "Sannsynlig", "Svært sannsynlig"];
@@ -98,6 +116,11 @@
       document.querySelectorAll("#rediger [data-s]").forEach((el) => (el.innerHTML = opt(S_NAVN)));
       document.querySelectorAll("#rediger [data-k]").forEach((el) => (el.innerHTML = opt(K_NAVN)));
       $("r-fase").innerHTML = FASER.map((f) => `<option>${f}</option>`).join("");
+      const KATEGORIER = ["Publikum og folkemengde", "Innganger, utganger og kø", "Scene og artister", "Midlertidige konstruksjoner",
+        "Infrastruktur, strøm og samband", "Brann og eksplosjon", "Lyd og spesialeffekter", "Vær og klima", "Helse, rus og sanitet",
+        "Kriminalitet, vold og overgrep", "Terror og tilsiktede handlinger", "Trafikk, adkomst og transport", "Mat, drikke og hygiene",
+        "Overnatting og camping", "Barn og sårbare grupper", "Personell og frivillige", "Andre hendelser"];
+      $("r-kategori").innerHTML = KATEGORIER.map((k) => `<option>${k}</option>`).join("");
       const sone = (s, k) => (s * k >= 12 ? "rød" : s * k >= 5 ? "gul" : "grønn");
       const vis = () => {
         for (const [s, k, ut] of [["r-s", "r-k", "r-risiko"], ["r-s2", "r-k2", "r-risiko2"]]) {
@@ -124,29 +147,35 @@
         tiltakRad($(b.dataset.liste)).querySelector("input").focus();
       }));
 
-      let aktiv = null;
+      let aktiv = null, nyModus = false;
       function apne(nr) {
         const h = row.result.hendelser.find((x) => x.nr === nr);
-        if (!h) return;
-        aktiv = h;
-        $("rediger-tittel").textContent = `Rediger hendelse ${h.nr}`;
+        if (h) visRediger(h, false);
+      }
+      function visRediger(h, ny) {
+        aktiv = h; nyModus = ny;
+        $("rediger-tittel").textContent = ny ? "Ny hendelse" : `Rediger hendelse ${h.nr}`;
+        $("r-slett").hidden = ny;
+        $("r-lagre").textContent = ny ? "Legg til i analysen" : "Lagre endringer";
         $("r-hendelse").value = h.hendelse || ""; $("r-arsak").value = h.arsak || "";
+        $("r-kategori").value = KATEGORIER.includes(h.kategori) ? h.kategori : "Andre hendelser";
         if (!FASER.includes(h.fase)) $("r-fase").insertAdjacentHTML("beforeend", `<option>${h.fase}</option>`);
         $("r-fase").value = h.fase; $("r-omrade").value = h.omrade || "";
         $("r-s").value = h.s; $("r-k").value = h.k; $("r-begrunnelse").value = h.begrunnelse || "";
         fyllTiltak("r-rr", h.risikoreduserende); fyllTiltak("r-kr", h.konsekvensreduserende);
         $("r-s2").value = h.s_etter; $("r-k2").value = h.k_etter; $("r-kommentar").value = h.kommentar || "";
-        $("r-tilbake").hidden = !h.ai_original; $("r-feil").textContent = "";
+        $("r-tilbake").hidden = ny || !h.ai_original; $("r-feil").textContent = "";
         vis();
         $("rediger").showModal();
       }
       async function send(payload) {
         const knapper = document.querySelectorAll("#rediger button"); knapper.forEach((b) => (b.disabled = true));
         try {
-          const res = await Auth.ros("rediger", { id: row.id, ...payload });
+          const res = await Auth.ros(payload.ny ? "legg_til" : "rediger", { id: row.id, ...payload });
           row.result = res.result;
           $("rediger").close(); tegn();
-          if (!payload.slett) main.querySelector(`[data-rediger="${aktiv.nr}"]`)?.closest("tr")?.scrollIntoView({ block: "center" });
+          const nr = payload.ny ? res.nr : aktiv.nr;
+          if (!payload.slett) main.querySelector(`[data-rediger="${nr}"]`)?.closest("tr")?.scrollIntoView({ block: "center" });
         } catch (e) {
           $("r-feil").textContent = e.message || "Kunne ikke lagre.";
         } finally { knapper.forEach((b) => (b.disabled = false)); }
@@ -154,14 +183,56 @@
       $("r-avbryt").addEventListener("click", () => $("rediger").close());
       $("r-lagre").addEventListener("click", () => {
         const h = {
-          nr: aktiv.nr, hendelse: $("r-hendelse").value.trim(), arsak: $("r-arsak").value.trim(), fase: $("r-fase").value,
+          nr: aktiv.nr, hendelse: $("r-hendelse").value.trim(), kategori: $("r-kategori").value, arsak: $("r-arsak").value.trim(), fase: $("r-fase").value,
           omrade: $("r-omrade").value.trim(), s: +$("r-s").value, k: +$("r-k").value, begrunnelse: $("r-begrunnelse").value.trim(),
           risikoreduserende: lesTiltak("r-rr"), konsekvensreduserende: lesTiltak("r-kr"),
           s_etter: +$("r-s2").value, k_etter: +$("r-k2").value, kommentar: $("r-kommentar").value.trim(),
         };
         if (!h.hendelse) return ($("r-feil").textContent = "Hendelsen må ha et navn.");
-        send({ hendelse: h });
+        send(nyModus ? { ny: true, ai: !!aktiv.fraAi, hendelse: h } : { hendelse: h });
       });
+      // ---------- Legg til hendelse ----------
+      const kr = (ore) => (Math.max(0, ore) / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kr";
+      const igjen = () => (row.ai_kreditt_ore ?? 0) - (row.ai_brukt_ore ?? 0);
+      function visKreditt() {
+        const ore = igjen();
+        $("n-ai").disabled = ore < 50;
+        $("n-kreditt").textContent = ore < 50
+          ? "AI-kreditten for denne analysen er brukt opp. Du kan fortsatt fylle ut hendelsen selv."
+          : `AI-kreditt igjen for denne analysen: ${kr(ore)}. En AI-vurdering koster vanligvis rundt 1–2 kr.`;
+      }
+      function apneNy() {
+        $("n-hendelse").value = ""; $("n-arsak").value = ""; $("n-feil").textContent = ""; $("n-status").hidden = true;
+        visKreditt(); $("ny-hendelse").showModal(); $("n-hendelse").focus();
+      }
+      $("n-avbryt").addEventListener("click", () => $("ny-hendelse").close());
+      $("n-selv").addEventListener("click", () => {
+        const navn = $("n-hendelse").value.trim();
+        if (!navn) return ($("n-feil").textContent = "Skriv hvilken hendelse du vil legge til.");
+        $("ny-hendelse").close();
+        visRediger({ hendelse: navn, arsak: $("n-arsak").value.trim(), kategori: "Andre hendelser", fase: "Hele arrangementet",
+          omrade: "", s: 3, k: 3, begrunnelse: "", risikoreduserende: [], konsekvensreduserende: [], s_etter: 3, k_etter: 3, kommentar: "" }, true);
+      });
+      $("n-ai").addEventListener("click", async () => {
+        const navn = $("n-hendelse").value.trim();
+        if (!navn) return ($("n-feil").textContent = "Skriv hvilken hendelse du vil legge til.");
+        const knapper = document.querySelectorAll("#ny-hendelse button"); knapper.forEach((b) => (b.disabled = true));
+        $("n-feil").textContent = ""; $("n-status").hidden = false;
+        $("n-status").textContent = "AI vurderer hendelsen og søker på nettet ved behov. Dette tar vanligvis 15–40 sekunder …";
+        try {
+          const res = await Auth.ros("ai_hendelse", { id: row.id, hendelse: navn, arsak: $("n-arsak").value.trim() });
+          row.ai_brukt_ore = (row.ai_kreditt_ore ?? 0) - res.igjen_ore;
+          $("ny-hendelse").close();
+          visRediger({ ...res.forslag, fraAi: true }, true);
+          $("r-feil").textContent = "";
+          $("rediger-tittel").textContent = `Ny hendelse – forslag fra AI (kostet ${kr(res.kostnad_ore)}, ${kr(res.igjen_ore)} igjen)`;
+        } catch (e) {
+          $("n-feil").textContent = e.message || "AI-vurderingen feilet.";
+        } finally {
+          knapper.forEach((b) => (b.disabled = false)); visKreditt(); $("n-status").hidden = true;
+        }
+      });
+
       $("r-slett").addEventListener("click", () => {
         if (confirm(`Slette hendelse ${aktiv.nr} «${aktiv.hendelse}» fra analysen? Hendelsene etter blir nummerert på nytt.`)) send({ slett: aktiv.nr });
       });
