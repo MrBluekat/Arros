@@ -574,3 +574,4 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
 .sanitet-detaljer summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); margin-bottom: 0.5rem; }
 @media (max-width: 560px) { .sanitet-tall { grid-template-columns: 1fr 1fr; } }
 .el-count[hidden] { display: none; }
+.sanitet-merk { margin: 0.6rem 0 0; padding-left: 1.1rem; color: var(--text-muted); } .sanitet-merk li { margin-bottom: 0.25rem; }

@@ -346,6 +346,7 @@
             <div><span class="num">${esc(a.sykepleiere)}</span><span>sykepleiere</span></div>
           </div>
           ${a.egen_enhet ? '<p class="small">Veilederen anbefaler egen sanitetsenhet og ekstra utstyr.</p>' : ""}
+          ${(SAN_M => SAN_M.length ? `<ul class="small sanitet-merk">${SAN_M.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "")(sanitet.merknader || [])}
           <details class="sanitet-detaljer"><summary>Se hvordan Arros har regnet</summary>
             <table class="rt"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
             ${sanitet.linjer.map((l) => `<tr><td class="n">${l.faktor}</td><td>${esc(l.navn)}</td><td>${esc(l.valg)}<div class="small">${esc(l.begrunnelse)}</div></td><td class="n">${l.poeng}</td></tr>`).join("")}

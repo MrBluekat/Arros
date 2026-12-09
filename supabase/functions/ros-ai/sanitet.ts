@@ -4,11 +4,10 @@
 // Faktor F (publikumstall) og H (årstid) regnes ut i koden. De øvrige faktorene
 // velges av AI-en ut fra arrangementet og researchen, med begrunnelse.
 //
-// !! TABELL_4 er hentet ut fra PDF-en og må kontrolleres mot originalen før
-//    kundene stoler på tallene. Endre TABELL_4_VERSJON når tabellen er rettet.
+// TABELL_4 er kontrollert mot originaltabellen i veilederen 2026-12-09.
 // ============================================================================
 
-export const TABELL_4_VERSJON = "2026-12-07-ukontrollert";
+export const TABELL_4_VERSJON = "2026-12-09-kontrollert";
 
 type Valg = { id: string; tekst: string; poeng: number };
 export const FAKTORER: Record<string, { navn: string; valg: Valg[] }> = {
@@ -90,9 +89,18 @@ export function faktorH(dato: string) {
   return { poeng: 1, tekst: "Høst" };
 }
 
-// Tabell 4 – anbefalt sanitetsberedskap ut fra totalpoeng. MÅ KONTROLLERES (se toppen).
+// Merknader til tabell 4, slik de står i veilederen
+export const TABELL_4_MERKNADER = [
+  "Antallet helsearbeidere i tabellen bør være til stede til enhver tid. Ved arrangementer over lengre tid må det også planlegges med avløsere.",
+  "Det bør alltid være minst 2 førstehjelpere til stede. Ved mindre arrangementer uten spesiell risiko er anbefalt minimum 2 førstehjelpere per 1 000 publikummere for de første 3 000.",
+  "Ambulanse: 2 personer og utstyr etter nasjonale bestemmelser. Antallet er ekstra ressurs for å forsterke ordinær ambulansetjeneste. Ambulansene må ikke stå på plassen, men være innen 10 minutters rekkevidde. AMK kan disponere dem til andre oppdrag etter avtale, men må da stille med erstatning.",
+  "Førstehjelpere er personell med utdanning i førstehjelp, f.eks. fra Røde Kors Hjelpekorps eller Norsk Folkehjelp, og med nødvendig utstyr.",
+  "Ekstra utstyr: tepper, bårer, bandasjer o.l.",
+];
+
+// Tabell 4 – anbefalt sanitetsberedskap ut fra totalpoeng (kontrollert, se toppen).
 export const TABELL_4 = [
-  { fra: -99, til: 20, ambulanser: "0", forstehjelpere: "2", leger: "0", sykepleiere: "0", egen_enhet: false, ekstra_utstyr: false },
+  { fra: -99, til: 20, ambulanser: "0", forstehjelpere: "2", leger: "0", sykepleiere: "0–1", egen_enhet: false, ekstra_utstyr: false },
   { fra: 21, til: 25, ambulanser: "1", forstehjelpere: "4", leger: "0", sykepleiere: "1", egen_enhet: false, ekstra_utstyr: false },
   { fra: 26, til: 30, ambulanser: "1", forstehjelpere: "4", leger: "0", sykepleiere: "2", egen_enhet: false, ekstra_utstyr: false },
   { fra: 31, til: 35, ambulanser: "2", forstehjelpere: "12", leger: "1", sykepleiere: "2", egen_enhet: false, ekstra_utstyr: false },
@@ -130,7 +138,7 @@ export function beregn(ai: any, publikum: number, dato: string) {
   });
   const total = linjer.reduce((s, l) => s + l.poeng, 0);
   const rad = TABELL_4.find((r) => total >= r.fra && total <= r.til) ?? TABELL_4[TABELL_4.length - 1];
-  return { linjer, total, anbefaling: rad, tabell_versjon: TABELL_4_VERSJON };
+  return { linjer, total, anbefaling: rad, merknader: TABELL_4_MERKNADER, tabell_versjon: TABELL_4_VERSJON };
 }
 
 // Skjema for AI-ens valg av faktorer + publikums- og artistprofil (DSB vedlegg 3 og 4)

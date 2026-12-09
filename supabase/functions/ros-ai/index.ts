@@ -283,7 +283,8 @@ function eventContext(row: any) {
   if (san?.total !== undefined) {
     const an = san.anbefaling;
     out.push("", `## Sanitetsberedskap (DSB vedlegg 2, bilag B)`,
-      `Totalpoeng ${san.total}. Anbefalt: ${an.ambulanser} ambulanser, ${an.forstehjelpere} førstehjelpere, ${an.leger} leger, ${an.sykepleiere} sykepleiere.`);
+      `Totalpoeng ${san.total}. Anbefalt: ${an.ambulanser} ambulanser, ${an.forstehjelpere} førstehjelpere, ${an.leger} leger, ${an.sykepleiere} sykepleiere` +
+        `${an.egen_enhet ? ", egen enhet for sanitetsberedskap og ekstra utstyr" : ""}.`, ...(san.merknader ?? []).map((m: string) => `- ${m}`));
     const kv = san.kundevalg;
     if (kv) out.push(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
       : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt: ${kv.antall} sanitetspersonell. Begrunnelse: ${kv.begrunnelse}`);

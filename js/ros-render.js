@@ -66,6 +66,7 @@
           <div><span class="num">${esc(a.sykepleiere)}</span><span>sykepleiere</span></div>
         </div>
         ${valgTxt ? `<p style="margin-top:0.7rem">${valgTxt}</p>` : ""}
+          ${(SAN_M => SAN_M.length ? `<ul class="small sanitet-merk">${SAN_M.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "")(san.merknader || [])}
         <div class="table-wrap" style="margin-top:0.7rem"><table class="rt"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
           ${(san.linjer || []).map((l) => `<tr><td class="n">${esc(l.faktor)}</td><td>${esc(l.navn)}</td><td>${esc(l.valg)}<div class="small">${esc(l.begrunnelse)}</div></td><td class="n">${l.poeng}</td></tr>`).join("")}
         </tbody></table></div>
