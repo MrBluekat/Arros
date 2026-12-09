@@ -682,33 +682,72 @@ async function oppsummer(userId: string, body: any) {
   const { input, usage } = await claude({
     context: eventContext(row),
     prompt: "Steg 3 av 3: Her er den ferdige analysen:\n\n" + tabell + "\n\n" +
-      "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), de største risikoene, forutsetninger og avgrensninger, " +
-      "og en beredskapsdel etter DSB kap. 20: roller, varsling (110 brann, 112 politi, 113 ambulanse/AMK; meldingen skal si hva " +
-      "som har skjedd, omfang, tiltak og kontaktinfo), evakuering, brann, sanitet og kommunikasjon (talemeldinger, media, pårørende). " +
-      "Kommenter sanitetsberedskapen i beredskapsdelen, og vurder kort arrangørens eventuelle avvik fra anbefalingen. " +
+      "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), de største risikoene, forutsetninger og avgrensninger. " +
+      "Har arrangøren valgt en annen sanitetsbemanning enn anbefalt, vurder avviket kort under forutsetninger. " +
       "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. " +
       "Avslutt med konkrete neste steg for arrangøren.",
     tool: TOOL_OPPSUMMERING,
     maxTokens: 12000,
   });
   const arr = (xs: any, max = 400) => (Array.isArray(xs) ? xs : []).map((x: unknown) => str(x, max)).filter(Boolean).slice(0, 15);
-  const b = input.beredskap ?? {};
   const oppsummering = {
     sammendrag: str(input.sammendrag, 3000),
     akseptert_risikoniva: str(input.akseptert_risikoniva, 1000),
     storste_risikoer: (input.storste_risikoer ?? []).map((n: unknown) => Math.round(num(n))).filter((n: number) => hs.some((h) => h.nr === n)).slice(0, 8),
     forutsetninger: arr(input.forutsetninger),
     avgrensninger: arr(input.avgrensninger),
-    beredskap: {
-      roller: (Array.isArray(b.roller) ? b.roller : []).map((r: any) => ({ rolle: str(r?.rolle, 100), oppgave: str(r?.oppgave, 400) })).filter((r: any) => r.rolle).slice(0, 12),
-      varsling: arr(b.varsling), evakuering: arr(b.evakuering), brann: arr(b.brann),
-      sanitet: arr(b.sanitet), kommunikasjon: arr(b.kommunikasjon),
-    },
     neste_steg: arr(input.neste_steg),
     generert: new Date().toISOString(),
   };
   await save(row.id, { result: { ...row.result, ...oppsummering }, status: "ferdig", usage: addUsage(row.usage, usage) });
   return { status: "ferdig" };
+}
+
+// Manuell redigering av én hendelse i en ferdig analyse (eller tilbakestilling).
+// Første gang en hendelse endres, lagres den opprinnelige vurderingen i ai_original.
+const FELT_HENDELSE = ["hendelse", "arsak", "fase", "omrade", "s", "k", "begrunnelse", "risikoreduserende",
+  "konsekvensreduserende", "s_etter", "k_etter", "kommentar"] as const;
+async function rediger(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const hs = [...(row.result?.hendelser ?? [])];
+  const finn = (nr: unknown) => {
+    const i = hs.findIndex((h) => h.nr === Math.round(num(nr)));
+    if (i < 0) throw new HttpError(404, "Fant ikke hendelsen.");
+    return i;
+  };
+  const beregn2 = (h: any) => ({ ...h, risiko: h.s * h.k, sone: sone(h.s, h.k), risiko_etter: h.s_etter * h.k_etter, sone_etter: sone(h.s_etter, h.k_etter) });
+
+  if (body.tilbakestill !== undefined) {
+    const i = finn(body.tilbakestill);
+    const h = hs[i];
+    if (!h.ai_original) throw new HttpError(400, "Hendelsen er ikke endret.");
+    const { ai_original, manuelt: _m, endret: _e, ...rest } = h;
+    hs[i] = beregn2({ ...rest, ...ai_original });
+  } else {
+    const inn = body.hendelse ?? {};
+    const i = finn(inn.nr);
+    const gammel = hs[i];
+    const tiltakListe = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) }))
+      .filter((t: any) => t.tiltak).slice(0, 12);
+    const ny: any = {
+      ...gammel,
+      hendelse: str(inn.hendelse, 200) || gammel.hendelse,
+      arsak: str(inn.arsak, 600), fase: str(inn.fase, 40) || gammel.fase, omrade: str(inn.omrade, 100),
+      s: clamp15(inn.s), k: clamp15(inn.k), begrunnelse: str(inn.begrunnelse, 600),
+      risikoreduserende: tiltakListe(inn.risikoreduserende), konsekvensreduserende: tiltakListe(inn.konsekvensreduserende),
+      s_etter: clamp15(inn.s_etter), k_etter: clamp15(inn.k_etter), kommentar: str(inn.kommentar, 600),
+    };
+    const endret = FELT_HENDELSE.some((f) => JSON.stringify(ny[f]) !== JSON.stringify(gammel[f]));
+    if (!endret) return { result: row.result };
+    if (!gammel.ai_original) ny.ai_original = Object.fromEntries(FELT_HENDELSE.map((f) => [f, gammel[f]]));
+    ny.manuelt = true;
+    ny.endret = new Date().toISOString();
+    hs[i] = beregn2(ny);
+  }
+  const result = { ...row.result, hendelser: hs };
+  await save(row.id, { result });
+  return { result };
 }
 
 // ---------------------------------------------------------------------------
@@ -723,7 +762,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
-      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer };
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");
     const out = await fn(user.id, body);

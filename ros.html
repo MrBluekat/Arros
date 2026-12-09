@@ -19,6 +19,50 @@
   </header>
   <main class="report" id="report"></main>
 
+  <dialog id="rediger" class="rediger" aria-labelledby="rediger-tittel">
+    <form method="dialog" class="panel-body" id="rediger-form" novalidate>
+      <h2 id="rediger-tittel">Rediger hendelse</h2>
+      <p class="muted small" style="margin:0 0 1rem">Endringene lagres i analysen, og hendelsen merkes «Vurdert manuelt» i rapporten. Sammendrag og «De største risikoene» oppdateres ikke automatisk.</p>
+      <div class="rediger-grid">
+        <div class="field full"><label for="r-hendelse">Hendelse</label><input id="r-hendelse" maxlength="200"></div>
+        <div class="field full"><label for="r-arsak">Årsak</label><textarea id="r-arsak" maxlength="600"></textarea></div>
+        <div class="field"><label for="r-fase">Fase</label><select id="r-fase"></select></div>
+        <div class="field"><label for="r-omrade">Område</label><input id="r-omrade" maxlength="100"></div>
+      </div>
+
+      <div class="section-label" style="margin-top:0.6rem">Uten tiltak</div>
+      <div class="risiko-rad">
+        <div class="field"><label for="r-s">Sannsynlighet (S)</label><select id="r-s" data-s></select></div>
+        <div class="field"><label for="r-k">Konsekvens (K)</label><select id="r-k" data-k></select></div>
+        <div class="field"><span class="small">Risiko</span><div id="r-risiko"></div></div>
+      </div>
+      <div class="field"><label for="r-begrunnelse">Begrunnelse for S og K</label><textarea id="r-begrunnelse" maxlength="600"></textarea></div>
+
+      <div class="section-label" style="margin-top:0.6rem">Tiltak</div>
+      <div class="rediger-grid">
+        <div class="field"><label for="r-rr">Risikoreduserende (ett tiltak per linje)</label><textarea id="r-rr"></textarea></div>
+        <div class="field"><label for="r-kr">Konsekvensreduserende (ett tiltak per linje)</label><textarea id="r-kr"></textarea></div>
+      </div>
+
+      <div class="section-label" style="margin-top:0.6rem">Etter tiltak (restrisiko)</div>
+      <div class="risiko-rad">
+        <div class="field"><label for="r-s2">Sannsynlighet (S)</label><select id="r-s2" data-s></select></div>
+        <div class="field"><label for="r-k2">Konsekvens (K)</label><select id="r-k2" data-k></select></div>
+        <div class="field"><span class="small">Risiko</span><div id="r-risiko2"></div></div>
+      </div>
+      <div class="field"><label for="r-kommentar">Kommentar til restrisiko</label><textarea id="r-kommentar" maxlength="600"></textarea></div>
+
+      <p class="error" id="r-feil" role="alert"></p>
+      <div class="row" style="justify-content:space-between;margin-top:0.8rem">
+        <button type="button" class="btn ghost" id="r-tilbake" hidden>Tilbakestill til opprinnelig vurdering</button>
+        <span class="row" style="gap:0.5rem;margin-left:auto">
+          <button type="button" class="btn ghost" id="r-avbryt">Avbryt</button>
+          <button type="button" class="btn primary" id="r-lagre">Lagre endringer</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
@@ -33,8 +77,76 @@
       const main = document.getElementById("report");
       if (!row) main.innerHTML = '<div class="empty">Fant ikke ROS-analysen. <a href="panel.html">Til kontrollpanelet</a></div>';
       else if (row.status !== "ferdig") location.replace("ny-ros.html?id=" + encodeURIComponent(row.id));
-      else { main.innerHTML = RosRender.report(row); document.title = "ROS-analyse – " + row.title; }
+      else { tegn(); document.title = "ROS-analyse – " + row.title; }
       document.body.classList.remove("loading");
+
+      // ---------- Manuell redigering av hendelser ----------
+      function tegn() {
+        main.innerHTML = RosRender.report(row, { editable: true });
+        main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
+      }
+      const $ = (id) => document.getElementById(id);
+      const S_NAVN = ["", "Usannsynlig", "Lite sannsynlig", "Mindre sannsynlig", "Sannsynlig", "Svært sannsynlig"];
+      const K_NAVN = ["", "Ufarlig", "En viss fare", "Farlig", "Kritisk", "Katastrofalt"];
+      const FASER = ["Opprigg", "Innslipp", "Gjennomføring", "Utgang og tømming", "Nedrigg", "Hele arrangementet"];
+      const opt = (navn) => navn.slice(1).map((n, i) => `<option value="${i + 1}">${i + 1} – ${n}</option>`).join("");
+      document.querySelectorAll("#rediger [data-s]").forEach((el) => (el.innerHTML = opt(S_NAVN)));
+      document.querySelectorAll("#rediger [data-k]").forEach((el) => (el.innerHTML = opt(K_NAVN)));
+      $("r-fase").innerHTML = FASER.map((f) => `<option>${f}</option>`).join("");
+      const sone = (s, k) => (s * k >= 12 ? "rød" : s * k >= 5 ? "gul" : "grønn");
+      const vis = () => {
+        for (const [s, k, ut] of [["r-s", "r-k", "r-risiko"], ["r-s2", "r-k2", "r-risiko2"]]) {
+          const a = +$(s).value, b = +$(k).value;
+          $(ut).innerHTML = `<span class="rtag z-${sone(a, b)}">${a * b}</span>`;
+        }
+      };
+      ["r-s", "r-k", "r-s2", "r-k2"].forEach((id) => $(id).addEventListener("change", vis));
+      const linjer = (xs) => (xs || []).map((t) => t.tiltak).join("\n");
+      const tilTiltak = (txt, gamle) => txt.split("\n").map((l) => l.trim()).filter(Boolean)
+        .map((l) => ({ tiltak: l, dsb: (gamle || []).find((t) => t.tiltak === l)?.dsb || "" }));
+
+      let aktiv = null;
+      function apne(nr) {
+        const h = row.result.hendelser.find((x) => x.nr === nr);
+        if (!h) return;
+        aktiv = h;
+        $("rediger-tittel").textContent = `Rediger hendelse ${h.nr}`;
+        $("r-hendelse").value = h.hendelse || ""; $("r-arsak").value = h.arsak || "";
+        if (!FASER.includes(h.fase)) $("r-fase").insertAdjacentHTML("beforeend", `<option>${h.fase}</option>`);
+        $("r-fase").value = h.fase; $("r-omrade").value = h.omrade || "";
+        $("r-s").value = h.s; $("r-k").value = h.k; $("r-begrunnelse").value = h.begrunnelse || "";
+        $("r-rr").value = linjer(h.risikoreduserende); $("r-kr").value = linjer(h.konsekvensreduserende);
+        $("r-s2").value = h.s_etter; $("r-k2").value = h.k_etter; $("r-kommentar").value = h.kommentar || "";
+        $("r-tilbake").hidden = !h.ai_original; $("r-feil").textContent = "";
+        vis();
+        $("rediger").showModal();
+      }
+      async function send(payload) {
+        const knapper = document.querySelectorAll("#rediger button"); knapper.forEach((b) => (b.disabled = true));
+        try {
+          const res = await Auth.ros("rediger", { id: row.id, ...payload });
+          row.result = res.result;
+          $("rediger").close(); tegn();
+          main.querySelector(`[data-rediger="${aktiv.nr}"]`)?.closest("tr")?.scrollIntoView({ block: "center" });
+        } catch (e) {
+          $("r-feil").textContent = e.message || "Kunne ikke lagre.";
+        } finally { knapper.forEach((b) => (b.disabled = false)); }
+      }
+      $("r-avbryt").addEventListener("click", () => $("rediger").close());
+      $("r-lagre").addEventListener("click", () => {
+        const h = {
+          nr: aktiv.nr, hendelse: $("r-hendelse").value.trim(), arsak: $("r-arsak").value.trim(), fase: $("r-fase").value,
+          omrade: $("r-omrade").value.trim(), s: +$("r-s").value, k: +$("r-k").value, begrunnelse: $("r-begrunnelse").value.trim(),
+          risikoreduserende: tilTiltak($("r-rr").value, aktiv.risikoreduserende),
+          konsekvensreduserende: tilTiltak($("r-kr").value, aktiv.konsekvensreduserende),
+          s_etter: +$("r-s2").value, k_etter: +$("r-k2").value, kommentar: $("r-kommentar").value.trim(),
+        };
+        if (!h.hendelse) return ($("r-feil").textContent = "Hendelsen må ha et navn.");
+        send({ hendelse: h });
+      });
+      $("r-tilbake").addEventListener("click", () => {
+        if (confirm("Tilbakestille hendelsen til den opprinnelige vurderingen? De manuelle endringene går tapt.")) send({ tilbakestill: aktiv.nr });
+      });
     })();
   </script>
 </body>

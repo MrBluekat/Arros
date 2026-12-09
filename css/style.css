@@ -581,3 +581,17 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
 .uten-tiltak > summary::before { content: "▸"; transition: transform 0.15s; }
 .uten-tiltak[open] > summary::before { transform: rotate(90deg); }
 .uten-tiltak[open] > summary { margin-bottom: 1rem; }
+
+/* Manuell redigering av hendelser */
+.manuelt-tag { display: inline-block; margin-left: 0.4rem; font-size: 0.7rem; font-weight: 600; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); vertical-align: middle; white-space: nowrap; }
+.btn-rediger { margin-top: 0.4rem; font-size: 0.75rem; padding: 0.2rem 0.6rem; }
+dialog.rediger { max-width: 760px; width: calc(100% - 2rem); }
+dialog.rediger .panel-body { max-height: calc(100vh - 4rem); overflow: auto; }
+.rediger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1rem; }
+.rediger-grid .full { grid-column: 1 / -1; }
+.rediger-grid textarea { min-height: 5.5rem; }
+.risiko-rad { display: flex; gap: 0.8rem; align-items: end; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.risiko-rad .field { margin: 0; }
+.risiko-rad select { min-width: 11rem; }
+.risiko-rad .rtag { font-size: 1rem; padding: 0.3rem 0.6rem; }
+@media (max-width: 700px) { .rediger-grid { grid-template-columns: 1fr; } }

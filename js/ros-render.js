@@ -7,6 +7,7 @@
   const tag = (s, k) => `<span class="rtag z-${sone(s, k)}" title="S${s} × K${k}">${s * k}</span>`;
   const list = (xs) => (xs?.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="muted">–</p>');
   const dato = (d) => (d ? new Date(d + (d.length === 10 ? "T12:00" : "")).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" }) : "");
+  const manuelt = (h) => (h.manuelt ? ' <span class="manuelt-tag" title="Vurderingen er endret manuelt av arrangøren">Vurdert manuelt</span>' : "");
   const tiltakList = (xs) => (xs?.length
     ? `<ul>${xs.map((t) => `<li>${esc(t.tiltak)}${t.dsb ? ` <span class="dsb">${esc(t.dsb)}</span>` : ""}</li>`).join("")}</ul>`
     : '<span class="muted">–</span>');
@@ -57,7 +58,7 @@
     const v = san.kundevalg;
     const valgTxt = !v ? "" : v.valg === "anbefalt" ? "Arrangøren legger veilederens anbefaling til grunn."
       : `Arrangøren planlegger <strong>${v.valg === "faerre" ? "færre" : "flere"}</strong> enn anbefalt: <strong>${esc(v.antall)}</strong> sanitetspersonell. Begrunnelse: ${esc(v.begrunnelse)}`;
-    return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Sanitetsberedskap (DSB vedlegg 2, bilag B)</span><span class="mono">${san.total} poeng</span></div>
+    return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Anbefalt bemanning</span><span class="mono">${san.total} poeng</span></div>
       <div class="panel-body">
         <div class="sanitet-tall" style="margin-top:0">
           <div><span class="num">${esc(a.forstehjelpere)}</span><span>førstehjelpere / sanitet</span></div>
@@ -73,13 +74,12 @@
       </div></div>`;
   }
 
-  function report(row) {
+  function report(row, opts = {}) {
     const e = row.event || {};
     const r = row.result || {};
     const hs = r.hendelser || [];
     const before = counts(hs, false), after = counts(hs, true);
     const storste = (r.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
-    const b = r.beredskap || {};
     const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.annen_type || "Arrangement") : e.type;
     const stedTxt = e.adresse?.tekst || e.sted || "";
     const res = row.research || {};
@@ -95,28 +95,20 @@
     for (const [kat, list] of byCategory(hs)) {
       rowsA += `<tr class="cat-row"><td colspan="8">${esc(kat)}</td></tr>`;
       rowsA += list.map((h) => `<tr>
-        <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong><div class="small">${esc(h.begrunnelse)}</div></td>
+        <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong>${manuelt(h)}<div class="small">${esc(h.begrunnelse)}</div></td>
         <td>${esc(h.arsak)}</td><td>${esc(h.fase)}<div class="small">${esc(h.omrade)}</div></td>
         <td class="n">${h.s}</td><td class="n">${h.k}</td><td>${tag(h.s, h.k)}</td></tr>`).join("");
     }
 
     // Tiltak og restrisiko
     const rowsB = hs.map((h) => `<tr>
-      <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong></td>
+      <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong>${manuelt(h)}<div class="small">${esc(h.fase)}${h.omrade ? " · " + esc(h.omrade) : ""}</div>
+        ${opts.editable ? `<button type="button" class="btn-rediger no-print" data-rediger="${h.nr}">Rediger</button>` : ""}</td>
       <td>${tiltakList(h.risikoreduserende)}</td><td>${tiltakList(h.konsekvensreduserende)}</td>
       <td>${tag(h.s, h.k)}</td><td>${tag(h.s_etter, h.k_etter)}<div class="small mono">S${h.s_etter}×K${h.k_etter}</div></td>
       <td class="small">${esc(h.kommentar)}</td></tr>`).join("");
 
-    // Handlingsplan (DSB 2.1.10)
-    const plan = [];
-    hs.forEach((h) => {
-      (h.risikoreduserende || []).forEach((t) => plan.push({ nr: h.nr, type: "Risikoreduserende", t }));
-      (h.konsekvensreduserende || []).forEach((t) => plan.push({ nr: h.nr, type: "Konsekvensreduserende", t }));
-    });
-    const rowsC = plan.map((p) => `<tr><td class="n">${p.nr}</td><td>${esc(p.t.tiltak)}</td><td class="small">${p.type}</td>
-      <td class="blank"></td><td class="blank"></td><td class="blank"></td></tr>`).join("");
-
-    const roller = (b.roller || []).map((x) => `<tr><td><strong>${esc(x.rolle)}</strong></td><td>${esc(x.oppgave)}</td></tr>`).join("");
+    const antallTiltak = hs.reduce((n, h) => n + (h.risikoreduserende || []).length + (h.konsekvensreduserende || []).length, 0);
     const generert = r.generert ? new Date(r.generert).toLocaleString("nb-NO", { dateStyle: "long", timeStyle: "short" }) : "";
 
     let n = 0;
@@ -164,7 +156,7 @@
           <div class="panel stat"><span class="small">Uønskede hendelser</span><div class="num">${hs.length}</div></div>
           <div class="panel stat"><span class="small">Røde uten tiltak</span><div class="num" style="color:var(--danger)">${before.rød}</div></div>
           <div class="panel stat"><span class="small">Røde etter tiltak</span><div class="num" style="color:var(--danger)">${after.rød}</div></div>
-          <div class="panel stat"><span class="small">Tiltak foreslått</span><div class="num">${plan.length}</div></div>
+          <div class="panel stat"><span class="small">Tiltak foreslått</span><div class="num">${antallTiltak}</div></div>
         </div>
         <h3>Forslag til akseptert risikonivå <span class="small">(DSB 2.1.2 – må fastsettes av arrangementsledelsen)</span></h3>
         <p>${esc(r.akseptert_risikoniva)}</p>
@@ -178,6 +170,7 @@
       <div class="panel"><div class="panel-body">
         <p>Analysen følger metodikken i DSBs <em>Veileder for sikkerhet ved store arrangementer</em> (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert.</p>
         <p>Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.</p>
+        ${hs.some((h) => h.manuelt) ? `<p>${hs.filter((h) => h.manuelt).length === 1 ? "Én hendelse" : hs.filter((h) => h.manuelt).length + " hendelser"} er vurdert manuelt av arrangøren og avviker fra det opprinnelige forslaget. De er merket «Vurdert manuelt».</p>` : ""}
         <div class="two-col">
           <div><h3>Sannsynlighet (S)</h3><ol style="padding-left:1.2rem">${S_NAVN.slice(1).map((n) => `<li>${n}</li>`).join("")}</ol></div>
           <div><h3>Konsekvens (K)</h3><ol style="padding-left:1.2rem">${K_NAVN.slice(1).map((n) => `<li>${n}</li>`).join("")}</ol></div>
@@ -232,27 +225,12 @@
         <tbody>${rowsB}</tbody></table></div>
     </section>
 
-    <section>
-      <h2><span class="mono">${nr()}</span>Beredskap</h2>
-      <p class="small">Bygger på DSB kap. 20 «Beredskap for alvorlige hendelser».</p>
+    ${row.sanitet?.total !== undefined ? `<section>
+      <h2><span class="mono">${nr()}</span>Sanitetsberedskap</h2>
+      <p class="small">Beregnet etter DSB-veilederen, vedlegg 2, bilag B.</p>
       ${sanitetHtml(row.sanitet)}
-      ${roller ? `<div class="table-wrap" style="margin-bottom:1rem"><table class="rt"><thead><tr><th>Rolle</th><th>Oppgave</th></tr></thead><tbody>${roller}</tbody></table></div>` : ""}
-      <div class="two-col">
-        <div class="panel"><div class="panel-body"><h3>Varsling</h3><p class="small">Nødnumre: 110 brann · 112 politi · 113 ambulanse/AMK</p>${list(b.varsling)}</div></div>
-        <div class="panel"><div class="panel-body"><h3>Evakuering</h3>${list(b.evakuering)}</div></div>
-        <div class="panel"><div class="panel-body"><h3>Brann</h3>${list(b.brann)}</div></div>
-        <div class="panel"><div class="panel-body"><h3>Sanitet og helse</h3>${list(b.sanitet)}</div></div>
-      </div>
-      <div class="panel" style="margin-top:1rem"><div class="panel-body"><h3>Kommunikasjon, media og pårørende</h3>${list(b.kommunikasjon)}</div></div>
-    </section>
+    </section>` : ""}
 
-    <section>
-      <h2><span class="mono">${nr()}</span>Handlingsplan</h2>
-      <p class="small">Fyll inn ansvarlig, frist og status for hvert tiltak (DSB 2.1.10).</p>
-      <div class="table-wrap"><table class="rt">
-        <thead><tr><th>Hendelse</th><th>Tiltak</th><th>Type</th><th>Ansvarlig</th><th>Frist</th><th>Status</th></tr></thead>
-        <tbody>${rowsC}</tbody></table></div>
-    </section>
 
     <section>
       <h2><span class="mono">${nr()}</span>Forutsetninger, avgrensninger og neste steg</h2>

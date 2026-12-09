@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-09.5";
+export const TEMPLATE_VERSION = "2026-12-09.6";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -86,7 +86,7 @@ Alt arbeid bygger på DSBs «Veileder for sikkerhet ved store arrangementer» (D
 - «Svartmal»: tenk bredt på hva som kan gå galt, også det som virker usannsynlig (2.1.5).
 - Avgrens og analyser hver uønsket hendelse med årsak, sannsynlighet og konsekvens (2.1.6–2.1.7).
 - Vurder de største risikoene og reduser risiko så langt det er praktisk mulig og økonomisk forsvarlig (ALARP, 2.1.8).
-- Del tiltak i forebyggende og skadebegrensende (2.1.7, 2.2.1), og lag handlingsplan (2.1.10).
+- Del tiltak i forebyggende og skadebegrensende (2.1.7, 2.2.1).
 - Analysen skal være etterprøvbar: forutsetninger og vurderinger skal begrunnes kort.
 
 Når du viser til veilederen, bruk formen «DSB kap. X» og bare kapitlene under. Aldri finn på sidetall, avsnittsnummer eller sitater.
@@ -233,7 +233,7 @@ export const TOOL_TILTAK = {
 
 export const TOOL_OPPSUMMERING = {
   name: "oppsummering",
-  description: "Sammendrag, forutsetninger og beredskap for ROS-analysen.",
+  description: "Sammendrag og forutsetninger for ROS-analysen.",
   input_schema: {
     type: "object",
     properties: {
@@ -242,28 +242,9 @@ export const TOOL_OPPSUMMERING = {
       storste_risikoer: { type: "array", items: { type: "integer" }, description: "Nr på de 3–6 viktigste hendelsene" },
       forutsetninger: { type: "array", items: { type: "string" } },
       avgrensninger: { type: "array", items: { type: "string" } },
-      beredskap: {
-        type: "object",
-        properties: {
-          roller: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: { rolle: { type: "string" }, oppgave: { type: "string" } },
-              required: ["rolle", "oppgave"],
-            },
-          },
-          varsling: { type: "array", items: { type: "string" }, description: "Varslingsrekkefølge og innhold i melding" },
-          evakuering: { type: "array", items: { type: "string" } },
-          brann: { type: "array", items: { type: "string" } },
-          sanitet: { type: "array", items: { type: "string" } },
-          kommunikasjon: { type: "array", items: { type: "string" }, description: "Talemeldinger, kanaler, media og pårørende" },
-        },
-        required: ["roller", "varsling", "evakuering", "brann", "sanitet", "kommunikasjon"],
-      },
       neste_steg: { type: "array", items: { type: "string" }, description: "Hva arrangøren bør gjøre videre" },
     },
-    required: ["sammendrag", "akseptert_risikoniva", "storste_risikoer", "forutsetninger", "avgrensninger", "beredskap", "neste_steg"],
+    required: ["sammendrag", "akseptert_risikoniva", "storste_risikoer", "forutsetninger", "avgrensninger", "neste_steg"],
   },
 };
 
