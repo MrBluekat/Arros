@@ -583,7 +583,6 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
 .uten-tiltak[open] > summary { margin-bottom: 1rem; }
 
 /* Manuell redigering av hendelser */
-.manuelt-tag { display: inline-block; margin-left: 0.4rem; font-size: 0.7rem; font-weight: 600; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); vertical-align: middle; white-space: nowrap; }
 .btn-rediger { margin-top: 0.4rem; font-size: 0.75rem; padding: 0.2rem 0.6rem; }
 dialog.rediger { max-width: 760px; width: calc(100% - 2rem); }
 dialog.rediger .panel-body { max-height: calc(100vh - 4rem); overflow: auto; }

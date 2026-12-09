@@ -7,7 +7,6 @@
   const tag = (s, k) => `<span class="rtag z-${sone(s, k)}" title="S${s} × K${k}">${s * k}</span>`;
   const list = (xs) => (xs?.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="muted">–</p>');
   const dato = (d) => (d ? new Date(d + (d.length === 10 ? "T12:00" : "")).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" }) : "");
-  const manuelt = (h) => (h.manuelt ? ' <span class="manuelt-tag" title="Vurderingen er endret manuelt av arrangøren">Vurdert manuelt</span>' : "");
   const tiltakList = (xs) => (xs?.length
     ? `<ul>${xs.map((t) => `<li>${esc(t.tiltak)}${t.dsb ? ` <span class="dsb">${esc(t.dsb)}</span>` : ""}</li>`).join("")}</ul>`
     : '<span class="muted">–</span>');
@@ -95,14 +94,14 @@
     for (const [kat, list] of byCategory(hs)) {
       rowsA += `<tr class="cat-row"><td colspan="8">${esc(kat)}</td></tr>`;
       rowsA += list.map((h) => `<tr>
-        <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong>${manuelt(h)}<div class="small">${esc(h.begrunnelse)}</div></td>
+        <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong><div class="small">${esc(h.begrunnelse)}</div></td>
         <td>${esc(h.arsak)}</td><td>${esc(h.fase)}<div class="small">${esc(h.omrade)}</div></td>
         <td class="n">${h.s}</td><td class="n">${h.k}</td><td>${tag(h.s, h.k)}</td></tr>`).join("");
     }
 
     // Tiltak og restrisiko
     const rowsB = hs.map((h) => `<tr>
-      <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong>${manuelt(h)}<div class="small">${esc(h.fase)}${h.omrade ? " · " + esc(h.omrade) : ""}</div>
+      <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong><div class="small">${esc(h.fase)}${h.omrade ? " · " + esc(h.omrade) : ""}</div>
         ${opts.editable ? `<button type="button" class="btn-rediger no-print" data-rediger="${h.nr}">Rediger</button>` : ""}</td>
       <td>${tiltakList(h.risikoreduserende)}</td><td>${tiltakList(h.konsekvensreduserende)}</td>
       <td>${tag(h.s, h.k)}</td><td>${tag(h.s_etter, h.k_etter)}<div class="small mono">S${h.s_etter}×K${h.k_etter}</div></td>
@@ -170,7 +169,6 @@
       <div class="panel"><div class="panel-body">
         <p>Analysen følger metodikken i DSBs <em>Veileder for sikkerhet ved store arrangementer</em> (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert.</p>
         <p>Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.</p>
-        ${hs.some((h) => h.manuelt) ? `<p>${hs.filter((h) => h.manuelt).length === 1 ? "Én hendelse" : hs.filter((h) => h.manuelt).length + " hendelser"} er vurdert manuelt av arrangøren og avviker fra det opprinnelige forslaget. De er merket «Vurdert manuelt».</p>` : ""}
         <div class="two-col">
           <div><h3>Sannsynlighet (S)</h3><ol style="padding-left:1.2rem">${S_NAVN.slice(1).map((n) => `<li>${n}</li>`).join("")}</ol></div>
           <div><h3>Konsekvens (K)</h3><ol style="padding-left:1.2rem">${K_NAVN.slice(1).map((n) => `<li>${n}</li>`).join("")}</ol></div>
