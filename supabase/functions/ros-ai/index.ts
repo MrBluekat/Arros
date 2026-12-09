@@ -375,7 +375,9 @@ async function researchSteg(userId: string, body: any) {
     `Ta bare med det du finner støtte for, og si tydelig fra hvis du ikke fant noe eller er usikker. Ikke ta med personopplysninger ` +
     `om privatpersoner, og ikke rykter om artisters privatliv som er uten betydning for sikkerheten. ` +
     `Arrangementet er ofte ikke annonsert ennå. Ikke let etter det, og ikke skriv at det ikke er annonsert, ikke er omtalt ` +
-    `eller ikke er bekreftet. Ta det arrangøren oppgir som gitt.`;
+    `eller ikke er bekreftet. Ta det arrangøren oppgir som gitt. ` +
+    `Skriv upersonlig, som i en fagrapport: aldri «jeg» eller «vi», og ikke nevn AI eller Arros. Skriv f.eks. «Det er hentet inn» og ` +
+    `«Det ble ikke funnet dokumentasjon på …».`;
 
   const prompts: Record<string, string> = {
     arrangement: e.arrtype === "Musikkarrangement"
@@ -611,7 +613,7 @@ async function oppsummer(userId: string, body: any) {
       "og en beredskapsdel etter DSB kap. 20: roller, varsling (110 brann, 112 politi, 113 ambulanse/AMK; meldingen skal si hva " +
       "som har skjedd, omfang, tiltak og kontaktinfo), evakuering, brann, sanitet og kommunikasjon (talemeldinger, media, pårørende). " +
       "Kommenter sanitetsberedskapen i beredskapsdelen, og vurder kort arrangørens eventuelle avvik fra anbefalingen. " +
-      "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. Ta også med at researchen fra nettsøk må kontrolleres. " +
+      "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. " +
       "Avslutt med konkrete neste steg for arrangøren.",
     tool: TOOL_OPPSUMMERING,
     maxTokens: 12000,

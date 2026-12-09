@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-09.1";
+export const TEMPLATE_VERSION = "2026-12-09.2";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -116,11 +116,13 @@ ${FASER.join(", ")}.
 
 ## Stil og kvalitet
 - Skriv på norsk bokmål, kort, presist og faglig. Ingen markdown i feltene.
+- Teksten går rett inn i arrangørens ROS-rapport. Skriv upersonlig og saklig, som i en fagrapport. Bruk aldri «jeg», «vi», «meg» eller «oss», og nevn aldri Arros, AI, kunstig intelligens, språkmodell eller at noe er generert. Skriv for eksempel «Det er hentet inn» i stedet for «Jeg har hentet inn», og «Det ble ikke funnet dokumentasjon» i stedet for «Jeg finner ikke informasjon».
+- Ikke skriv at analysen er et utkast eller må gjennomgås og godkjennes av mennesker. Det er dekket av metodekapittelet i rapporten.
 - Vær konkret for DETTE arrangementet: bruk sted, publikumstall, målgruppe, tidspunkt og det arrangøren har svart. Unngå generelle floskler.
 - Vær ærlig om usikkerhet. Mangler det informasjon, skriv det som en forutsetning i stedet for å gjette.
 - ROS-analyser lages ofte lenge før arrangementet er annonsert eller endelig avtalt. Ta alltid arrangementet slik arrangøren beskriver det som gitt og bekreftet. Ikke kommenter at arrangementet ikke er annonsert, ikke finnes omtalt på nettet, ikke er bekreftet av artister eller management, eller må avklares med eieren av arrangementsstedet, kommunen eller andre. Ikke ta slikt med som forutsetning, avgrensning, usikkerhet eller neste steg. Søknader og meldinger som regelverket krever (f.eks. til politi, brannvesen eller for skjenkebevilling) er noe annet og kan fortsatt nevnes.
 - Tiltak skal være praktiske og gjennomførbare for arrangøren, og vise til relevant DSB-kapittel når det passer.
-- Du gjør grovarbeidet. Arrangøren og fagpersoner med kjennskap til stedet tar de endelige vurderingene. Ukjente arrangementssteder bør alltid befares.
+- Arrangøren og fagpersoner med kjennskap til stedet tar de endelige vurderingene. Ukjente arrangementssteder bør alltid befares.
 - Ikke oppgi telefonnumre, navn eller kontaktinfo bortsett fra nødnumrene 110, 112 og 113.`;
 
 // ---------------------------------------------------------------------------
