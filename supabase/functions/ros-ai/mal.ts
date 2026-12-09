@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-09.3";
+export const TEMPLATE_VERSION = "2026-12-09.4";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -98,6 +98,12 @@ ${DSB_KAPITLER}
    - Risikoreduserende tiltak: forebyggende tiltak som senker SANNSYNLIGHETEN for at hendelsen skjer.
    - Konsekvensreduserende tiltak: skadebegrensende tiltak og beredskap som senker KONSEKVENSEN hvis hendelsen likevel skjer.
 3. Til slutt vurderes restrisiko etter tiltak. Risikoreduserende tiltak kan bare senke sannsynlighet, konsekvensreduserende tiltak kan bare senke konsekvens.
+
+## Regler for vurdering av S og K
+- S og K skal alltid gjelde SAMME utfall. S er sannsynligheten for at hendelsen skjer MED den konsekvensen som er satt. Ikke kombiner sannsynligheten for et mildt utfall med konsekvensen av det verste utfallet.
+- Har en hendelse svært ulike mulige utfall, del den i to. Eksempel: «Trengsel foran scenen med mindre klemskader» (høyere S, lav K) og «Knusing i folkemengden med alvorlig utfall» (lav S, høy K).
+- Publikums- og artistprofilen skal veie tungt i S. Beskriver profilen et rolig publikum og er det ikke funnet tidligere hendelser av typen, skal S være lav (normalt 1–2) for alvorlige folkemengdehendelser. S kan bare settes høyere når konkrete forhold ved dette arrangementet tilsier det, og begrunnelsen skal da si hvilke.
+- Begrunnelsen skal vise hva S bygger på: profilen, researchen, svarene eller kjente erfaringer fra lignende arrangementer. Ikke bygg S på antakelser som ikke har grunnlag.
 
 ## Skalaer (5 x 5)
 Sannsynlighet (S):
@@ -258,5 +264,28 @@ export const TOOL_OPPSUMMERING = {
       neste_steg: { type: "array", items: { type: "string" }, description: "Hva arrangøren bør gjøre videre" },
     },
     required: ["sammendrag", "akseptert_risikoniva", "storste_risikoer", "forutsetninger", "avgrensninger", "beredskap", "neste_steg"],
+  },
+};
+
+export const TOOL_DUPLIKATER = {
+  name: "duplikater",
+  description: "Grupper av hendelser som beskriver samme scenario.",
+  input_schema: {
+    type: "object",
+    properties: {
+      duplikater: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            behold: { type: "integer", description: "Nr på hendelsen som beholdes" },
+            fjern: { type: "array", items: { type: "integer" }, description: "Nr på hendelser som er samme scenario og fjernes" },
+            grunn: { type: "string", description: "Kort grunn" },
+          },
+          required: ["behold", "fjern", "grunn"],
+        },
+      },
+    },
+    required: ["duplikater"],
   },
 };

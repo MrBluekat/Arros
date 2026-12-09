@@ -9,7 +9,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, sone,
+  SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
   KATEGORIER,
 } from "./mal.ts";
 import { beregn, TOOL_PROFILER } from "./sanitet.ts";
@@ -372,7 +372,9 @@ async function researchSteg(userId: string, body: any) {
   const idag = new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Oslo" });
   const felles = `Dagens dato er ${idag}. Søk på nettet og skriv en kort, saklig oppsummering på norsk (maks ca. 250 ord) som ` +
     `kan brukes i en ROS-analyse. Bruk korte avsnitt eller linjer som starter med «- ». Ingen overskrifter eller markdown. ` +
-    `Ta bare med det du finner støtte for, og si tydelig fra hvis du ikke fant noe eller er usikker. Ikke ta med personopplysninger ` +
+    `Ta bare med det du finner støtte for i kildene, og si tydelig fra hvis du ikke fant noe. Ikke legg inn egne vurderinger, ` +
+    `antakelser eller gjetninger om risiko (unntak: det merkede demografianslaget). Risikomomentene du avslutter med skal bygge på det som ` +
+    `faktisk ble funnet; ble det ikke funnet noe som tyder på en risiko, skal den ikke listes. Ikke ta med personopplysninger ` +
     `om privatpersoner, og ikke rykter om artisters privatliv som er uten betydning for sikkerheten. ` +
     `Arrangementet er ofte ikke annonsert ennå. Ikke let etter det, og ikke skriv at det ikke er annonsert, ikke er omtalt ` +
     `eller ikke er bekreftet. Ta det arrangøren oppgir som gitt. ` +
@@ -508,6 +510,8 @@ async function analyser(userId: string, body: any) {
     prompt: "Steg 1 av 3: Svartmal og identifiser uønskede hendelser for dette arrangementet (DSB 2.1.5–2.1.7), " +
       `men BARE innenfor disse kategoriene: ${gruppe.join(", ")}.\n` +
       "Vurder hver hendelse UTEN tiltak. Bruk researchen, publikums- og artistprofilen og svarene aktivt. " +
+      "Følg reglene for S og K i instruksen: S og K skal gjelde samme utfall, del hendelser med svært ulike utfall i to, og la " +
+      "publikums- og artistprofilen veie tungt i S. Begrunnelsen skal vise hva i profil, research eller svar som ligger bak S. " +
       "Ta bare med hendelser som er relevante for nettopp dette arrangementet: 4–9 hendelser for disse kategoriene. " +
       "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i.",
     tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe) },
@@ -533,10 +537,37 @@ async function analyser(userId: string, body: any) {
       begrunnelse: str(h.begrunnelse, 600),
     };
   });
-  if (hendelser.length < 5) throw new HttpError(502, "AI-en fant for få hendelser. Prøv igjen.");
-  const result = { omrader: [...omrader].slice(0, 15), hendelser };
+  // Hendelsene lages i parallelle grupper som ikke ser hverandre. Fjern duplikater.
+  let unike = hendelser;
+  try {
+    const d = await claude({
+      context: ctx,
+      prompt: "Her er de uønskede hendelsene i analysen:\n\n" +
+        hendelser.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}`).join("\n") +
+        "\n\nFinn hendelser som beskriver SAMME scenario (samme sted, samme hovedårsak og samme type utfall), selv om de er formulert " +
+        "ulikt eller ligger i ulike kategorier. For hver slik gruppe: behold den som er best formulert, og list resten under fjern. " +
+        "Hendelser i ulike faser eller områder, eller med vesentlig ulikt utfall, er IKKE duplikater. Er det ingen duplikater, svar med tom liste.",
+      tool: TOOL_DUPLIKATER,
+      maxTokens: 2000,
+    });
+    usage = addUsage(usage, d.usage);
+    const fjern = new Set<number>();
+    for (const g of d.input.duplikater ?? []) {
+      const behold = Math.round(num(g?.behold));
+      if (!hendelser.some((h) => h.nr === behold)) continue;
+      for (const f of g?.fjern ?? []) { const n = Math.round(num(f)); if (n !== behold) fjern.add(n); }
+    }
+    if (fjern.size) {
+      unike = hendelser.filter((h) => !fjern.has(h.nr)).map((h, i) => ({ ...h, nr: i + 1 }));
+      console.log("Fjernet duplikater", [...fjern]);
+    }
+  } catch (e) {
+    console.warn("Duplikatsjekk feilet, fortsetter uten", e instanceof Error ? e.message : e);
+  }
+  if (unike.length < 5) throw new HttpError(502, "AI-en fant for få hendelser. Prøv igjen.");
+  const result = { omrader: [...omrader].slice(0, 15), hendelser: unike };
   await save(row.id, { result, status: "tiltak", usage });
-  return { status: "tiltak", antall: hendelser.length };
+  return { status: "tiltak", antall: unike.length };
 }
 
 // Kopi av hendelsesskjemaet der kategori bare kan være én av gruppens kategorier
