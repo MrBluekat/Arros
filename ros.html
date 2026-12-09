@@ -199,7 +199,7 @@
         $("n-ai").disabled = ore < 50;
         $("n-kreditt").textContent = ore < 50
           ? "AI-kreditten for denne analysen er brukt opp. Du kan fortsatt fylle ut hendelsen selv."
-          : `AI-kreditt igjen for denne analysen: ${kr(ore)}. En AI-vurdering koster vanligvis rundt 1–2 kr.`;
+          : `AI-kreditt igjen for denne analysen: ${kr(ore)}. En AI-vurdering koster vanligvis rundt 1–2 kr, regnet om etter dagens dollarkurs fra Norges Bank.`;
       }
       function apneNy() {
         $("n-hendelse").value = ""; $("n-arsak").value = ""; $("n-feil").textContent = ""; $("n-status").hidden = true;

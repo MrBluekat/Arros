@@ -217,15 +217,40 @@ function addUsage(prev: any, u: Usage) {
   return { ...p, cost_usd: Math.round(usd * 10000) / 10000 };
 }
 
-const NOK_PER_USD = 11; // brukes bare for å trekke AI-kreditt i kroner
-function kostnadOre(us: Usage[]) {
+// Dollarkurs fra Norges Bank (siste offisielle dagskurs), mellomlagret i 6 timer.
+// Faller tilbake til siste kjente kurs, eller 11 kr hvis Norges Bank ikke svarer.
+const RESERVEKURS = 11;
+let kursCache: { kurs: number; hentet: number; dato: string } | null = null;
+async function usdNok(): Promise<{ kurs: number; dato: string }> {
+  if (kursCache && Date.now() - kursCache.hentet < 6 * 3600_000) return kursCache;
+  try {
+    const res = await fetch("https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP?lastNObservations=1&format=sdmx-json",
+      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = await res.json();
+    const ds = j?.data?.dataSets?.[0] ?? j?.dataSets?.[0];
+    const serie: any = Object.values(ds?.series ?? {})[0];
+    const obs = serie?.observations ?? {};
+    const sisteNokkel = Object.keys(obs).sort((a, b) => Number(a) - Number(b)).pop();
+    const kurs = Number(sisteNokkel !== undefined ? obs[sisteNokkel]?.[0] : NaN);
+    const tidVerdier = (j?.data?.structure ?? j?.structure)?.dimensions?.observation?.[0]?.values ?? [];
+    const dato = String(tidVerdier[Number(sisteNokkel)]?.id ?? tidVerdier[tidVerdier.length - 1]?.id ?? "");
+    if (!(kurs > 5 && kurs < 30)) throw new Error(`Ugyldig kurs ${kurs}`);
+    kursCache = { kurs, hentet: Date.now(), dato };
+    return kursCache;
+  } catch (e) {
+    console.warn("Fant ikke dollarkurs hos Norges Bank, bruker reserve", e instanceof Error ? e.message : e);
+    return kursCache ?? { kurs: RESERVEKURS, dato: "" };
+  }
+}
+function kostnadOre(us: Usage[], kurs: number) {
   let usd = 0;
   for (const u of us) {
     usd += ((u?.input_tokens ?? 0) * PRICE.in + (u?.output_tokens ?? 0) * PRICE.out +
       (u?.cache_creation_input_tokens ?? 0) * PRICE.cw + (u?.cache_read_input_tokens ?? 0) * PRICE.cr) / 1e6 +
       (u?.server_tool_use?.web_search_requests ?? 0) * PRICE.search;
   }
-  return Math.ceil(usd * NOK_PER_USD * 100);
+  return Math.ceil(usd * kurs * 100);
 }
 
 // ---------------------------------------------------------------------------
@@ -837,7 +862,9 @@ async function aiHendelse(userId: string, body: any) {
   });
   usages.push(v.usage);
 
-  const kost = kostnadOre(usages);
+  const { kurs, dato: kursdato } = await usdNok();
+  const kost = kostnadOre(usages, kurs);
+  console.log("AI-hendelse", { kost_ore: kost, kurs, kursdato });
   const { data: rest, error } = await admin.rpc("bruk_ai_kreditt", { p_id: row.id, p_ore: kost });
   if (error) console.error("Kunne ikke trekke kreditt", error);
   let usage = row.usage;
@@ -853,7 +880,7 @@ async function aiHendelse(userId: string, body: any) {
     risikoreduserende: tl(x.risikoreduserende), konsekvensreduserende: tl(x.konsekvensreduserende),
     s_etter: Math.min(s1, clamp15(x.s_etter)), k_etter: Math.min(k1, clamp15(x.k_etter)), kommentar: str(x.kommentar, 600),
   };
-  return { forslag, kostnad_ore: kost, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
+  return { forslag, kostnad_ore: kost, kurs, kursdato, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
 }
 
 async function leggTil(userId: string, body: any) {
