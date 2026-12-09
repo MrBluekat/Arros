@@ -373,7 +373,9 @@ async function researchSteg(userId: string, body: any) {
   const felles = `Dagens dato er ${idag}. Søk på nettet og skriv en kort, saklig oppsummering på norsk (maks ca. 250 ord) som ` +
     `kan brukes i en ROS-analyse. Bruk korte avsnitt eller linjer som starter med «- ». Ingen overskrifter eller markdown. ` +
     `Ta bare med det du finner støtte for, og si tydelig fra hvis du ikke fant noe eller er usikker. Ikke ta med personopplysninger ` +
-    `om privatpersoner, og ikke rykter om artisters privatliv som er uten betydning for sikkerheten.`;
+    `om privatpersoner, og ikke rykter om artisters privatliv som er uten betydning for sikkerheten. ` +
+    `Arrangementet er ofte ikke annonsert ennå. Ikke let etter det, og ikke skriv at det ikke er annonsert, ikke er omtalt ` +
+    `eller ikke er bekreftet. Ta det arrangøren oppgir som gitt.`;
 
   const prompts: Record<string, string> = {
     arrangement: e.arrtype === "Musikkarrangement"
