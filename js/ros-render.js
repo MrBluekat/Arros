@@ -141,6 +141,8 @@
     <section>
       <h2><span class="mono">${nr()}</span>Arrangementet</h2>
       <div class="facts">
+        ${e.ansvarlig_selskap ? `<div class="panel fact"><span class="small">Ansvarlig selskap</span><strong>${esc(e.ansvarlig_selskap)}</strong></div>` : ""}
+        ${e.ansvarlig_person ? `<div class="panel fact"><span class="small">Ansvarlig person</span><strong>${esc(e.ansvarlig_person)}</strong></div>` : ""}
         <div class="panel fact"><span class="small">Type</span><strong>${esc(typeTxt)}</strong></div>
         <div class="panel fact"><span class="small">Dato</span><strong>${esc(periode)}</strong></div>
         <div class="panel fact"><span class="small">Sted</span><strong>${esc(stedTxt)}</strong>${e.adresse?.kommune ? `<div class="small">${esc(e.adresse.kommune)} kommune</div>` : ""}</div>
