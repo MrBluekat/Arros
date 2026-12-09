@@ -192,14 +192,19 @@
         send(nyModus ? { ny: true, ai: !!aktiv.fraAi, hendelse: h } : { hendelse: h });
       });
       // ---------- Legg til hendelse ----------
-      const kr = (ore) => (Math.max(0, ore) / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kr";
+      // Kreditten vises som prosent av AI-kapasiteten, ikke i kroner.
+      const pst = (ore) => {
+        const tot = row.ai_kreditt_ore || 1;
+        const p = Math.max(0, Math.min(100, (ore / tot) * 100));
+        return (p > 0 && p < 1 ? "<1" : Math.round(p)) + " %";
+      };
       const igjen = () => (row.ai_kreditt_ore ?? 0) - (row.ai_brukt_ore ?? 0);
       function visKreditt() {
         const ore = igjen();
         $("n-ai").disabled = ore < 50;
         $("n-kreditt").textContent = ore < 50
-          ? "AI-kreditten for denne analysen er brukt opp. Du kan fortsatt fylle ut hendelsen selv."
-          : `AI-kreditt igjen for denne analysen: ${kr(ore)}. En AI-vurdering koster vanligvis rundt 1–2 kr, regnet om etter dagens dollarkurs fra Norges Bank.`;
+          ? "AI-kapasiteten for denne analysen er brukt opp. Du kan fortsatt fylle ut hendelsen selv."
+          : `AI-kapasitet igjen for denne analysen: ${pst(ore)}. En AI-vurdering bruker vanligvis rundt 5–10 %.`;
       }
       function apneNy() {
         $("n-hendelse").value = ""; $("n-arsak").value = ""; $("n-feil").textContent = ""; $("n-status").hidden = true;
@@ -225,7 +230,7 @@
           $("ny-hendelse").close();
           visRediger({ ...res.forslag, fraAi: true }, true);
           $("r-feil").textContent = "";
-          $("rediger-tittel").textContent = `Ny hendelse – forslag fra AI (kostet ${kr(res.kostnad_ore)}, ${kr(res.igjen_ore)} igjen)`;
+          $("rediger-tittel").textContent = `Ny hendelse – forslag fra AI (brukte ${pst(res.kostnad_ore)}, ${pst(res.igjen_ore)} igjen)`;
         } catch (e) {
           $("n-feil").textContent = e.message || "AI-vurderingen feilet.";
         } finally {
