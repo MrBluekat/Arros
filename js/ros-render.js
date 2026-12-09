@@ -155,7 +155,7 @@
           <div class="panel stat"><span class="small">Uønskede hendelser</span><div class="num">${hs.length}</div></div>
           <div class="panel stat"><span class="small">Røde uten tiltak</span><div class="num" style="color:var(--danger)">${before.rød}</div></div>
           <div class="panel stat"><span class="small">Røde etter tiltak</span><div class="num" style="color:var(--danger)">${after.rød}</div></div>
-          <div class="panel stat"><span class="small">Tiltak foreslått</span><div class="num">${antallTiltak}</div></div>
+          <div class="panel stat"><span class="small">Tiltak iverksatt</span><div class="num">${antallTiltak}</div></div>
         </div>
         <h3>Forslag til akseptert risikonivå <span class="small">(DSB 2.1.2 – må fastsettes av arrangementsledelsen)</span></h3>
         <p>${esc(r.akseptert_risikoniva)}</p>

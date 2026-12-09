@@ -40,8 +40,10 @@
 
       <div class="section-label" style="margin-top:0.6rem">Tiltak</div>
       <div class="rediger-grid">
-        <div class="field"><label for="r-rr">Risikoreduserende (ett tiltak per linje)</label><textarea id="r-rr"></textarea></div>
-        <div class="field"><label for="r-kr">Konsekvensreduserende (ett tiltak per linje)</label><textarea id="r-kr"></textarea></div>
+        <div class="field"><span class="label">Risikoreduserende</span><ul class="tiltak-edit" id="r-rr"></ul>
+          <button type="button" class="btn ghost legg-til" data-liste="r-rr">+ Legg til tiltak</button></div>
+        <div class="field"><span class="label">Konsekvensreduserende</span><ul class="tiltak-edit" id="r-kr"></ul>
+          <button type="button" class="btn ghost legg-til" data-liste="r-kr">+ Legg til tiltak</button></div>
       </div>
 
       <div class="section-label" style="margin-top:0.6rem">Etter tiltak (restrisiko)</div>
@@ -54,7 +56,10 @@
 
       <p class="error" id="r-feil" role="alert"></p>
       <div class="row" style="justify-content:space-between;margin-top:0.8rem">
-        <button type="button" class="btn ghost" id="r-tilbake" hidden>Tilbakestill til opprinnelig vurdering</button>
+        <span class="row" style="gap:0.5rem">
+          <button type="button" class="btn ghost fare" id="r-slett">Slett hendelse</button>
+          <button type="button" class="btn ghost" id="r-tilbake" hidden>Tilbakestill</button>
+        </span>
         <span class="row" style="gap:0.5rem;margin-left:auto">
           <button type="button" class="btn ghost" id="r-avbryt">Avbryt</button>
           <button type="button" class="btn primary" id="r-lagre">Lagre endringer</button>
@@ -101,9 +106,23 @@
         }
       };
       ["r-s", "r-k", "r-s2", "r-k2"].forEach((id) => $(id).addEventListener("change", vis));
-      const linjer = (xs) => (xs || []).map((t) => t.tiltak).join("\n");
-      const tilTiltak = (txt, gamle) => txt.split("\n").map((l) => l.trim()).filter(Boolean)
-        .map((l) => ({ tiltak: l, dsb: (gamle || []).find((t) => t.tiltak === l)?.dsb || "" }));
+      // Tiltak redigeres som en punktliste: ett felt per tiltak, med slett-knapp.
+      function tiltakRad(ul, t = { tiltak: "", dsb: "" }) {
+        const li = document.createElement("li");
+        li.dataset.dsb = t.dsb || "";
+        li.innerHTML = `<input maxlength="400" placeholder="Beskriv tiltaket"><button type="button" class="fjern" title="Fjern tiltaket" aria-label="Fjern tiltaket">×</button>`;
+        li.querySelector("input").value = t.tiltak || "";
+        li.querySelector(".fjern").addEventListener("click", () => li.remove());
+        ul.appendChild(li);
+        return li;
+      }
+      const fyllTiltak = (id, xs) => { const ul = $(id); ul.innerHTML = ""; (xs || []).forEach((t) => tiltakRad(ul, t)); };
+      const lesTiltak = (id) => [...$(id).querySelectorAll("li")]
+        .map((li) => ({ tiltak: li.querySelector("input").value.trim(), dsb: li.dataset.dsb }))
+        .filter((t) => t.tiltak);
+      document.querySelectorAll("#rediger .legg-til").forEach((b) => b.addEventListener("click", () => {
+        tiltakRad($(b.dataset.liste)).querySelector("input").focus();
+      }));
 
       let aktiv = null;
       function apne(nr) {
@@ -115,7 +134,7 @@
         if (!FASER.includes(h.fase)) $("r-fase").insertAdjacentHTML("beforeend", `<option>${h.fase}</option>`);
         $("r-fase").value = h.fase; $("r-omrade").value = h.omrade || "";
         $("r-s").value = h.s; $("r-k").value = h.k; $("r-begrunnelse").value = h.begrunnelse || "";
-        $("r-rr").value = linjer(h.risikoreduserende); $("r-kr").value = linjer(h.konsekvensreduserende);
+        fyllTiltak("r-rr", h.risikoreduserende); fyllTiltak("r-kr", h.konsekvensreduserende);
         $("r-s2").value = h.s_etter; $("r-k2").value = h.k_etter; $("r-kommentar").value = h.kommentar || "";
         $("r-tilbake").hidden = !h.ai_original; $("r-feil").textContent = "";
         vis();
@@ -127,7 +146,7 @@
           const res = await Auth.ros("rediger", { id: row.id, ...payload });
           row.result = res.result;
           $("rediger").close(); tegn();
-          main.querySelector(`[data-rediger="${aktiv.nr}"]`)?.closest("tr")?.scrollIntoView({ block: "center" });
+          if (!payload.slett) main.querySelector(`[data-rediger="${aktiv.nr}"]`)?.closest("tr")?.scrollIntoView({ block: "center" });
         } catch (e) {
           $("r-feil").textContent = e.message || "Kunne ikke lagre.";
         } finally { knapper.forEach((b) => (b.disabled = false)); }
@@ -137,12 +156,14 @@
         const h = {
           nr: aktiv.nr, hendelse: $("r-hendelse").value.trim(), arsak: $("r-arsak").value.trim(), fase: $("r-fase").value,
           omrade: $("r-omrade").value.trim(), s: +$("r-s").value, k: +$("r-k").value, begrunnelse: $("r-begrunnelse").value.trim(),
-          risikoreduserende: tilTiltak($("r-rr").value, aktiv.risikoreduserende),
-          konsekvensreduserende: tilTiltak($("r-kr").value, aktiv.konsekvensreduserende),
+          risikoreduserende: lesTiltak("r-rr"), konsekvensreduserende: lesTiltak("r-kr"),
           s_etter: +$("r-s2").value, k_etter: +$("r-k2").value, kommentar: $("r-kommentar").value.trim(),
         };
         if (!h.hendelse) return ($("r-feil").textContent = "Hendelsen må ha et navn.");
         send({ hendelse: h });
+      });
+      $("r-slett").addEventListener("click", () => {
+        if (confirm(`Slette hendelse ${aktiv.nr} «${aktiv.hendelse}» fra analysen? Hendelsene etter blir nummerert på nytt.`)) send({ slett: aktiv.nr });
       });
       $("r-tilbake").addEventListener("click", () => {
         if (confirm("Tilbakestille hendelsen til den opprinnelige vurderingen? De manuelle endringene går tapt.")) send({ tilbakestill: aktiv.nr });

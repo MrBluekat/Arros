@@ -718,6 +718,19 @@ async function rediger(userId: string, body: any) {
   };
   const beregn2 = (h: any) => ({ ...h, risiko: h.s * h.k, sone: sone(h.s, h.k), risiko_etter: h.s_etter * h.k_etter, sone_etter: sone(h.s_etter, h.k_etter) });
 
+  if (body.slett !== undefined) {
+    const i = finn(body.slett);
+    const [fjernet] = hs.splice(i, 1);
+    if (hs.length < 1) throw new HttpError(400, "Analysen må ha minst én hendelse.");
+    // Nummerer på nytt og oppdater «De største risikoene»
+    const nyNr = new Map<number, number>();
+    hs.forEach((h, j) => { nyNr.set(h.nr, j + 1); h.nr = j + 1; });
+    const storste = (row.result.storste_risikoer ?? []).filter((n: number) => nyNr.has(n)).map((n: number) => nyNr.get(n));
+    const slettede = [...(row.result.slettede ?? []), { ...fjernet, slettet: new Date().toISOString() }].slice(-50);
+    const result = { ...row.result, hendelser: hs, storste_risikoer: storste, slettede };
+    await save(row.id, { result });
+    return { result };
+  }
   if (body.tilbakestill !== undefined) {
     const i = finn(body.tilbakestill);
     const h = hs[i];

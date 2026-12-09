@@ -594,3 +594,12 @@ dialog.rediger .panel-body { max-height: calc(100vh - 4rem); overflow: auto; }
 .risiko-rad select { min-width: 11rem; }
 .risiko-rad .rtag { font-size: 1rem; padding: 0.3rem 0.6rem; }
 @media (max-width: 700px) { .rediger-grid { grid-template-columns: 1fr; } }
+dialog.rediger .label { display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.3rem; }
+.tiltak-edit { list-style: none; margin: 0 0 0.4rem; padding: 0; display: grid; gap: 0.35rem; }
+.tiltak-edit li { display: flex; align-items: center; gap: 0.45rem; }
+.tiltak-edit li::before { content: ""; flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
+.tiltak-edit input { flex: 1; min-width: 0; padding: 0.4rem 0.55rem; }
+.tiltak-edit .fjern { flex: 0 0 auto; width: 2rem; height: 2rem; padding: 0; line-height: 1; font-size: 1.1rem; }
+.tiltak-edit .fjern:hover { border-color: var(--danger); color: var(--danger); }
+.legg-til { font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+.btn.fare:hover { border-color: var(--danger); color: var(--danger); }
