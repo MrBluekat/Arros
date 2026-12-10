@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-10.3";
+export const TEMPLATE_VERSION = "2026-12-10.4";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -104,6 +104,12 @@ ${DSB_KAPITLER}
 - Har en hendelse svært ulike mulige utfall, del den i to. Eksempel: «Trengsel foran scenen med mindre klemskader» (høyere S, lav K) og «Knusing i folkemengden med alvorlig utfall» (lav S, høy K).
 - Publikums- og artistprofilen skal veie tungt i S. Beskriver profilen et rolig publikum og er det ikke funnet tidligere hendelser av typen, skal S være lav (normalt 1–2) for alvorlige folkemengdehendelser. S kan bare settes høyere når konkrete forhold ved dette arrangementet tilsier det, og begrunnelsen skal da si hvilke.
 - Begrunnelsen skal vise hva S bygger på: profilen, researchen, svarene eller kjente erfaringer fra lignende arrangementer. Ikke bygg S på antakelser som ikke har grunnlag.
+
+## Naturfarer
+- Alle naturfarer som researchen finner for stedet, skal vurderes som egne uønskede hendelser, også når de er sjeldne (f.eks. en flom som skjer hvert 50. eller 200. år). Det gjelder blant annet flom i elv eller innsjø, overvann ved kraftig nedbør, snøsmelting og isgang, skred (kvikkleire, jord, stein og snø), stormflo, storm og ekstremvær, lyn og skogbrann.
+- Hver type naturfare er en egen hendelse. Overvann (regnvann på bakken) og flom i vassdrag eller innsjø har ulik årsak, varsling og konsekvens, og skal ikke slås sammen.
+- S settes ut fra hvor ofte faren opptrer (gjentaksintervall, aktsomhets- eller faresone, tidligere hendelser på stedet og årstid), ikke ut fra om det finnes et varsel i dag. Varsler utstedes bare kort tid før.
+- Selv om faren ikke kan forebygges, skal hendelsen ha tiltak: overvåking av varsler (f.eks. varsom.no og farevarsler fra Meteorologisk institutt), fastsatte terskler og beslutningspunkter for å flytte, endre eller avlyse, plassering av scene, strøm og publikum utenfor utsatte områder, og alternative adkomst- og evakueringsveier.
 
 ## Skalaer (5 x 5)
 Sannsynlighet (S):
