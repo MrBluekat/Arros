@@ -136,7 +136,7 @@
     </div>
 
     <section>
-      <h2><span class="mono">${nr()}</span>Arrangementet</h2>
+      <h2 class="h2-med-knapp"><span><span class="mono">${nr()}</span>Arrangementet</span>${redKnapp(opts, "arrangement")}</h2>
       <div class="facts">
         ${e.ansvarlig_selskap ? `<div class="panel fact"><span class="small">Ansvarlig selskap</span><strong>${esc(e.ansvarlig_selskap)}</strong></div>` : ""}
         ${e.ansvarlig_person ? `<div class="panel fact"><span class="small">Ansvarlig person</span><strong>${esc(e.ansvarlig_person)}</strong></div>` : ""}

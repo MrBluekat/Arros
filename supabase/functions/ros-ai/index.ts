@@ -962,6 +962,34 @@ async function redigerTekst(userId: string, body: any) {
     await save(row.id, { profiler });
     return { profiler };
   }
+  if (felt === "arrangement") {
+    const e = { ...row.event };
+    const inn = v ?? {};
+    const tekstfelt: [string, number][] = [["navn", 150], ["ansvarlig_selskap", 150], ["ansvarlig_person", 150], ["annen_type", 150],
+      ["malgruppe", 200], ["alkohol", 60], ["befaring", 60], ["tidspunkt", 120]];
+    for (const [k, max] of tekstfelt) if (k in inn) e[k] = str(inn[k], max);
+    if (!e.navn) throw new HttpError(400, "Arrangementet må ha et navn.");
+    if ("miljo" in inn) { if (!MILJO.includes(inn.miljo)) throw new HttpError(400, "Ugyldig valg for innendørs/utendørs."); e.miljo = inn.miljo; }
+    if ("publikum" in inn) { const n = Math.round(num(inn.publikum)); if (n < 1) throw new HttpError(400, "Oppgi publikumstall."); e.publikum = n; }
+    if ("dato_fra" in inn || "dato_til" in inn) {
+      const fra = str(inn.dato_fra ?? e.dato_fra, 10), til = str(inn.dato_til ?? e.dato_til, 10) || fra;
+      if (!isDate(fra) || !isDate(til) || til < fra) throw new HttpError(400, "Sjekk datoene.");
+      e.dato_fra = fra; e.dato_til = til;
+    }
+    if (Array.isArray(inn.artister) && e.arrtype === "Musikkarrangement") {
+      const a = [...new Set(inn.artister.map((x: unknown) => str(x, 100)).filter(Boolean))].slice(0, 40);
+      if (!a.length) throw new HttpError(400, "Legg inn minst én artist.");
+      e.artister = a;
+    }
+    if ("sted" in inn || "kommune" in inn) {
+      const t = str(inn.sted ?? e.adresse?.tekst, 200);
+      if (!t) throw new HttpError(400, "Stedet kan ikke være tomt.");
+      e.adresse = { ...e.adresse, tekst: t, kommune: str(inn.kommune ?? e.adresse?.kommune, 100) };
+    }
+    e.endret = new Date().toISOString();
+    await save(row.id, { event: e, title: e.navn });
+    return { event: e, title: e.navn };
+  }
   if (LISTEFELT.includes(felt)) {
     const liste = (Array.isArray(v) ? v : []).map((x: unknown) => str(x, 400)).filter(Boolean).slice(0, 25);
     const result = { ...row.result, [felt]: liste };

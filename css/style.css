@@ -689,3 +689,7 @@ textarea.t-stor { min-height: 18rem; width: 100%; font-size: 0.9rem; line-height
 .t-profil textarea { min-height: 2.6rem; }
 @media (max-width: 700px) { .t-profil { grid-template-columns: 1fr; } }
 @media print { details.klapp > summary::before { content: ""; } }
+.report h2.h2-med-knapp { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.report h2.h2-med-knapp .btn-rediger { margin-top: 0; font-family: inherit; }
+.report h2.h2-med-knapp > span:first-child { display: flex; align-items: baseline; gap: 0.6rem; }
+button[hidden], .btn[hidden] { display: none !important; }

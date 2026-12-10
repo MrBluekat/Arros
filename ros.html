@@ -192,6 +192,28 @@
           boks.innerHTML = `<div class="t-profil">${Object.keys(obj).filter((k) => k !== "artist").map((k) =>
             `<div class="field"><label for="tp-${k}">${RosRender.NAVN[k] || k}</label><textarea id="tp-${k}" data-nokkel="${k}" maxlength="500" rows="2"></textarea></div>`).join("")}</div>`;
           boks.querySelectorAll("[data-nokkel]").forEach((el) => { el.value = obj[el.dataset.nokkel] || ""; });
+        } else if (felt === "arrangement") {
+          const e = row.event, felt2 = (id, navn, verdi, attr = "") => `<div class="field"><label for="ta-${id}">${navn}</label><input id="ta-${id}" ${attr}></div>`;
+          $t("t-tittel").textContent = "Rediger arrangementet";
+          $t("t-hjelp").textContent = "Endringene oppdaterer kapittel 01 og forsiden. Vurderingene i analysen regnes ikke ut på nytt, så sjekk dem hvis du endrer dato, sted eller publikumstall.";
+          boks.innerHTML = `<div class="t-profil">
+            ${felt2("navn", "Navn på arrangementet *", "", 'maxlength="150"')}
+            ${felt2("selskap", "Ansvarlig selskap", "", 'maxlength="150"')}
+            ${felt2("person", "Ansvarlig person", "", 'maxlength="150"')}
+            ${e.arrtype === "Musikkarrangement" ? felt2("artister", "Artister (skill med komma) *", "", 'maxlength="1500"') : felt2("type", "Type arrangement", "", 'maxlength="150"')}
+            ${felt2("fra", "Dato fra *", "", 'type="date"')}${felt2("til", "Dato til", "", 'type="date"')}
+            ${felt2("tid", "Tidspunkt / åpningstider", "", 'maxlength="120"')}
+            ${felt2("sted", "Sted *", "", 'maxlength="200"')}${felt2("kommune", "Kommune", "", 'maxlength="100"')}
+            ${felt2("publikum", "Publikum (maks samtidig) *", "", 'type="number" min="1"')}
+            <div class="field"><label for="ta-miljo">Miljø</label><select id="ta-miljo">${["Innendørs", "Utendørs", "Under tak / midlertidig konstruksjon"].map((m) => `<option>${m}</option>`).join("")}</select></div>
+            ${felt2("malgruppe", "Målgruppe", "", 'maxlength="200"')}${felt2("alkohol", "Alkohol", "", 'maxlength="60"')}${felt2("befaring", "Befaring", "", 'maxlength="60"')}
+          </div>`;
+          const sett = (id, v) => { const el = $t("ta-" + id); if (el) el.value = v ?? ""; };
+          sett("navn", e.navn); sett("selskap", e.ansvarlig_selskap); sett("person", e.ansvarlig_person);
+          sett("artister", (e.artister || []).join(", ")); sett("type", e.annen_type);
+          sett("fra", e.dato_fra); sett("til", e.dato_til); sett("tid", e.tidspunkt);
+          sett("sted", e.adresse?.tekst); sett("kommune", e.adresse?.kommune); sett("publikum", e.publikum);
+          sett("miljo", e.miljo); sett("malgruppe", e.malgruppe); sett("alkohol", e.alkohol); sett("befaring", e.befaring);
         } else {
           $t("t-tittel").textContent = "Rediger " + LISTE_TITTEL[felt].toLowerCase();
           $t("t-hjelp").textContent = felt === "neste_steg" ? "Neste steg kommer ikke med i eksporten." : "Ett punkt per linje.";
@@ -208,6 +230,14 @@
         if (f.startsWith("research.")) verdi = $t("t-tekst").value.trim();
         else if (f === "publikumsprofil" || f === "artistprofil") {
           verdi = {}; $t("t-innhold").querySelectorAll("[data-nokkel]").forEach((el) => { verdi[el.dataset.nokkel] = el.value.trim(); });
+        } else if (f === "arrangement") {
+          const g = (id) => $t("ta-" + id)?.value.trim() ?? "";
+          verdi = { navn: g("navn"), ansvarlig_selskap: g("selskap"), ansvarlig_person: g("person"), dato_fra: g("fra"), dato_til: g("til") || g("fra"),
+            tidspunkt: g("tid"), sted: g("sted"), kommune: g("kommune"), publikum: Number(g("publikum")), miljo: g("miljo"),
+            malgruppe: g("malgruppe"), alkohol: g("alkohol"), befaring: g("befaring") };
+          if (row.event.arrtype === "Musikkarrangement") verdi.artister = g("artister").split(",").map((x) => x.trim()).filter(Boolean);
+          else verdi.annen_type = g("type");
+          if (!verdi.navn) return ($t("t-feil").textContent = "Arrangementet må ha et navn.");
         } else verdi = [...$t("t-liste").querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
         const knapper = document.querySelectorAll("#tekst button"); knapper.forEach((b) => (b.disabled = true));
         try {
@@ -215,6 +245,7 @@
           if (res.research) row.research = res.research;
           if (res.profiler) row.profiler = res.profiler;
           if (res.result) row.result = res.result;
+          if (res.event) { row.event = res.event; row.title = res.title; document.title = "ROS-analyse – " + row.title; }
           $t("tekst").close(); tegn();
           main.querySelector(`[data-tekst="${f}"]${tekstIndeks !== undefined ? `[data-indeks="${tekstIndeks}"]` : ""}`)?.closest(".panel")?.scrollIntoView({ block: "center" });
         } catch (e) { $t("t-feil").textContent = e.message || "Kunne ikke lagre."; }
