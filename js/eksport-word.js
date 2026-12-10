@@ -182,7 +182,7 @@
     inn.push(h1("Tiltak og restrisiko"));
     inn.push(liten("Risikoreduserende tiltak er forebyggende og senker sannsynligheten. Konsekvensreduserende tiltak er skadebegrensende og senker konsekvensen hvis hendelsen likevel skjer."));
     inn.push(tabell([
-      hode(["Nr", "Hendelse", "Risikoreduserende", "Konsekvensreduserende", "Før", "Etter", "Kommentar"], [5, 19, 23, 23, 6, 6, 18]),
+      hode(["Nr", "Hendelse", "Risikoreduserende", "Konsekvensreduserende", "Før", "Etter", "Kommentar"], [5, 18, 24, 24, 7, 7, 15]),
       ...hs.map((h) => new TableRow({ cantSplit: true, children: [
         celle(String(h.nr), { midt: true }),
         celle([new Paragraph({ children: [new TextRun({ text: h.hendelse, bold: true, size: 18 })] }),
@@ -229,7 +229,7 @@
         style: { paragraph: { indent: { left: 360, hanging: 240 } } } }] }] },
       sections: [
         { properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, children: forside },
-        { properties: { page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 850, bottom: 850, left: 850, right: 850 } } },
+        { properties: { page: { margin: { top: 850, bottom: 850, left: 850, right: 850 } } },
           footers: { default: fot }, children: inn },
       ],
     });
