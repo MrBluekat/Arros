@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-10.4";
+export const TEMPLATE_VERSION = "2026-12-10.5";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -106,7 +106,8 @@ ${DSB_KAPITLER}
 - Begrunnelsen skal vise hva S bygger på: profilen, researchen, svarene eller kjente erfaringer fra lignende arrangementer. Ikke bygg S på antakelser som ikke har grunnlag.
 
 ## Naturfarer
-- Alle naturfarer som researchen finner for stedet, skal vurderes som egne uønskede hendelser, også når de er sjeldne (f.eks. en flom som skjer hvert 50. eller 200. år). Det gjelder blant annet flom i elv eller innsjø, overvann ved kraftig nedbør, snøsmelting og isgang, skred (kvikkleire, jord, stein og snø), stormflo, storm og ekstremvær, lyn og skogbrann.
+- Alle naturfarer som researchen finner for stedet, skal vurderes som egne uønskede hendelser, også når de er sjeldne, så lenge de kan ventes minst én gang per 50 år (gjentaksintervall på 50 år eller kortere). Det gjelder blant annet flom i elv eller innsjø, overvann ved kraftig nedbør, snøsmelting og isgang, skred (kvikkleire, jord, stein og snø), stormflo, storm og ekstremvær, lyn og skogbrann.
+- Naturfarer som er sjeldnere enn én gang per 50 år (f.eks. en 100- eller 200-årsflom), tas ikke med.
 - Hver type naturfare er en egen hendelse. Overvann (regnvann på bakken) og flom i vassdrag eller innsjø har ulik årsak, varsling og konsekvens, og skal ikke slås sammen.
 - S settes ut fra hvor ofte faren opptrer (gjentaksintervall, aktsomhets- eller faresone, tidligere hendelser på stedet og årstid), ikke ut fra om det finnes et varsel i dag. Varsler utstedes bare kort tid før.
 - Selv om faren ikke kan forebygges, skal hendelsen ha tiltak: overvåking av varsler (f.eks. varsom.no og farevarsler fra Meteorologisk institutt), fastsatte terskler og beslutningspunkter for å flytte, endre eller avlyse, plassering av scene, strøm og publikum utenfor utsatte områder, og alternative adkomst- og evakueringsveier.

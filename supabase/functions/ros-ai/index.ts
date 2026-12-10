@@ -607,7 +607,7 @@ async function analyser(userId: string, body: any) {
       "publikums- og artistprofilen veie tungt i S. Begrunnelsen skal vise hva i profil, research eller svar som ligger bak S. " +
       "Ta bare med hendelser som er relevante for nettopp dette arrangementet: 4–9 hendelser for disse kategoriene. " +
       (gruppe.includes("Vær og klima") ? "Hver naturfare som researchen om stedet nevner (flom, overvann, snøsmelting, skred o.l.) skal være en egen hendelse, " +
-        "også når den er sjelden; se reglene for naturfarer. Disse kommer i tillegg til de 4–9. " : "") +
+        "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 4–9. " : "") +
       "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i.",
     tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe) },
     maxTokens: 12000,
