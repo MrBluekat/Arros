@@ -990,6 +990,20 @@ async function redigerTekst(userId: string, body: any) {
     await save(row.id, { event: e, title: e.navn });
     return { event: e, title: e.navn };
   }
+  if (felt === "sammendrag") {
+    const inn = v ?? {};
+    const hs = (row.result?.hendelser ?? []) as any[];
+    const result = { ...row.result };
+    if ("sammendrag" in inn) result.sammendrag = str(inn.sammendrag, 3000);
+    if ("akseptert_risikoniva" in inn) result.akseptert_risikoniva = str(inn.akseptert_risikoniva, 1000);
+    if ("konklusjon" in inn) result.konklusjon = str(inn.konklusjon, 3000);
+    if (Array.isArray(inn.storste_risikoer)) {
+      result.storste_risikoer = [...new Set(inn.storste_risikoer.map((n: unknown) => Math.round(num(n))))]
+        .filter((n) => hs.some((h) => h.nr === n)).slice(0, 10);
+    }
+    await save(row.id, { result });
+    return { result };
+  }
   if (LISTEFELT.includes(felt)) {
     const liste = (Array.isArray(v) ? v : []).map((x: unknown) => str(x, 400)).filter(Boolean).slice(0, 25);
     const result = { ...row.result, [felt]: liste };

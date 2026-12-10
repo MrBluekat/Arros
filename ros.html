@@ -162,6 +162,7 @@
 
       // ---------- Redigering av tekstdeler ----------
       const $t = (id) => document.getElementById(id);
+      const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const LISTE_TITTEL = { forutsetninger: "Forutsetninger", avgrensninger: "Avgrensninger", neste_steg: "Neste steg" };
       const RES_TITTEL = { arrangement: row?.event?.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen", lokasjon: "Stedet", dato: "Dato, årstid og vær" };
       let tekstFelt = null, tekstIndeks = undefined;
@@ -192,6 +193,21 @@
           boks.innerHTML = `<div class="t-profil">${Object.keys(obj).filter((k) => k !== "artist").map((k) =>
             `<div class="field"><label for="tp-${k}">${RosRender.NAVN[k] || k}</label><textarea id="tp-${k}" data-nokkel="${k}" maxlength="500" rows="2"></textarea></div>`).join("")}</div>`;
           boks.querySelectorAll("[data-nokkel]").forEach((el) => { el.value = obj[el.dataset.nokkel] || ""; });
+        } else if (felt === "konklusjon") {
+          $t("t-tittel").textContent = "Rediger konklusjon";
+          $t("t-hjelp").textContent = "Konklusjonen kommer med i eksporten. Lar du feltet stå tomt, brukes standardteksten.";
+          boks.innerHTML = `<textarea id="tk-tekst" class="t-stor" maxlength="3000" style="min-height:12rem"></textarea>`;
+          $t("tk-tekst").value = RosRender.konklusjon(row);
+        } else if (felt === "sammendrag") {
+          const r = row.result, valgt = new Set(r.storste_risikoer || []);
+          $t("t-tittel").textContent = "Rediger sammendrag";
+          $t("t-hjelp").textContent = "Tallene i sammendraget (hendelser, røde og tiltak) regnes ut automatisk og kan ikke endres her.";
+          boks.innerHTML = `
+            <div class="field"><label for="ts-tekst">Sammendrag</label><textarea id="ts-tekst" maxlength="3000" rows="7"></textarea></div>
+            <div class="field"><label for="ts-akseptert">Forslag til akseptert risikonivå</label><textarea id="ts-akseptert" maxlength="1000" rows="4"></textarea></div>
+            <div class="field"><span class="label">De største risikoene</span>
+              <div class="ts-hendelser">${(r.hendelser || []).map((h) => `<label><input type="checkbox" value="${h.nr}" ${valgt.has(h.nr) ? "checked" : ""}> ${h.nr}. ${esc(h.hendelse)} <span class="rtag z-${h.sone}">${h.risiko}</span></label>`).join("")}</div></div>`;
+          $t("ts-tekst").value = r.sammendrag || ""; $t("ts-akseptert").value = r.akseptert_risikoniva || "";
         } else if (felt === "arrangement") {
           const e = row.event, felt2 = (id, navn, verdi, attr = "") => `<div class="field"><label for="ta-${id}">${navn}</label><input id="ta-${id}" ${attr}></div>`;
           $t("t-tittel").textContent = "Rediger arrangementet";
@@ -230,6 +246,11 @@
         if (f.startsWith("research.")) verdi = $t("t-tekst").value.trim();
         else if (f === "publikumsprofil" || f === "artistprofil") {
           verdi = {}; $t("t-innhold").querySelectorAll("[data-nokkel]").forEach((el) => { verdi[el.dataset.nokkel] = el.value.trim(); });
+        } else if (f === "konklusjon") {
+          verdi = { konklusjon: $t("tk-tekst").value.trim() };
+        } else if (f === "sammendrag") {
+          verdi = { sammendrag: $t("ts-tekst").value.trim(), akseptert_risikoniva: $t("ts-akseptert").value.trim(),
+            storste_risikoer: [...$t("t-innhold").querySelectorAll(".ts-hendelser input:checked")].map((i) => Number(i.value)) };
         } else if (f === "arrangement") {
           const g = (id) => $t("ta-" + id)?.value.trim() ?? "";
           verdi = { navn: g("navn"), ansvarlig_selskap: g("selskap"), ansvarlig_person: g("person"), dato_fra: g("fra"), dato_til: g("til") || g("fra"),
@@ -241,7 +262,7 @@
         } else verdi = [...$t("t-liste").querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
         const knapper = document.querySelectorAll("#tekst button"); knapper.forEach((b) => (b.disabled = true));
         try {
-          const res = await Auth.ros("rediger_tekst", { id: row.id, felt: f, indeks: tekstIndeks, verdi });
+          const res = await Auth.ros("rediger_tekst", { id: row.id, felt: f === "konklusjon" ? "sammendrag" : f, indeks: tekstIndeks, verdi });
           if (res.research) row.research = res.research;
           if (res.profiler) row.profiler = res.profiler;
           if (res.result) row.result = res.result;

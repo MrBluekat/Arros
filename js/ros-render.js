@@ -154,7 +154,7 @@
     </section>
 
     <section>
-      <h2><span class="mono">${nr()}</span>Sammendrag</h2>
+      <h2 class="h2-med-knapp"><span><span class="mono">${nr()}</span>Sammendrag</span>${redKnapp(opts, "sammendrag")}</h2>
       <div class="panel"><div class="panel-body">
         <p>${esc(r.sammendrag)}</p>
         <div class="stat-row">
@@ -249,12 +249,29 @@
       </div>
     </section>
 
+    <section>
+      <h2 class="h2-med-knapp"><span><span class="mono">${nr()}</span>Konklusjon</span>${redKnapp(opts, "konklusjon")}</h2>
+      <div class="panel"><div class="panel-body">${konklusjon(row).split(/\n+/).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}</div></div>
+    </section>
+
     ${r.neste_steg?.length || opts.editable ? `<section class="no-print">
       <h2><span class="mono">${nr()}</span>Neste steg</h2>
       <p class="small eksport-merknad">Til deg som arrangør. Dette kapitlet kommer ikke med i PDF- eller Word-eksporten.</p>
       <div class="panel"><div class="panel-body">${tittel("Hva arrangøren bør gjøre videre", redKnapp(opts, "neste_steg"))}${list(r.neste_steg)}</div></div>
     </section>` : ""}
 `;
+  }
+
+  // Konklusjon: arrangørens egen tekst, ellers en standardtekst som stadfester at restrisikoen er akseptabel.
+  function konklusjon(row) {
+    const r = row.result || {}, e = row.event || {};
+    if (r.konklusjon) return r.konklusjon;
+    const hs = r.hendelser || [];
+    const c = counts(hs, true);
+    const navn = e.navn || row.title || "arrangementet";
+    return `Alle uønskede hendelser i denne analysen er vurdert, og tiltakene som er beskrevet er vurdert og vedtatt. ` +
+      `Med disse tiltakene gjennomført ansees restrisikoen som akseptabel risiko for gjennomføringen av ${navn}.\n` +
+      `Etter tiltak ligger ${c.grønn} ${c.grønn === 1 ? "hendelse" : "hendelser"} i grønn sone, ${c.gul} i gul sone og ${c.rød} i rød sone.`;
   }
 
   // Forside for eksport (PDF). Logo hvis lastet opp, ellers navnet på arrangementet/artisten.
@@ -274,5 +291,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, dato, NAVN };
+  window.RosRender = { report, forside, dato, NAVN, konklusjon };
 })();

@@ -223,6 +223,10 @@
     inn.push(h2("Forutsetninger")); inn.push(...punkter(r.forutsetninger));
     inn.push(h2("Avgrensninger")); inn.push(...punkter(r.avgrensninger));
 
+    // Konklusjon
+    inn.push(h1("Konklusjon"));
+    window.RosRender.konklusjon(row).split(/\n+/).filter(Boolean).forEach((l) => inn.push(p(l)));
+
     const fot = new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [
       new TextRun({ text: `ROS-analyse – ${e.navn || row.title} · Versjon ${versjon} · Side `, size: 16, color: "777777" }),
       new TextRun({ children: [PageNumber.CURRENT], size: 16, color: "777777" }),

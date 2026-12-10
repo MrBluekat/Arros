@@ -693,3 +693,7 @@ textarea.t-stor { min-height: 18rem; width: 100%; font-size: 0.9rem; line-height
 .report h2.h2-med-knapp .btn-rediger { margin-top: 0; font-family: inherit; }
 .report h2.h2-med-knapp > span:first-child { display: flex; align-items: baseline; gap: 0.6rem; }
 button[hidden], .btn[hidden] { display: none !important; }
+.ts-hendelser { display: grid; gap: 0.3rem; max-height: 14rem; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.6rem; font-size: 0.88rem; }
+.ts-hendelser label { display: flex; align-items: center; gap: 0.45rem; margin: 0; color: var(--text); }
+.ts-hendelser input { width: auto; }
+#tekst textarea { width: 100%; }
