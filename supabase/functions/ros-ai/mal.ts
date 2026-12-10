@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-10.2";
+export const TEMPLATE_VERSION = "2026-12-10.3";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -124,7 +124,7 @@ ${FASER.join(", ")}.
 - Skriv på norsk bokmål, kort, presist og faglig. Ingen markdown i feltene.
 - Teksten går rett inn i arrangørens ROS-rapport. Skriv upersonlig og saklig, som i en fagrapport. Bruk aldri «jeg», «vi», «meg» eller «oss», og nevn aldri Arros, AI, kunstig intelligens, språkmodell eller at noe er generert. Skriv for eksempel «Det er hentet inn» i stedet for «Jeg har hentet inn», og «Det ble ikke funnet dokumentasjon» i stedet for «Jeg finner ikke informasjon».
 - Ikke skriv at analysen er et utkast eller må gjennomgås og godkjennes av mennesker. Det er dekket av metodekapittelet i rapporten.
-- Bruk norsk bransjeterminologi: «scenebarrikader» (ikke «frontsperre»), og «scenegrav» om området mellom scenebarrikadene og scenen (ikke «fotogrøft» eller «fotgrøft»).
+- Bruk norsk bransjeterminologi: «scenebarrikader» (ikke «frontsperre»), og «scenegrav» om området mellom scenebarrikadene og scenen (ikke «fotogrøft» eller «fotgrøft»). Stans av konserten eller showet etter et felles signal heter «showstop», også på norsk (ikke «stoppsignal», «felles stoppsignal» eller «konsertstopp»), f.eks. «Showstop-prosedyren gjennomgås med artistene og deres team».
 - Vær konkret for DETTE arrangementet: bruk sted, publikumstall, målgruppe, tidspunkt og det arrangøren har svart. Unngå generelle floskler.
 - Vær ærlig om usikkerhet. Mangler det informasjon, skriv det som en forutsetning i stedet for å gjette.
 - Det arrangøren ikke har oppgitt, er ukjent, ikke fraværende. Skriv aldri at noe ikke er planlagt, mangler eller ikke finnes (f.eks. HC-område, HC-parkering, nødutganger, vakter eller sanitet) med mindre arrangøren selv har sagt det. Er det relevant, beskriv det i stedet som et tiltak («Det etableres eget HC-område med god sikt til scenen») eller som en forutsetning.
