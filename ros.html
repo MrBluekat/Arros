@@ -113,6 +113,22 @@
     </form>
   </dialog>
 
+  <dialog id="tekst" class="wide" aria-labelledby="t-tittel">
+    <form method="dialog" class="panel-body" novalidate>
+      <h2 id="t-tittel">Rediger</h2>
+      <p class="muted small" id="t-hjelp" style="margin:0 0 0.9rem"></p>
+      <div id="t-innhold"></div>
+      <p class="error" id="t-feil" role="alert"></p>
+      <div class="row" style="justify-content:space-between;margin-top:0.8rem">
+        <button type="button" class="btn ghost" id="t-original" hidden>Tilbake til opprinnelig tekst</button>
+        <span class="row" style="gap:0.5rem;margin-left:auto">
+          <button type="button" class="btn ghost" id="t-avbryt">Avbryt</button>
+          <button type="button" class="btn primary" id="t-lagre">Lagre</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
@@ -137,7 +153,73 @@
         main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
         document.getElementById("btn-ny-hendelse")?.addEventListener("click", () => apneNy());
         document.getElementById("btn-eksport")?.addEventListener("click", () => apneEksport());
+        main.querySelectorAll("[data-tekst]").forEach((b) => b.addEventListener("click", () => apneTekst(b.dataset.tekst, b.dataset.indeks)));
       }
+
+      // Sammenklappede deler (kilder, områder) skal være med på utskrift og PDF.
+      window.addEventListener("beforeprint", () => main.querySelectorAll("details[data-print-apen]:not([open])").forEach((d) => { d.open = true; d.dataset.lukkEtter = "1"; }));
+      window.addEventListener("afterprint", () => main.querySelectorAll("details[data-lukk-etter]").forEach((d) => { d.open = false; delete d.dataset.lukkEtter; }));
+
+      // ---------- Redigering av tekstdeler ----------
+      const $t = (id) => document.getElementById(id);
+      const LISTE_TITTEL = { forutsetninger: "Forutsetninger", avgrensninger: "Avgrensninger", neste_steg: "Neste steg" };
+      const RES_TITTEL = { arrangement: row?.event?.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen", lokasjon: "Stedet", dato: "Dato, årstid og vær" };
+      let tekstFelt = null, tekstIndeks = undefined;
+      function punktRad(ul, verdi = "") {
+        const li = document.createElement("li");
+        li.innerHTML = `<input maxlength="400"><button type="button" class="fjern" title="Fjern punktet" aria-label="Fjern punktet">×</button>`;
+        li.querySelector("input").value = verdi;
+        li.querySelector(".fjern").addEventListener("click", () => li.remove());
+        ul.appendChild(li); return li;
+      }
+      function apneTekst(felt, indeks) {
+        tekstFelt = felt; tekstIndeks = indeks === undefined ? undefined : Number(indeks);
+        const boks = $t("t-innhold"); boks.innerHTML = ""; $t("t-feil").textContent = ""; $t("t-original").hidden = true;
+        if (felt.startsWith("research.")) {
+          const k = felt.slice(9), del = row.research[k];
+          $t("t-tittel").textContent = "Rediger research: " + RES_TITTEL[k];
+          $t("t-hjelp").textContent = "Linjer som starter med «- » vises som punkter. Kildene endres ikke.";
+          boks.innerHTML = `<textarea id="t-tekst" class="t-stor" maxlength="6000"></textarea>`;
+          $t("t-tekst").value = del.tekst || "";
+          if (del.ai_original !== undefined && del.ai_original !== del.tekst) {
+            $t("t-original").hidden = false;
+            $t("t-original").onclick = () => { $t("t-tekst").value = del.ai_original; };
+          }
+        } else if (felt === "publikumsprofil" || felt === "artistprofil") {
+          const obj = felt === "publikumsprofil" ? row.profiler.publikumsprofil : row.profiler.artistprofiler[tekstIndeks];
+          $t("t-tittel").textContent = felt === "publikumsprofil" ? "Rediger publikumsprofil" : "Rediger artistprofil: " + obj.artist;
+          $t("t-hjelp").textContent = "Etter DSB-veilederen, vedlegg " + (felt === "publikumsprofil" ? "3." : "4.") + " Tomme felt vises ikke i rapporten.";
+          boks.innerHTML = `<div class="t-profil">${Object.keys(obj).filter((k) => k !== "artist").map((k) =>
+            `<div class="field"><label for="tp-${k}">${RosRender.NAVN[k] || k}</label><textarea id="tp-${k}" data-nokkel="${k}" maxlength="500" rows="2"></textarea></div>`).join("")}</div>`;
+          boks.querySelectorAll("[data-nokkel]").forEach((el) => { el.value = obj[el.dataset.nokkel] || ""; });
+        } else {
+          $t("t-tittel").textContent = "Rediger " + LISTE_TITTEL[felt].toLowerCase();
+          $t("t-hjelp").textContent = felt === "neste_steg" ? "Neste steg kommer ikke med i eksporten." : "Ett punkt per linje.";
+          boks.innerHTML = `<ul class="tiltak-edit" id="t-liste"></ul><button type="button" class="btn ghost" id="t-ny">+ Legg til punkt</button>`;
+          (row.result[felt] || []).forEach((x) => punktRad($t("t-liste"), x));
+          $t("t-ny").addEventListener("click", () => punktRad($t("t-liste")).querySelector("input").focus());
+        }
+        $t("tekst").showModal();
+      }
+      $t("t-avbryt").addEventListener("click", () => $t("tekst").close());
+      $t("t-lagre").addEventListener("click", async () => {
+        const f = tekstFelt;
+        let verdi;
+        if (f.startsWith("research.")) verdi = $t("t-tekst").value.trim();
+        else if (f === "publikumsprofil" || f === "artistprofil") {
+          verdi = {}; $t("t-innhold").querySelectorAll("[data-nokkel]").forEach((el) => { verdi[el.dataset.nokkel] = el.value.trim(); });
+        } else verdi = [...$t("t-liste").querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
+        const knapper = document.querySelectorAll("#tekst button"); knapper.forEach((b) => (b.disabled = true));
+        try {
+          const res = await Auth.ros("rediger_tekst", { id: row.id, felt: f, indeks: tekstIndeks, verdi });
+          if (res.research) row.research = res.research;
+          if (res.profiler) row.profiler = res.profiler;
+          if (res.result) row.result = res.result;
+          $t("tekst").close(); tegn();
+          main.querySelector(`[data-tekst="${f}"]${tekstIndeks !== undefined ? `[data-indeks="${tekstIndeks}"]` : ""}`)?.closest(".panel")?.scrollIntoView({ block: "center" });
+        } catch (e) { $t("t-feil").textContent = e.message || "Kunne ikke lagre."; }
+        finally { knapper.forEach((b) => (b.disabled = false)); }
+      });
       const $ = (id) => document.getElementById(id);
       const S_NAVN = ["", "Usannsynlig", "Lite sannsynlig", "Mindre sannsynlig", "Sannsynlig", "Svært sannsynlig"];
       const K_NAVN = ["", "Ufarlig", "En viss fare", "Farlig", "Kritisk", "Katastrofalt"];

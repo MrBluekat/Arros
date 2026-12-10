@@ -75,6 +75,10 @@
       </div></div>`;
   }
 
+  const redKnapp = (opts, felt, indeks) => (opts.editable
+    ? `<button type="button" class="btn-rediger no-print" data-tekst="${felt}"${indeks !== undefined ? ` data-indeks="${indeks}"` : ""}>Rediger</button>` : "");
+  const tittel = (t, knapp) => `<div class="panel-tittel"><h3>${t}</h3>${knapp}</div>`;
+
   function report(row, opts = {}) {
     const e = row.event || {};
     const r = row.result || {};
@@ -146,7 +150,7 @@
         ${e.befaring ? `<div class="panel fact"><span class="small">Befaring</span><strong>${esc(e.befaring)}</strong></div>` : ""}
       </div>
       ${e.artister?.length ? `<p class="small" style="margin-top:0.7rem">Artister: ${e.artister.map(esc).join(" · ")}</p>` : ""}
-      ${r.omrader?.length ? `<p class="small" style="margin-top:0.7rem">Områder i analysen: ${r.omrader.map(esc).join(" · ")}</p>` : ""}
+      ${r.omrader?.length ? `<details class="klapp" data-print-apen style="margin-top:0.7rem"><summary class="small">Områder i analysen (${r.omrader.length})</summary><p class="small">${r.omrader.map(esc).join(" · ")}</p></details>` : ""}
     </section>
 
     <section>
@@ -184,17 +188,21 @@
     ${resDel.length ? `<section>
       <h2><span class="mono">${nr()}</span>Research fra nettsøk</h2>
       <p class="small">Det er søkt på nettet om ${resDel.map(([, t]) => t.toLowerCase()).join(", ")}. Kontroller opplysningene mot kildene.</p>
-      <div class="two-col">${resDel.map(([k, t]) => `<div class="panel"><div class="panel-body"><h3>${t}</h3>${resText(res[k].tekst)}
-        ${res[k].kilder?.length ? `<p class="small" style="margin-top:0.6rem">Kilder: ${res[k].kilder.filter((c) => /^https?:\/\//i.test(c.url || "")).map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener nofollow">${esc(c.title || c.url)}</a>`).join(" · ")}</p>` : ""}
-      </div></div>`).join("")}</div>
+      <div class="two-col">${resDel.map(([k, t]) => {
+        const kilder = (res[k].kilder || []).filter((c) => /^https?:\/\//i.test(c.url || ""));
+        return `<div class="panel"><div class="panel-body">${tittel(t, redKnapp(opts, "research." + k))}${resText(res[k].tekst)}
+        ${kilder.length ? `<details class="klapp" data-print-apen style="margin-top:0.6rem"><summary class="small">Kilder (${kilder.length})</summary>
+          <ul class="small kildeliste">${kilder.map((c) => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener nofollow">${esc(c.title || c.url)}</a></li>`).join("")}</ul></details>` : ""}
+      </div></div>`;
+      }).join("")}</div>
     </section>` : ""}
 
     ${row.profiler?.publikumsprofil && Object.keys(row.profiler.publikumsprofil).length ? `<section>
       <h2><span class="mono">${nr()}</span>Publikums- og artistprofil</h2>
       <p class="small">Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil).</p>
       <div class="two-col">
-        <div class="panel"><div class="panel-body"><h3>Publikumsprofil</h3>${kv(row.profiler.publikumsprofil)}</div></div>
-        ${(row.profiler.artistprofiler || []).map((a) => `<div class="panel"><div class="panel-body"><h3>Artistprofil: ${esc(a.artist)}</h3>${kv(a, ["artist"])}</div></div>`).join("")}
+        <div class="panel"><div class="panel-body">${tittel("Publikumsprofil", redKnapp(opts, "publikumsprofil"))}${kv(row.profiler.publikumsprofil)}</div></div>
+        ${(row.profiler.artistprofiler || []).map((a, i) => `<div class="panel"><div class="panel-body">${tittel(`Artistprofil: ${esc(a.artist)}`, redKnapp(opts, "artistprofil", i))}${kv(a, ["artist"])}</div></div>`).join("")}
       </div>
     </section>` : ""}
 
@@ -234,13 +242,18 @@
 
 
     <section>
-      <h2><span class="mono">${nr()}</span>Forutsetninger, avgrensninger og neste steg</h2>
+      <h2><span class="mono">${nr()}</span>Forutsetninger og avgrensninger</h2>
       <div class="two-col">
-        <div class="panel"><div class="panel-body"><h3>Forutsetninger</h3>${list(r.forutsetninger)}</div></div>
-        <div class="panel"><div class="panel-body"><h3>Avgrensninger</h3>${list(r.avgrensninger)}</div></div>
+        <div class="panel"><div class="panel-body">${tittel("Forutsetninger", redKnapp(opts, "forutsetninger"))}${list(r.forutsetninger)}</div></div>
+        <div class="panel"><div class="panel-body">${tittel("Avgrensninger", redKnapp(opts, "avgrensninger"))}${list(r.avgrensninger)}</div></div>
       </div>
-      <div class="panel" style="margin-top:1rem"><div class="panel-body"><h3>Neste steg</h3>${list(r.neste_steg)}</div></div>
     </section>
+
+    ${r.neste_steg?.length || opts.editable ? `<section class="no-print">
+      <h2><span class="mono">${nr()}</span>Neste steg</h2>
+      <p class="small eksport-merknad">Til deg som arrangør. Dette kapitlet kommer ikke med i PDF- eller Word-eksporten.</p>
+      <div class="panel"><div class="panel-body">${tittel("Hva arrangøren bør gjøre videre", redKnapp(opts, "neste_steg"))}${list(r.neste_steg)}</div></div>
+    </section>` : ""}
 `;
   }
 
@@ -261,5 +274,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, dato };
+  window.RosRender = { report, forside, dato, NAVN };
 })();

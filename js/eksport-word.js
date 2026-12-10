@@ -212,10 +212,10 @@
     }
 
     // Forutsetninger
-    inn.push(h1("Forutsetninger, avgrensninger og neste steg"));
+    // «Neste steg» er bare til arrangøren og eksporteres ikke.
+    inn.push(h1("Forutsetninger og avgrensninger"));
     inn.push(h2("Forutsetninger")); inn.push(...punkter(r.forutsetninger));
     inn.push(h2("Avgrensninger")); inn.push(...punkter(r.avgrensninger));
-    inn.push(h2("Neste steg")); inn.push(...punkter(r.neste_steg));
 
     const fot = new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [
       new TextRun({ text: `ROS-analyse – ${e.navn || row.title} · Versjon ${versjon} · Side `, size: 16, color: "777777" }),

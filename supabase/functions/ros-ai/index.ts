@@ -924,6 +924,53 @@ async function leggTil(userId: string, body: any) {
   return { result, nr: ny.nr };
 }
 
+// Redigering av tekstdeler i en ferdig analyse: research, publikums- og artistprofil og listene i kapittel 9 og 10.
+// Første gang en research-tekst endres, lagres AI-ens tekst i ai_original.
+const LISTEFELT = ["forutsetninger", "avgrensninger", "neste_steg"];
+async function redigerTekst(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const felt = str(body.felt, 40);
+  const v = body.verdi;
+  const rensObj = (inn: any, gammel: any, skip: string[] = []) => {
+    const ut: Record<string, string> = { ...gammel };
+    for (const k of Object.keys(gammel ?? {})) if (!skip.includes(k) && k in (inn ?? {})) ut[k] = str(inn[k], 500);
+    return ut;
+  };
+  if (felt.startsWith("research.")) {
+    const k = felt.slice(9);
+    if (!["arrangement", "lokasjon", "dato"].includes(k) || !row.research?.[k]) throw new HttpError(400, "Ukjent del.");
+    const tekst = str(v, 6000);
+    if (tekst.length < 5) throw new HttpError(400, "Teksten kan ikke være tom.");
+    const del = { ...row.research[k] };
+    if (del.ai_original === undefined) del.ai_original = del.tekst;
+    del.tekst = tekst; del.endret = new Date().toISOString();
+    const research = { ...row.research, [k]: del };
+    await save(row.id, { research });
+    return { research };
+  }
+  if (felt === "publikumsprofil" || felt === "artistprofil") {
+    const profiler = { ...(row.profiler ?? {}) };
+    if (felt === "publikumsprofil") profiler.publikumsprofil = rensObj(v, profiler.publikumsprofil);
+    else {
+      const i = Math.round(num(body.indeks));
+      const liste = [...(profiler.artistprofiler ?? [])];
+      if (!liste[i]) throw new HttpError(404, "Fant ikke artistprofilen.");
+      liste[i] = rensObj(v, liste[i], ["artist"]);
+      profiler.artistprofiler = liste;
+    }
+    await save(row.id, { profiler });
+    return { profiler };
+  }
+  if (LISTEFELT.includes(felt)) {
+    const liste = (Array.isArray(v) ? v : []).map((x: unknown) => str(x, 400)).filter(Boolean).slice(0, 25);
+    const result = { ...row.result, [felt]: liste };
+    await save(row.id, { result });
+    return { result };
+  }
+  throw new HttpError(400, "Ukjent felt.");
+}
+
 // Versjonsnummer for eksport nr. n: 1.0, 1.01 … 1.09, 1.1, 1.11 … 1.99, 2.0 …
 function versjon(n: number) {
   const v = 99 + Math.max(1, n);
@@ -970,7 +1017,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
-      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, logo, eksport };
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");
     const out = await fn(user.id, body);
