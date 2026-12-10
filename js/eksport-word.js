@@ -103,7 +103,7 @@
       ["Sted", [e.adresse?.tekst, e.adresse?.kommune ? e.adresse.kommune + " kommune" : ""].filter(Boolean).join(", ")],
       ["Publikum (maks samtidig)", e.publikum ? Number(e.publikum).toLocaleString("nb-NO") : ""], ["Miljø", e.miljo],
       ["Målgruppe", e.malgruppe], ["Alkohol", e.alkohol], ["Befaring", e.befaring],
-      ["Artister", e.artister?.length ? e.artister.join(", ") : ""], ["Områder i analysen", (r.omrader || []).join(", ")],
+      ["Artister", e.artister?.length ? e.artister.join(", ") : ""],
     ].filter(([, v]) => v);
     inn.push(tabell(fakta.map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
 
