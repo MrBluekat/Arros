@@ -12,7 +12,7 @@ import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
   KATEGORIER, FASER as FASER_LISTE,
 } from "./mal.ts";
-import { beregn, TOOL_PROFILER } from "./sanitet.ts";
+import { beregn, omregn, TOOL_PROFILER } from "./sanitet.ts";
 
 // Hendelser lages i tre parallelle grupper, så hvert svar holder seg kort.
 const KATEGORI_GRUPPER: string[][] = [
@@ -354,7 +354,9 @@ function eventContext(row: any) {
         `${an.egen_enhet ? ", egen enhet for sanitetsberedskap og ekstra utstyr" : ""}.`, ...(san.merknader ?? []).map((m: string) => `- ${m}`));
     const kv = san.kundevalg;
     if (kv) out.push(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
-      : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt: ${kv.antall} sanitetspersonell. Begrunnelse: ${kv.begrunnelse}`);
+      : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt: ` + (kv.ambulanser !== undefined
+        ? `${kv.ambulanser} ambulanser, ${kv.forstehjelpere} førstehjelpere, ${kv.leger} leger og ${kv.sykepleiere} sykepleiere.`
+        : `${kv.antall} sanitetspersonell.`) + ` Begrunnelse: ${kv.begrunnelse}`);
   }
   const qs = row.questions ?? [];
   const as = row.answers ?? {};
@@ -522,6 +524,8 @@ async function detaljer(userId: string, body: any) {
         "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
         "sikkerhetsorganisasjon eller beskrivelsen. Spør bare om detaljer som faktisk mangler.\n" +
         "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
+        "- Bruk ja_nei BARE for rene ja/nei-spørsmål («Er det …», «Finnes det …», «Skal det …»). Spør du om hva, hvilke, " +
+        "hvordan eller hvor mye, bruk tekst (eller tall). Ikke kombiner et åpent spørsmål og et ja/nei-spørsmål i samme spørsmål.\n" +
         "- Bruk ja_nei eller valg der det passer. Ikke ta med alternativer som «Vet ikke», «Ukjent», «Ikke avklart» eller " +
         "lignende – «Ukjent» legges til automatisk.",
       tool: TOOL_SPORSMAL,
@@ -546,7 +550,10 @@ async function detaljer(userId: string, body: any) {
     id: str(x.id, 20) || `q${i + 1}`,
     tekst: str(x.tekst, 400),
     hvorfor: str(x.hvorfor, 300),
-    type: ["ja_nei", "valg", "tekst", "tall"].includes(x.type) ? x.type : "tekst",
+    // Åpne spørsmål («Hvilken …», «Hva …», «Hvordan …») skal ha tekstsvar selv om AI-en har valgt ja/nei.
+    type: ["ja_nei", "valg", "tekst", "tall"].includes(x.type)
+      ? (x.type === "ja_nei" && /^\s*(hvilk|hva |hvordan|hvor (mange|mye|lang|stor)|når |hvem)/i.test(str(x.tekst, 400)) ? "tekst" : x.type)
+      : "tekst",
     alternativer: (Array.isArray(x.alternativer) ? x.alternativer : []).map((a: unknown) => str(a, 120))
       .filter((a: string) => a && !/^(vet ikke|ukjent|usikker|ikke avklart|ikke bestemt)/i.test(a)).slice(0, 8),
   }));
@@ -568,13 +575,21 @@ async function analyser(userId: string, body: any) {
   for (const q of row.questions ?? []) answers[q.id] = str(body.answers?.[q.id], 1000);
   row.answers = answers;
 
+  // Arrangørens justering av faktorene i sanitetsberegningen
+  if (row.sanitet?.total !== undefined && body.sanitet_faktorer) {
+    row.sanitet = omregn(row.sanitet, body.sanitet_faktorer, row.event.publikum, row.event.dato_fra);
+  }
   // Kundens valg om sanitetsbemanning
   if (row.sanitet?.total !== undefined && body.sanitet_valg) {
     const v = body.sanitet_valg;
     const valg = ["anbefalt", "faerre", "flere"].includes(v.valg) ? v.valg : "anbefalt";
     const kundevalg: any = { valg };
     if (valg !== "anbefalt") {
-      kundevalg.antall = Math.max(0, Math.round(num(v.antall)));
+      for (const k of ["ambulanser", "forstehjelpere", "leger", "sykepleiere"]) {
+        if (v[k] === "" || v[k] === null || v[k] === undefined || !isFinite(Number(v[k])))
+          throw new HttpError(400, "Oppgi planlagt antall for alle fire typer sanitetspersonell.");
+        kundevalg[k] = Math.max(0, Math.round(num(v[k])));
+      }
       kundevalg.begrunnelse = str(v.begrunnelse, 1000);
       if (!kundevalg.begrunnelse) throw new HttpError(400, "Begrunn hvorfor sanitetsbemanningen avviker fra anbefalingen.");
     }

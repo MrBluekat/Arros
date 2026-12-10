@@ -112,26 +112,26 @@ export const TABELL_4 = [
 ];
 
 export function beregn(ai: any, publikum: number, dato: string) {
-  const linjer: { faktor: string; navn: string; valg: string; poeng: number; begrunnelse: string }[] = [];
+  const linjer: { faktor: string; id?: string | string[]; navn: string; valg: string; poeng: number; begrunnelse: string }[] = [];
   for (const key of ["A", "B", "C", "D", "E"]) {
     const f = FAKTORER[key];
     const v = f.valg.find((x) => x.id === ai?.[key]?.valg) ?? f.valg[f.valg.length - 1];
-    linjer.push({ faktor: key, navn: f.navn, valg: v.tekst, poeng: v.poeng, begrunnelse: String(ai?.[key]?.begrunnelse ?? "").slice(0, 400) });
+    linjer.push({ faktor: key, id: v.id, navn: f.navn, valg: v.tekst, poeng: v.poeng, begrunnelse: String(ai?.[key]?.begrunnelse ?? "").slice(0, 400) });
   }
   const F = faktorF(publikum);
   linjer.push({ faktor: "F", navn: "Forventet antall besøkende", valg: F.tekst, poeng: F.poeng, begrunnelse: `Oppgitt publikum: ${publikum.toLocaleString("nb-NO")}.` });
   const G = FAKTORER.G.valg.find((x) => x.id === ai?.G?.valg) ?? FAKTORER.G.valg[0];
-  linjer.push({ faktor: "G", navn: FAKTORER.G.navn, valg: G.tekst, poeng: G.poeng, begrunnelse: String(ai?.G?.begrunnelse ?? "").slice(0, 400) });
+  linjer.push({ faktor: "G", id: G.id, navn: FAKTORER.G.navn, valg: G.tekst, poeng: G.poeng, begrunnelse: String(ai?.G?.begrunnelse ?? "").slice(0, 400) });
   const H = faktorH(dato);
   linjer.push({ faktor: "H", navn: "Årstid", valg: H.tekst, poeng: H.poeng, begrunnelse: "Ut fra datoen." });
   for (const key of ["I", "J"]) {
     const f = FAKTORER[key];
     const v = f.valg.find((x) => x.id === ai?.[key]?.valg) ?? f.valg[f.valg.length - 1];
-    linjer.push({ faktor: key, navn: f.navn, valg: v.tekst, poeng: v.poeng, begrunnelse: String(ai?.[key]?.begrunnelse ?? "").slice(0, 400) });
+    linjer.push({ faktor: key, id: v.id, navn: f.navn, valg: v.tekst, poeng: v.poeng, begrunnelse: String(ai?.[key]?.begrunnelse ?? "").slice(0, 400) });
   }
   const valgteK = RESSURSER_K.filter((r) => Array.isArray(ai?.K?.valg) && ai.K.valg.includes(r.id));
   linjer.push({
-    faktor: "K", navn: "Ressurser på plassen",
+    faktor: "K", id: valgteK.map((r) => r.id), navn: "Ressurser på plassen",
     valg: valgteK.length ? valgteK.map((r) => r.tekst).join(", ") : "Ingen kjente",
     poeng: valgteK.reduce((s, r) => s + r.poeng, 0),
     begrunnelse: String(ai?.K?.begrunnelse ?? "").slice(0, 400),
@@ -141,12 +141,41 @@ export function beregn(ai: any, publikum: number, dato: string) {
   return { linjer, total, anbefaling: rad, merknader: TABELL_4_MERKNADER, tabell_versjon: TABELL_4_VERSJON };
 }
 
+// Arrangøren kan overstyre hver faktor. Faktorer som endres får begrunnelsen «Satt av arrangøren».
+// Eldre analyser uten id på linjene slås opp på teksten.
+function linjeId(l: any): string | string[] | undefined {
+  if (l.id !== undefined) return l.id;
+  if (l.faktor === "K") return RESSURSER_K.filter((r) => String(l.valg).includes(r.tekst)).map((r) => r.id);
+  return FAKTORER[l.faktor]?.valg.find((v) => v.tekst === l.valg)?.id;
+}
+export function omregn(san: any, valg: any, publikum: number, dato: string) {
+  const ai: any = {};
+  for (const l of san?.linjer ?? []) {
+    if (l.faktor === "F" || l.faktor === "H") continue;
+    ai[l.faktor] = { valg: linjeId(l), begrunnelse: l.begrunnelse };
+  }
+  let endret = false;
+  for (const key of ["A", "B", "C", "D", "E", "G", "I", "J"]) {
+    const ny = valg?.[key];
+    if (typeof ny !== "string" || !FAKTORER[key].valg.some((v) => v.id === ny)) continue;
+    if (ai[key]?.valg !== ny) { ai[key] = { valg: ny, begrunnelse: "Satt av arrangøren." }; endret = true; }
+  }
+  if (Array.isArray(valg?.K)) {
+    const ny = RESSURSER_K.map((r) => r.id).filter((id) => valg.K.includes(id));
+    const gml = Array.isArray(ai.K?.valg) ? [...ai.K.valg].sort().join() : "";
+    if ([...ny].sort().join() !== gml) { ai.K = { valg: ny, begrunnelse: "Satt av arrangøren." }; endret = true; }
+  }
+  if (!endret) return san;
+  return { ...beregn(ai, publikum, dato), kundevalg: san?.kundevalg };
+}
+
 // Skjema for AI-ens valg av faktorer + publikums- og artistprofil (DSB vedlegg 3 og 4)
-const faktorValg = (key: string) => ({
+const faktorValg = (key: string, hva = "") => ({
   type: "object",
+  description: `Faktor ${key}: ${FAKTORER[key].navn}${hva ? ". " + hva : ""}`,
   properties: {
     valg: { type: "string", enum: FAKTORER[key].valg.map((v) => v.id) },
-    begrunnelse: { type: "string", description: "Én kort setning" },
+    begrunnelse: { type: "string", description: `Én kort setning som begrunner valget for faktor ${key} (${FAKTORER[key].navn}), og ingenting annet` },
   },
   required: ["valg", "begrunnelse"],
 });
@@ -164,11 +193,15 @@ export const TOOL_PROFILER = {
         properties: {
           A: { ...faktorValg("A"), description: "Velg nærmeste type. For arrangementer som ikke er musikk: velg den som ligner mest i publikumsatferd, og forklar." },
           B: faktorValg("B"), C: faktorValg("C"), D: faktorValg("D"), E: faktorValg("E"),
-          G: faktorValg("G"), I: faktorValg("I"), J: faktorValg("J"),
+          G: faktorValg("G", "Den lengste tiden publikum forventes å stå i KØ, f.eks. ved innslipp. Dette er IKKE åpningstid eller varighet " +
+            "på arrangementet. Normalt «under4». «over4» eller «over12» bare når det er grunn til å vente kø i mange timer, f.eks. folk som " +
+            "står i kø over natten for gode plasser eller ved camping-innsjekk."),
+          I: faktorValg("I", "Kjøretid fra arrangementsstedet til nærmeste akuttmottak"),
+          J: faktorValg("J", "Typen akuttmottak publikum fraktes til. Begrunnelsen skal nevne sykehuset"),
           K: {
             type: "object",
             properties: {
-              valg: { type: "array", items: { type: "string", enum: RESSURSER_K.map((r) => r.id) }, description: "Bare ressurser som er bekreftet planlagt på stedet. Tom liste hvis ukjent." },
+              valg: { type: "array", items: { type: "string", enum: RESSURSER_K.map((r) => r.id) }, description: "Behandlingsressurser på stedet. Ta med det som følger av planlagt helsepersonell: lege gir normalt sying og lett kirurgi, lege eller sykepleier gir psykologisk primærbehandling. Røntgen og gipsing bare hvis det er oppgitt. Tom liste hvis det ikke er planlagt helsepersonell eller slike ressurser." },
               begrunnelse: { type: "string" },
             },
             required: ["valg", "begrunnelse"],

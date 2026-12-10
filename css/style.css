@@ -643,3 +643,11 @@ dialog.rediger .label { display: block; font-size: 0.82rem; color: var(--text-mu
 .honning { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .site-footer a { color: inherit; }
 @media (max-width: 760px) { .om-grid { grid-template-columns: 1fr; } }
+
+/* Justerbar sanitetsberegning og utdyping av svar */
+.san-tabell select { width: 100%; max-width: 22rem; padding: 0.3rem 0.4rem; font-size: 0.85rem; margin-bottom: 0.2rem; }
+.san-k { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; font-size: 0.85rem; margin-bottom: 0.2rem; }
+.san-k label { display: inline-flex; gap: 0.3rem; align-items: center; }
+.san-antall-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+@media (max-width: 760px) { .san-antall-grid { grid-template-columns: 1fr 1fr; } }
+.question .utdyp { margin-top: 0.5rem; font-size: 0.9rem; }

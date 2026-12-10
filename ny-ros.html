@@ -179,6 +179,7 @@
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/sted-sok.js"></script>
+  <script src="js/sanitet-skjema.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -329,32 +330,71 @@
     });
 
     // ---------- Steg 3: sanitet (DSB vedlegg 2, bilag B) ----------
-    let sanitet = null;
+    // Arrangøren kan justere hver faktor. Summen og anbefalingen regnes om her, og på nytt på serveren.
+    let sanitet = null, faktorValg = {};
+    const SK = window.SANITET_SKJEMA;
+    const JUSTERBARE = ["A", "B", "C", "D", "E", "G", "I", "J"];
+    function linjeId(l) {
+      if (l.id !== undefined) return l.id;
+      if (l.faktor === "K") return SK.RESSURSER_K.filter((r) => String(l.valg).includes(r.tekst)).map((r) => r.id);
+      return SK.FAKTORER[l.faktor]?.valg.find((v) => v.tekst === l.valg)?.id;
+    }
+    function poengFor(l) {
+      const id = faktorValg[l.faktor];
+      if (l.faktor === "K") return SK.RESSURSER_K.filter((r) => (id || []).includes(r.id)).reduce((s, r) => s + r.poeng, 0);
+      if (JUSTERBARE.includes(l.faktor)) return SK.FAKTORER[l.faktor].valg.find((v) => v.id === id)?.poeng ?? l.poeng;
+      return l.poeng;
+    }
+    function oppdaterSum() {
+      const total = sanitet.linjer.reduce((s, l) => s + poengFor(l), 0);
+      const a = SK.TABELL_4.find((r) => total >= r.fra && total <= r.til) || SK.TABELL_4[SK.TABELL_4.length - 1];
+      $("san-total").textContent = total; $("san-sum").textContent = total;
+      $("san-a-fh").textContent = a.forstehjelpere; $("san-a-amb").textContent = a.ambulanser;
+      $("san-a-lege").textContent = a.leger; $("san-a-spl").textContent = a.sykepleiere;
+      $("san-egen").classList.toggle("hidden", !a.egen_enhet);
+      sanitet.linjer.forEach((l) => { const c = document.getElementById("san-p-" + l.faktor); if (c) c.textContent = poengFor(l); });
+      const endret = sanitet.linjer.some((l) => JSON.stringify(faktorValg[l.faktor]) !== JSON.stringify(l.faktor === "K" ? [...(linjeId(l) || [])].sort() : linjeId(l)));
+      $("san-endret").classList.toggle("hidden", !endret);
+    }
+    function vurderingCelle(l) {
+      if (l.faktor === "K") {
+        return `<div class="san-k">${SK.RESSURSER_K.map((r) => `<label><input type="checkbox" data-k="${r.id}" ${(faktorValg.K || []).includes(r.id) ? "checked" : ""}> ${esc(r.tekst)} (${r.poeng})</label>`).join("")}</div>`;
+      }
+      if (!JUSTERBARE.includes(l.faktor)) return esc(l.valg);
+      return `<select data-f="${l.faktor}" aria-label="${esc(l.navn)}">${SK.FAKTORER[l.faktor].valg.map((v) =>
+        `<option value="${v.id}" ${faktorValg[l.faktor] === v.id ? "selected" : ""}>${esc(v.tekst)} (${v.poeng})</option>`).join("")}</select>`;
+    }
     function renderSanitet(san, valg) {
       sanitet = san && san.total !== undefined ? san : null;
       const box = $("sanitet-box");
       if (!sanitet) { box.classList.add("hidden"); return; }
+      faktorValg = {};
+      for (const l of sanitet.linjer) {
+        const id = linjeId(l);
+        if (id !== undefined) faktorValg[l.faktor] = l.faktor === "K" ? [...id].sort() : id;
+      }
       const a = sanitet.anbefaling;
+      const tall = (id, v, ord) => `<div><span class="num" id="${id}">${esc(v)}</span><span>${ord}</span></div>`;
+      const felt = (id, navn, v) => `<div class="field"><label for="${id}">${navn} *</label><input id="${id}" type="number" min="0" inputmode="numeric" value="${esc(v ?? "")}"></div>`;
       box.classList.remove("hidden");
       box.innerHTML = `
         <div class="sanitet">
           <div class="sanitet-head">
             <div><div class="small mono">SANITETSBEREDSKAP · DSB VEILEDER, VEDLEGG 2</div>
               <h3>Veilederen anbefaler for dette arrangementet</h3></div>
-            <div class="sanitet-score"><span class="mono">${sanitet.total}</span><span class="small">poeng</span></div>
+            <div class="sanitet-score"><span class="mono" id="san-total">${sanitet.total}</span><span class="small">poeng</span></div>
           </div>
           <div class="sanitet-tall">
-            <div><span class="num">${esc(a.forstehjelpere)}</span><span>førstehjelpere / sanitet</span></div>
-            <div><span class="num">${esc(a.ambulanser)}</span><span>ambulanser</span></div>
-            <div><span class="num">${esc(a.leger)}</span><span>leger</span></div>
-            <div><span class="num">${esc(a.sykepleiere)}</span><span>sykepleiere</span></div>
+            ${tall("san-a-fh", a.forstehjelpere, "førstehjelpere / sanitet")}${tall("san-a-amb", a.ambulanser, "ambulanser")}
+            ${tall("san-a-lege", a.leger, "leger")}${tall("san-a-spl", a.sykepleiere, "sykepleiere")}
           </div>
-          ${a.egen_enhet ? '<p class="small">Veilederen anbefaler egen sanitetsenhet og ekstra utstyr.</p>' : ""}
+          <p class="small ${a.egen_enhet ? "" : "hidden"}" id="san-egen">Veilederen anbefaler egen sanitetsenhet og ekstra utstyr.</p>
           ${(SAN_M => SAN_M.length ? `<ul class="small sanitet-merk">${SAN_M.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "")(sanitet.merknader || [])}
-          <details class="sanitet-detaljer"><summary>Se hvordan Arros har regnet</summary>
-            <table class="rt"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
-            ${sanitet.linjer.map((l) => `<tr><td class="n">${l.faktor}</td><td>${esc(l.navn)}</td><td>${esc(l.valg)}<div class="small">${esc(l.begrunnelse)}</div></td><td class="n">${l.poeng}</td></tr>`).join("")}
-            <tr><td></td><td colspan="2"><strong>Sum</strong></td><td class="n"><strong>${sanitet.total}</strong></td></tr>
+          <details class="sanitet-detaljer"><summary>Se og juster utregningen</summary>
+            <p class="small">Vurderingene er et forslag. Endre en faktor hvis den ikke stemmer, så regnes anbefalingen om.</p>
+            <table class="rt san-tabell"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
+            ${sanitet.linjer.map((l) => `<tr><td class="n">${l.faktor}</td><td>${esc(l.navn)}</td><td>${vurderingCelle(l)}<div class="small">${esc(l.begrunnelse)}</div></td><td class="n" id="san-p-${l.faktor}">${l.poeng}</td></tr>`).join("")}
+            <tr><td></td><td colspan="2"><strong>Sum</strong> <span class="small hidden" id="san-endret">(justert av deg)</span></td><td class="n"><strong id="san-sum">${sanitet.total}</strong></td></tr>
             </tbody></table>
           </details>
           <div class="q" style="margin-top:1rem">Hva legger dere til grunn for sanitetsbemanningen?</div>
@@ -363,24 +403,38 @@
             <label><input type="radio" name="san" value="faerre" ${valg?.valg === "faerre" ? "checked" : ""}>Færre enn anbefalt</label>
             <label><input type="radio" name="san" value="flere" ${valg?.valg === "flere" ? "checked" : ""}>Flere enn anbefalt</label>
           </div>
-          <div id="san-avvik" class="form-grid hidden" style="margin-top:0.7rem">
-            <div class="field"><label for="san-antall">Planlagt antall sanitetspersonell *</label><input id="san-antall" type="number" min="0" inputmode="numeric" value="${esc(valg?.antall ?? "")}"></div>
-            <div class="field full"><label for="san-begr">Hvorfor avviker dere fra anbefalingen? *</label>
+          <div id="san-avvik" class="hidden" style="margin-top:0.7rem">
+            <div class="q" style="font-size:0.95rem">Planlagt antall sanitetspersonell</div>
+            <div class="san-antall-grid">
+              ${felt("san-fh", "Førstehjelpere", valg?.forstehjelpere)}
+              ${felt("san-amb", "Ambulanser", valg?.ambulanser)}
+              ${felt("san-lege", "Leger", valg?.leger)}
+              ${felt("san-spl", "Sykepleiere", valg?.sykepleiere)}
+            </div>
+            <div class="field"><label for="san-begr">Hvorfor avviker dere fra anbefalingen? *</label>
               <textarea id="san-begr" style="min-height:70px" maxlength="1000" placeholder="F.eks. sitteplasser og rolig publikum, legevakt 5 minutter unna, egen avtale med AMK …">${esc(valg?.begrunnelse ?? "")}</textarea></div>
           </div>
         </div>`;
+      box.querySelectorAll("select[data-f]").forEach((el) => el.addEventListener("change", () => { faktorValg[el.dataset.f] = el.value; oppdaterSum(); }));
+      box.querySelectorAll("input[data-k]").forEach((el) => el.addEventListener("change", () => {
+        faktorValg.K = [...box.querySelectorAll("input[data-k]:checked")].map((x) => x.dataset.k).sort(); oppdaterSum();
+      }));
       const toggle = () => $("san-avvik").classList.toggle("hidden", (document.querySelector('input[name="san"]:checked')?.value || "anbefalt") === "anbefalt");
       box.querySelectorAll('input[name="san"]').forEach((r) => r.addEventListener("change", toggle));
-      toggle();
+      toggle(); oppdaterSum();
     }
     function collectSanitet() {
-      if (!sanitet) return { ok: true, value: null };
+      if (!sanitet) return { ok: true, value: null, faktorer: null };
       const valg = document.querySelector('input[name="san"]:checked')?.value || "anbefalt";
-      if (valg === "anbefalt") return { ok: true, value: { valg } };
-      const antall = $("san-antall").value, begrunnelse = $("san-begr").value.trim();
-      if (antall === "" || Number(antall) < 0) return { ok: false, msg: "Oppgi planlagt antall sanitetspersonell." };
-      if (begrunnelse.length < 10) return { ok: false, msg: "Forklar hvorfor sanitetsbemanningen avviker fra anbefalingen." };
-      return { ok: true, value: { valg, antall: Number(antall), begrunnelse } };
+      const faktorer = { ...faktorValg };
+      if (valg === "anbefalt") return { ok: true, value: { valg }, faktorer };
+      const v = { valg, forstehjelpere: $("san-fh").value, ambulanser: $("san-amb").value, leger: $("san-lege").value, sykepleiere: $("san-spl").value };
+      if (["forstehjelpere", "ambulanser", "leger", "sykepleiere"].some((k) => v[k] === "" || Number(v[k]) < 0))
+        return { ok: false, msg: "Oppgi planlagt antall førstehjelpere, ambulanser, leger og sykepleiere (0 hvis ingen)." };
+      for (const k of ["forstehjelpere", "ambulanser", "leger", "sykepleiere"]) v[k] = Number(v[k]);
+      v.begrunnelse = $("san-begr").value.trim();
+      if (v.begrunnelse.length < 10) return { ok: false, msg: "Forklar hvorfor sanitetsbemanningen avviker fra anbefalingen." };
+      return { ok: true, value: v, faktorer };
     }
 
     // ---------- Steg 3: spørsmål ----------
@@ -393,8 +447,11 @@
         if (q.type === "ja_nei" || (q.type === "valg" && q.alternativer?.length)) {
           const egne = (q.alternativer || []).filter((o) => !/^(vet ikke|ukjent|usikker|ikke avklart)/i.test(o));
           const opts = q.type === "ja_nei" ? ["Ja", "Nei", "Ukjent"] : [...egne, "Ukjent"];
+          const i = val.indexOf(" – ");
+          const valgt = i >= 0 ? val.slice(0, i) : val, utdyp = i >= 0 ? val.slice(i + 3) : "";
           input = `<div class="chips">${opts.map((o) =>
-            `<label><input type="radio" name="${id}" value="${esc(o)}" ${val === o ? "checked" : ""}>${esc(o)}</label>`).join("")}</div>`;
+            `<label><input type="radio" name="${id}" value="${esc(o)}" ${valgt === o ? "checked" : ""}>${esc(o)}</label>`).join("")}</div>` +
+            `<input class="utdyp" id="${id}-utdyp" maxlength="600" placeholder="Utdyp gjerne (valgfritt)" value="${esc(utdyp)}">`;
         } else if (q.type === "tall") {
           input = `<input id="${id}" type="number" inputmode="numeric" value="${esc(val)}" style="max-width:200px">`;
         } else {
@@ -409,17 +466,18 @@
         const id = "q-" + q.id;
         const r = document.querySelector(`input[name="${CSS.escape(id)}"]:checked`);
         const el = document.getElementById(id);
-        a[q.id] = r ? r.value : el ? el.value.trim() : "";
+        const utdyp = document.getElementById(id + "-utdyp")?.value.trim() || "";
+        a[q.id] = r ? r.value + (utdyp ? " – " + utdyp : "") : el ? el.value.trim() : (utdyp ? "Utdyping: " + utdyp : "");
       }
       return a;
     }
-    let sanitetValg = null;
+    let sanitetValg = null, sanitetFaktorer = null;
     $("step-3").addEventListener("submit", (e) => {
       e.preventDefault();
       const san = collectSanitet();
       if (!san.ok) { $("err-3").textContent = san.msg; $("sanitet-box").scrollIntoView({ behavior: "smooth" }); return; }
       $("err-3").textContent = "";
-      sanitetValg = san.value;
+      sanitetValg = san.value; sanitetFaktorer = san.faktorer;
       run(collectAnswers());
     });
 
@@ -439,7 +497,7 @@
       for (let i = startAt; i < STEPS.length; i++) {
         mark(i, "running");
         try {
-          await Auth.ros(STEPS[i], i === 0 ? { id: analysisId, answers, sanitet_valg: sanitetValg } : { id: analysisId });
+          await Auth.ros(STEPS[i], i === 0 ? { id: analysisId, answers, sanitet_valg: sanitetValg, sanitet_faktorer: sanitetFaktorer } : { id: analysisId });
         } catch (ex) {
           mark(i, "failed");
           $("err-4").textContent = ex.message;

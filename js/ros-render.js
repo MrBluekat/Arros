@@ -56,7 +56,9 @@
     const a = san.anbefaling || {};
     const v = san.kundevalg;
     const valgTxt = !v ? "" : v.valg === "anbefalt" ? "Arrangøren legger veilederens anbefaling til grunn."
-      : `Arrangøren planlegger <strong>${v.valg === "faerre" ? "færre" : "flere"}</strong> enn anbefalt: <strong>${esc(v.antall)}</strong> sanitetspersonell. Begrunnelse: ${esc(v.begrunnelse)}`;
+      : `Arrangøren planlegger <strong>${v.valg === "faerre" ? "færre" : "flere"}</strong> enn anbefalt: ${v.ambulanser !== undefined
+        ? `<strong>${esc(v.ambulanser)}</strong> ambulanser, <strong>${esc(v.forstehjelpere)}</strong> førstehjelpere, <strong>${esc(v.leger)}</strong> leger og <strong>${esc(v.sykepleiere)}</strong> sykepleiere`
+        : `<strong>${esc(v.antall)}</strong> sanitetspersonell`}. Begrunnelse: ${esc(v.begrunnelse)}`;
     return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Anbefalt bemanning</span><span class="mono">${san.total} poeng</span></div>
       <div class="panel-body">
         <div class="sanitet-tall" style="margin-top:0">

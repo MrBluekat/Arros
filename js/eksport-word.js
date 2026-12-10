@@ -203,7 +203,7 @@
         new TableRow({ children: [an.forstehjelpere, an.ambulanser, an.leger, an.sykepleiere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
       const v = san.kundevalg;
       if (v) inn.push(p(v.valg === "anbefalt" ? "Arrangøren legger veilederens anbefaling til grunn."
-        : `Arrangøren planlegger ${v.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${v.antall} sanitetspersonell. Begrunnelse: ${v.begrunnelse}`, { spacing: { before: 160, after: 120 } }));
+        : `Arrangøren planlegger ${v.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${v.ambulanser !== undefined ? `${v.ambulanser} ambulanser, ${v.forstehjelpere} førstehjelpere, ${v.leger} leger og ${v.sykepleiere} sykepleiere` : `${v.antall} sanitetspersonell`}. Begrunnelse: ${v.begrunnelse}`, { spacing: { before: 160, after: 120 } }));
       (san.merknader || []).forEach((m) => inn.push(punkt(m)));
       inn.push(tabell([hode(["", "Faktor", "Vurdering", "Poeng"], [6, 30, 54, 10]),
         ...(san.linjer || []).map((l) => new TableRow({ children: [celle(l.faktor, { midt: true }), celle(l.navn),
