@@ -269,9 +269,17 @@
     const hs = r.hendelser || [];
     const c = counts(hs, true);
     const navn = e.navn || row.title || "arrangementet";
+    const fordeling = `Etter tiltak ligger ${c.grønn} ${c.grønn === 1 ? "hendelse" : "hendelser"} i grønn sone, ${c.gul} i gul sone og ${c.rød} i rød sone.`;
+    if (!c.rød) {
+      return `Alle uønskede hendelser i denne analysen er vurdert, og tiltakene som er beskrevet er vurdert og vedtatt. ` +
+        `Med disse tiltakene gjennomført ansees restrisikoen som akseptabel risiko for gjennomføringen av ${navn}.\n` + fordeling;
+    }
+    const rode = hs.filter((h) => sone(h.s_etter, h.k_etter) === "rød").map((h) => `${h.nr}. ${h.hendelse}`).join("; ");
     return `Alle uønskede hendelser i denne analysen er vurdert, og tiltakene som er beskrevet er vurdert og vedtatt. ` +
-      `Med disse tiltakene gjennomført ansees restrisikoen som akseptabel risiko for gjennomføringen av ${navn}.\n` +
-      `Etter tiltak ligger ${c.grønn} ${c.grønn === 1 ? "hendelse" : "hendelser"} i grønn sone, ${c.gul} i gul sone og ${c.rød} i rød sone.`;
+      `Med disse tiltakene gjennomført ansees restrisikoen som akseptabel risiko for gjennomføringen av ${navn}, ` +
+      `med unntak av ${c.rød === 1 ? "hendelsen som fortsatt ligger" : "hendelsene som fortsatt ligger"} i rød sone: ${rode}.\n` +
+      `Rød restrisiko er normalt ikke akseptabel. ${c.rød === 1 ? "Denne hendelsen" : "Disse hendelsene"} vurderes særskilt før gjennomføring, ` +
+      `og det iverksettes ytterligere tiltak, eller risikoen aksepteres uttrykkelig av arrangementsledelsen.\n` + fordeling;
   }
 
   // Forside for eksport (PDF). Logo hvis lastet opp, ellers navnet på arrangementet/artisten.
