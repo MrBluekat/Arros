@@ -521,6 +521,15 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
   .sanitet-tall div, .stat, .fact { background: #fff !important; color: #000 !important; border-color: #bbb !important; }
   .sanitet-tall .num, .sanitet-tall span { color: #000 !important; }
   .rtag { color: #000 !important; font-weight: 700; }
+  /* Sideskift: overskrifter blir ikke stående alene nederst, og bokser og små tabeller deles ikke */
+  .report h2, .report h3, .report .panel-tittel, .report section > p.small, .report .panel-head { break-after: avoid; page-break-after: avoid; }
+  .report .panel, .report .fact, .report .stat, .report .stat-row, .report .facts, .report dl.kv,
+  .report .sanitet-tall, .report details.klapp { break-inside: avoid; page-break-inside: avoid; }
+  .report h2 { break-before: auto; }
+  .report p, .report li { orphans: 3; widows: 3; }
+  /* Den lange tiltakstabellen kan deles mellom rader; overskriftsraden gjentas på hver side */
+  table.rt thead { display: table-header-group; }
+  table.rt tr, table.rt td { break-inside: avoid; page-break-inside: avoid; }
   .z-grønn { background: #cfeedd !important; } .z-gul { background: #fbe7bf !important; } .z-rød { background: #f6c9ca !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   a { color: #000; text-decoration: none; }

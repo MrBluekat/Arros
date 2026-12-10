@@ -47,13 +47,17 @@
 
     // ---------- små hjelpere ----------
     const p = (tekst, o = {}) => new Paragraph({ spacing: { after: 120 }, ...o, children: [new TextRun({ text: String(tekst ?? ""), ...(o.run || {}) })] });
-    const liten = (tekst) => p(tekst, { run: { size: 18, color: "555555" } });
+    const liten = (tekst) => p(tekst, { keepNext: true, run: { size: 18, color: "555555" } });
+    // Tabeller holdes samlet på én side (hvert avsnitt i cellene er «hold med neste»).
+    // Unntaket er den lange tiltakstabellen, som får dele seg mellom rader med gjentatt overskriftsrad.
+    let holdSammen = true;
     let kap = 0;
-    const h1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 360, after: 160 },
+    const h1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, keepNext: true, spacing: { before: 360, after: 160 },
       children: [new TextRun({ text: `${String(++kap).padStart(2, "0")}  `, color: "2F6FB0" }), new TextRun(t)] });
     const h2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 200, after: 100 }, children: [new TextRun(t)] });
-    const punkt = (t) => new Paragraph({ numbering: { reference: "punkt", level: 0 }, spacing: { after: 60 }, children: [new TextRun(String(t))] });
-    const punkter = (xs) => (xs?.length ? xs.map(punkt) : [p("–")]);
+    const punkt = (t, hold = false) => new Paragraph({ numbering: { reference: "punkt", level: 0 }, keepNext: hold, spacing: { after: 60 }, children: [new TextRun(String(t))] });
+    // Korte lister holdes samlet (alle punkter unntatt det siste er «hold med neste»).
+    const punkter = (xs) => (xs?.length ? xs.map((x, i) => punkt(x, xs.length <= 12 && i < xs.length - 1)) : [p("–")]);
     const kant = { style: BorderStyle.SINGLE, size: 4, color: "BBBBBB" };
     const kanter = { top: kant, bottom: kant, left: kant, right: kant };
     const celle = (innhold, o = {}) => new TableCell({
@@ -63,9 +67,9 @@
       columnSpan: o.span,
       verticalAlign: o.vAlign,
       children: Array.isArray(innhold) ? (innhold.length ? innhold : [new Paragraph("")])
-        : [new Paragraph({ keepNext: o.hold, alignment: o.midt ? AlignmentType.CENTER : undefined, children: [new TextRun({ text: String(innhold ?? ""), bold: o.fet, size: o.str })] })],
+        : [new Paragraph({ keepNext: o.hold ?? holdSammen, alignment: o.midt ? AlignmentType.CENTER : undefined, children: [new TextRun({ text: String(innhold ?? ""), bold: o.fet, size: o.str })] })],
     });
-    const hode = (titler, bredder) => new TableRow({ tableHeader: true,
+    const hode = (titler, bredder) => new TableRow({ tableHeader: true, cantSplit: true,
       children: titler.map((t, i) => celle(t, { fet: true, fyll: "E8EDF3", bredde: bredder?.[i], str: 18 })) });
     const tabell = (rader) => new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rader });
     const risiko = (s, k) => celle(`${s * k}`, { fyll: FARGE[sone(s, k)], midt: true, fet: true });
@@ -101,7 +105,7 @@
       ["Målgruppe", e.malgruppe], ["Alkohol", e.alkohol], ["Befaring", e.befaring],
       ["Artister", e.artister?.length ? e.artister.join(", ") : ""], ["Områder i analysen", (r.omrader || []).join(", ")],
     ].filter(([, v]) => v);
-    inn.push(tabell(fakta.map(([k, v]) => new TableRow({ children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
+    inn.push(tabell(fakta.map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
 
     // Sammendrag
     const teller = (etter) => { const c = { rød: 0, gul: 0, grønn: 0 }; hs.forEach((h) => c[etter ? sone(h.s_etter, h.k_etter) : sone(h.s, h.k)]++); return c; };
@@ -111,7 +115,7 @@
     inn.push(p(r.sammendrag));
     inn.push(tabell([
       hode(["Uønskede hendelser", "Røde uten tiltak", "Røde etter tiltak", "Tiltak iverksatt"]),
-      new TableRow({ children: [hs.length, f.rød, a.rød, antallTiltak].map((x) => celle(String(x), { midt: true, fet: true, str: 28 })) }),
+      new TableRow({ cantSplit: true, children: [hs.length, f.rød, a.rød, antallTiltak].map((x) => celle(String(x), { midt: true, fet: true, str: 28 })) }),
     ]));
     inn.push(h2("Forslag til akseptert risikonivå"));
     inn.push(liten("DSB 2.1.2 – må fastsettes av arrangementsledelsen"));
@@ -127,7 +131,7 @@
     inn.push(p("Analysen følger metodikken i DSBs Veileder for sikkerhet ved store arrangementer (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert."));
     inn.push(p(`Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.`));
     inn.push(tabell([hode(["", "Sannsynlighet (S)", "Konsekvens (K)"], [10, 45, 45]),
-      ...[1, 2, 3, 4, 5].map((i) => new TableRow({ children: [celle(String(i), { midt: true, fet: true }), celle(S_NAVN[i]), celle(K_NAVN[i])] }))]));
+      ...[1, 2, 3, 4, 5].map((i) => new TableRow({ cantSplit: true, children: [celle(String(i), { midt: true, fet: true }), celle(S_NAVN[i]), celle(K_NAVN[i])] }))]));
     inn.push(liten("Risiko = S × K. Grønn 1–4: overvåkes. Gul 5–10: skal håndteres. Rød 12–25: skal elimineres eller reduseres, normalt ikke akseptabelt."));
     inn.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Kilde: ", size: 18 }), new ExternalHyperlink({
       link: "https://www.dsb.no/siteassets/rapporter-og-publikasjoner/veileder/veileder-for-sikkerhet-ved-store-arrangementer.pdf",
@@ -157,7 +161,7 @@
       inn.push(h1("Publikums- og artistprofil"));
       inn.push(liten("Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil)."));
       const kv = (obj, skip = []) => tabell(Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
-        .map(([k, v]) => new TableRow({ children: [celle(NAVN[k] || k, { fet: true, bredde: 32, fyll: "F4F6F8" }), celle(v, { bredde: 68 })] })));
+        .map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(NAVN[k] || k, { fet: true, bredde: 32, fyll: "F4F6F8" }), celle(v, { bredde: 68 })] })));
       inn.push(h2("Publikumsprofil")); inn.push(kv(pp));
       for (const ap of row.profiler.artistprofiler || []) { inn.push(h2(`Artistprofil: ${ap.artist}`)); inn.push(kv(ap, ["artist"])); }
     }
@@ -170,7 +174,7 @@
           ...[1, 2, 3, 4, 5].map((k) => celle(hs.filter((h) => (etter ? h.s_etter : h.s) === s && (etter ? h.k_etter : h.k) === k).map((h) => h.nr).join(", "),
             { fyll: FARGE[sone(s, k)], midt: true, bredde: 18.4, str: 18, hold: true }))] }));
       }
-      rader.push(new TableRow({ children: [celle("S / K", { midt: true, str: 16 }), ...[1, 2, 3, 4, 5].map((k) => celle(String(k), { fet: true, midt: true }))] }));
+      rader.push(new TableRow({ cantSplit: true, children: [celle("S / K", { midt: true, str: 16 }), ...[1, 2, 3, 4, 5].map((k) => celle(String(k), { fet: true, midt: true }))] }));
       return tabell(rader);
     };
     inn.push(h1("Risikomatrise"));
@@ -181,6 +185,7 @@
     // Tiltak og restrisiko
     inn.push(h1("Tiltak og restrisiko"));
     inn.push(liten("Risikoreduserende tiltak er forebyggende og senker sannsynligheten. Konsekvensreduserende tiltak er skadebegrensende og senker konsekvensen hvis hendelsen likevel skjer."));
+    holdSammen = false;
     inn.push(tabell([
       hode(["Nr", "Hendelse", "Risikoreduserende", "Konsekvensreduserende", "Før", "Etter", "Kommentar"], [5, 18, 24, 24, 7, 7, 15]),
       ...hs.map((h) => new TableRow({ cantSplit: true, children: [
@@ -192,6 +197,7 @@
         celle(h.kommentar, { str: 16 }),
       ] })),
     ]));
+    holdSammen = true;
 
     // Sanitet
     const san = row.sanitet;
@@ -200,14 +206,14 @@
       inn.push(h1("Sanitetsberedskap"));
       inn.push(liten(`Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Totalt ${san.total} poeng.`));
       inn.push(tabell([hode(["Førstehjelpere / sanitet", "Ambulanser", "Leger", "Sykepleiere"]),
-        new TableRow({ children: [an.forstehjelpere, an.ambulanser, an.leger, an.sykepleiere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
+        new TableRow({ cantSplit: true, children: [an.forstehjelpere, an.ambulanser, an.leger, an.sykepleiere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
       const v = san.kundevalg;
       if (v) inn.push(p(v.valg === "anbefalt" ? "Arrangøren legger veilederens anbefaling til grunn."
-        : `Arrangøren planlegger ${v.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${v.ambulanser !== undefined ? `${v.ambulanser} ambulanser, ${v.forstehjelpere} førstehjelpere, ${v.leger} leger og ${v.sykepleiere} sykepleiere` : `${v.antall} sanitetspersonell`}. Begrunnelse: ${v.begrunnelse}`, { spacing: { before: 160, after: 120 } }));
-      (san.merknader || []).forEach((m) => inn.push(punkt(m)));
+        : `Arrangøren planlegger ${v.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${v.ambulanser !== undefined ? `${v.ambulanser} ambulanser, ${v.forstehjelpere} førstehjelpere, ${v.leger} leger og ${v.sykepleiere} sykepleiere` : `${v.antall} sanitetspersonell`}. Begrunnelse: ${v.begrunnelse}`, { keepNext: true, spacing: { before: 160, after: 120 } }));
+      (san.merknader || []).forEach((m) => inn.push(punkt(m, true)));
       inn.push(tabell([hode(["", "Faktor", "Vurdering", "Poeng"], [6, 30, 54, 10]),
-        ...(san.linjer || []).map((l) => new TableRow({ children: [celle(l.faktor, { midt: true }), celle(l.navn),
-          celle([new Paragraph({ children: [new TextRun({ text: l.valg, size: 18 })] }), new Paragraph({ children: [new TextRun({ text: l.begrunnelse || "", size: 16, color: "666666" })] })]),
+        ...(san.linjer || []).map((l) => new TableRow({ cantSplit: true, children: [celle(l.faktor, { midt: true }), celle(l.navn),
+          celle([new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: l.valg, size: 18 })] }), new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: l.begrunnelse || "", size: 16, color: "666666" })] })]),
           celle(String(l.poeng), { midt: true })] }))]));
     }
 
