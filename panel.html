@@ -46,7 +46,7 @@
                 <h3>Eksempelanalyse: utendørs konsert for 20 000</h3>
                 <div class="meta"><span>Laget med Arros</span><span>Oppdiktede artister og arrangør</span></div>
                 <p class="small" style="margin:0 0 0.8rem">En komplett ROS-analyse laget med Arros, med research, sanitetsberegning, risikomatrise, uønskede hendelser og tiltak. Slik ser du hva du får før du lager din egen.</p>
-                <a class="btn" id="eksempel-lenke" href="#" aria-disabled="true">Åpne eksempel</a>
+                <a class="btn" href="ros.html?eksempel=1">Åpne eksempel</a>
               </div>
             </div>
           </div>
@@ -230,9 +230,6 @@
     const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     async function loadAnalyses() {
       // Eksempelanalysen er lesbar for alle innloggede, men skal ikke stå i «Mine ROS-analyser».
-      sb.from("ros_analyses").select("id").eq("eksempel", true).limit(1).then(({ data: e }) => {
-        if (e?.[0]) { $("eksempel-lenke").href = "ros.html?id=" + e[0].id; $("eksempel-lenke").removeAttribute("aria-disabled"); }
-      });
       const { data, error } = await sb.from("ros_analyses").select("id,title,status,created_at,event").eq("eksempel", false).order("created_at", { ascending: false }).limit(50);
       if (error || !data?.length) return;
       $("ros-count").textContent = data.length;

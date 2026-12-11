@@ -15,7 +15,7 @@
     <a class="brand" href="panel.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
     <div class="topbar-spacer"></div>
     <div data-theme-picker></div>
-    <a class="btn ghost" href="panel.html">Kontrollpanel</a>
+    <a class="btn ghost" href="panel.html" id="topp-lenke">Kontrollpanel</a>
   </header>
   <main class="report" id="report"></main>
 
@@ -136,11 +136,27 @@
   <script src="js/eksport-word.js"></script>
   <script>
     (async () => {
-      const user = await Auth.requireUser();
-      if (!user) return;
-      await Auth.loadProfile(); await Auth.syncTheme();
-      const id = new URLSearchParams(location.search).get("id");
-      const { data: row } = id ? await sb.from("ros_analyses").select("*").eq("id", id).maybeSingle() : { data: null };
+      // ?eksempel=1 viser eksempelanalysen, også for besøkende som ikke er logget inn.
+      const params = new URLSearchParams(location.search);
+      const visEksempel = params.get("eksempel") === "1";
+      let user = null;
+      if (visEksempel) {
+        const { data: { session } } = await sb.auth.getSession();
+        user = session?.user ?? null;
+        if (!user) {
+          const a = document.getElementById("topp-lenke"); a.textContent = "Opprett konto"; a.href = "logg-inn.html#registrer"; a.className = "btn primary";
+          document.querySelector(".topbar .brand").href = "index.html";
+        }
+      } else {
+        user = await Auth.requireUser();
+        if (!user) return;
+      }
+      if (user) { await Auth.loadProfile(); await Auth.syncTheme(); }
+      const id = params.get("id");
+      const KOLONNER = "id,title,status,event,result,research,profiler,sanitet,template_version,logo_data,eksempel,created_at,updated_at";
+      const { data: row } = visEksempel
+        ? await sb.from("ros_analyses").select(user ? "*" : KOLONNER).eq("eksempel", true).limit(1).maybeSingle()
+        : id ? await sb.from("ros_analyses").select("*").eq("id", id).maybeSingle() : { data: null };
       const main = document.getElementById("report");
       if (!row) main.innerHTML = '<div class="empty">Fant ikke ROS-analysen. <a href="panel.html">Til kontrollpanelet</a></div>';
       else if (row.status !== "ferdig") location.replace("ny-ros.html?id=" + encodeURIComponent(row.id));
@@ -150,7 +166,7 @@
       // ---------- Manuell redigering av hendelser ----------
       function tegn() {
         // Eksempelanalysen (eller andres analyser) vises uten redigering og eksport. Eieren kan redigere som vanlig.
-        const egen = row.user_id === user.id;
+        const egen = !!user && row.user_id === user.id;
         main.innerHTML = (row.eksempel ? '<div class="notice eksempel-merknad no-print">Dette er en eksempelanalyse laget med Arros. Artister, arrangør og ansvarlig person er oppdiktet.' +
           (egen ? " Du eier eksempelet og kan redigere det." : "") + "</div>" : "") + RosRender.report(row, { editable: egen });
         if (!egen) main.querySelector("#btn-eksport")?.remove();
