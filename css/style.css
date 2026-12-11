@@ -697,3 +697,17 @@ button[hidden], .btn[hidden] { display: none !important; }
 .ts-hendelser label { display: flex; align-items: center; gap: 0.45rem; margin: 0; color: var(--text); }
 .ts-hendelser input { width: auto; }
 #tekst textarea { width: 100%; }
+
+/* Juridiske sider (personvern, vilkår) */
+.juridisk { max-width: 46rem; padding-top: 3rem; padding-bottom: 4rem; line-height: 1.6; }
+.juridisk h1 { font-size: 2rem; margin: 0 0 0.6rem; letter-spacing: -0.02em; }
+.juridisk .ingress { font-size: 1.08rem; color: var(--text-muted); margin: 0 0 0.4rem; }
+.juridisk h2 { font-size: 1.2rem; margin: 2.2rem 0 0.6rem; }
+.juridisk h3 { font-size: 1rem; margin: 1.3rem 0 0.4rem; }
+.juridisk ul { padding-left: 1.2rem; }
+.juridisk li { margin: 0.25rem 0; }
+.juridisk a { color: var(--accent); }
+.juridisk table.tabell { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0.6rem 0 1rem; }
+.juridisk table.tabell th, .juridisk table.tabell td { text-align: left; vertical-align: top; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+.juridisk table.tabell th { color: var(--text-muted); font-weight: 600; }
+@media (max-width: 640px) { .juridisk table.tabell { font-size: 0.82rem; } .juridisk table.tabell th, .juridisk table.tabell td { padding: 0.4rem; } }

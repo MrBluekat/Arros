@@ -58,6 +58,10 @@ Deno.serve(async (req) => {
       .eq("ip_hash", ipHash).gte("created_at", siden);
     if ((count ?? 0) >= MAKS_PER_TIME) return svar(429, { error: "Du har sendt mange meldinger. Prøv igjen om en time." });
 
+    // Meldinger eldre enn 12 måneder slettes (se personvernerklæringen).
+    const grense = new Date(Date.now() - 365 * 864e5).toISOString();
+    await admin.from("kontakt_meldinger").delete().lt("created_at", grense);
+
     const { data: rad, error } = await admin.from("kontakt_meldinger")
       .insert({ navn, epost, melding, ip_hash: ipHash }).select("id").single();
     if (error) { console.error(error); return svar(500, { error: "Kunne ikke sende meldingen. Prøv igjen senere." }); }
