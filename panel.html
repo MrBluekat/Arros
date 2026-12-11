@@ -67,7 +67,7 @@
           <p>Beskriv arrangementet, svar på oppfølgingsspørsmål og få en ferdig analyse.</p>
           <p class="til-gode" id="til-gode" hidden></p>
           <button class="primary block" type="button" data-new-ros>Kom i gang</button>
-          <button type="button" class="lenke-knapp kjop-flere" data-kjop>Kjøp analyser på forhånd</button>
+          <button type="button" class="lenke-knapp kjop-flere" data-kjop>Kjøp flere analyser</button>
         </div>
 
         <div class="panel">
@@ -78,9 +78,12 @@
               <dt>E-post</dt><dd id="acc-email">–</dd>
               <dt>Organisasjon</dt><dd id="acc-org">–</dd>
               <dt>Innlogging</dt><dd id="acc-provider">–</dd>
-              <dt>Analyser til gode</dt><dd><span id="acc-credits">–</span> <button type="button" class="lenke-knapp inline" data-kjop>Kjøp flere</button></dd>
+              <dt>Analyser til gode</dt><dd><span id="acc-credits">–</span></dd>
             </dl>
-            <button type="button" class="btn fare small-btn" id="slett-konto-btn" style="margin-top:0.9rem">Slett konto</button>
+            <div class="row konto-knapper">
+              <button type="button" class="btn small-btn" id="pw-btn" hidden>Endre passord</button>
+              <button type="button" class="btn fare small-btn" id="slett-konto-btn">Slett konto</button>
+            </div>
           </div>
         </div>
       </div>
@@ -107,6 +110,21 @@
       </div>
       <div id="terms-error" class="error-text" style="text-align:right"></div>
     </div>
+  </dialog>
+
+  <dialog id="pw-dialog" aria-labelledby="pw-tittel">
+    <form class="panel-body" id="pw-form" novalidate>
+      <h2 id="pw-tittel">Endre passord</h2>
+      <div class="field"><label for="pw-na">Nåværende passord</label><input id="pw-na" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="pw-ny">Nytt passord</label><input id="pw-ny" type="password" autocomplete="new-password">
+        <div class="small muted" style="margin-top:0.3rem">Minst 10 tegn. En setning er lett å huske og vanskelig å gjette.</div></div>
+      <div class="field"><label for="pw-ny2">Gjenta nytt passord</label><input id="pw-ny2" type="password" autocomplete="new-password"></div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" id="pw-avbryt">Avbryt</button>
+        <button type="submit" class="primary" id="pw-lagre">Lagre nytt passord</button>
+      </div>
+      <div id="pw-feil" class="error-text" style="text-align:right"></div>
+    </form>
   </dialog>
 
   <dialog id="slett-dialog" aria-labelledby="slett-tittel">
@@ -194,6 +212,8 @@
       $("acc-org").textContent = p?.organization || "–";
       const provider = user.app_metadata?.provider;
       $("acc-provider").textContent = provider === "google" ? "Google" : "E-post og passord";
+      // Endre passord bare for kontoer med e-post og passord (ikke Google).
+      $("pw-btn").hidden = !(user.identities || [{ provider }]).some((i) => i.provider === "email");
       visKreditt(p);
       if (p?.role === "admin") $("admin-link").hidden = false;
       if (q.get("betalt")) ventPaBetaling(q.get("betalt"), q.get("start") === "1");
@@ -393,6 +413,31 @@
       melding("Betalingen er ikke bekreftet ennå. Last siden på nytt om litt. Ta kontakt hvis analysen ikke dukker opp.", "error");
     }
 
+    // Endre passord: sjekker nåværende passord ved å logge inn på nytt, og lagrer så det nye.
+    const pwDlg = $("pw-dialog");
+    $("pw-btn").onclick = () => { $("pw-form").reset(); $("pw-feil").textContent = ""; pwDlg.showModal(); $("pw-na").focus(); };
+    $("pw-avbryt").onclick = () => pwDlg.close();
+    $("pw-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const feil = $("pw-feil"); feil.textContent = "";
+      const na = $("pw-na").value, ny = $("pw-ny").value;
+      if (!na) return (feil.textContent = "Skriv inn nåværende passord.");
+      if (ny.length < 10) return (feil.textContent = "Det nye passordet må ha minst 10 tegn.");
+      if (ny !== $("pw-ny2").value) return (feil.textContent = "De nye passordene er ikke like.");
+      if (ny === na) return (feil.textContent = "Det nye passordet må være forskjellig fra det gamle.");
+      const btn = $("pw-lagre"); btn.disabled = true;
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        const { error: e1 } = await sb.auth.signInWithPassword({ email: session.user.email, password: na });
+        if (e1) throw new Error(e1.code === "invalid_credentials" || /invalid login/i.test(e1.message || "") ? "Nåværende passord er feil." : Auth.message(e1));
+        const { error: e2 } = await sb.auth.updateUser({ password: ny });
+        if (e2) throw new Error(Auth.message(e2));
+        pwDlg.close();
+        melding("Passordet er endret.", "success");
+      } catch (err) { feil.textContent = err.message; }
+      btn.disabled = false;
+    });
+
     // Slett konto: serverfunksjonen sletter brukeren, og profil, analyser og bekreftelser følger med (on delete cascade).
     const slettDlg = $("slett-dialog");
     $("slett-konto-btn").onclick = () => {
@@ -421,7 +466,7 @@
         btn.textContent = "Slett kontoen"; btn.disabled = false;
       }
     };
-    [termsDlg, dlg, slettDlg].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+    [termsDlg, dlg, slettDlg, pwDlg].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
     // Logget ut i en annen fane? Send til innlogging.
     sb.auth.onAuthStateChange((event) => {

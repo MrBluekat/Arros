@@ -747,3 +747,4 @@ button.lenke-knapp.kjop-flere { display: block; margin: 0.7rem auto 0; }
 button.lenke-knapp.inline { display: inline; margin: 0 0 0 0.5rem; }
 button.lenke-knapp[hidden] { display: none; }
 .stepper input { margin: 0; padding: 0.45rem 0.2rem; } .stepper button { margin: 0; } .antall-rad { align-items: center; }
+.konto-knapper { gap: 0.5rem; margin-top: 0.9rem; } .konto-knapper [hidden] { display: none; }
