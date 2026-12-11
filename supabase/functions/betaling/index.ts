@@ -158,8 +158,8 @@ async function handle(req: Request, user: any, b: any) {
     case "admin_oversikt": {
       const [{ data: koder }, { data: kjop }] = await Promise.all([
         admin.from("rabattkoder").select("*").order("created_at", { ascending: false }),
-        admin.from("kjop").select("id, created_at, betalt_at, epost, navn, organisasjon, antall, total_ore, mva_ore, rabatt_ore, rabattkode, leverandor, status")
-          .order("created_at", { ascending: false }).limit(200),
+        admin.from("kjop").select("id, created_at, betalt_at, epost, navn, organisasjon, antall, pris_ore_eks_mva, total_ore, mva_ore, rabatt_ore, rabattkode, leverandor, status, betaling_ref")
+          .order("created_at", { ascending: false }).limit(5000),
       ]);
       return { innstillinger: inn, koder: koder ?? [], kjop: kjop ?? [], stripe: !!STRIPE_KEY };
     }

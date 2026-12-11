@@ -748,3 +748,8 @@ button.lenke-knapp.inline { display: inline; margin: 0 0 0 0.5rem; }
 button.lenke-knapp[hidden] { display: none; }
 .stepper input { margin: 0; padding: 0.45rem 0.2rem; } .stepper button { margin: 0; } .antall-rad { align-items: center; }
 .konto-knapper { gap: 0.5rem; margin-top: 0.9rem; } .konto-knapper [hidden] { display: none; }
+.kj-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 0.6rem; align-items: end; margin-bottom: 0.4rem; }
+.kj-filter .f-sok { grid-column: 1 / 3; }
+.kj-filter .f-knapper { grid-column: 3 / -1; display: flex; gap: 0.5rem; justify-content: flex-end; margin-bottom: 0.9rem; }
+@media (max-width: 640px) { .kj-filter { grid-template-columns: 1fr 1fr; } .kj-filter .f-sok, .kj-filter .f-knapper { grid-column: 1 / -1; } }
+.kjop-seksjon { margin-top: 1rem; } .kjop-seksjon .kj-filter { grid-template-columns: repeat(6, minmax(0, 1fr)); } .kjop-seksjon .kj-filter .f-sok { grid-column: 1 / 4; } .kjop-seksjon .kj-filter .f-knapper { grid-column: 4 / -1; } @media (max-width: 900px) { .kjop-seksjon .kj-filter { grid-template-columns: 1fr 1fr; } .kjop-seksjon .kj-filter .f-sok, .kjop-seksjon .kj-filter .f-knapper { grid-column: 1 / -1; } }

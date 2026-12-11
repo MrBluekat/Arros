@@ -47,10 +47,6 @@
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head"><span>Kjøp</span><span class="small mono" id="kj-sum"></span></div>
-          <div class="panel-body"><div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Dato</th><th>Kunde</th><th>Antall</th><th>Beløp inkl. mva</th><th>Rabattkode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
-        </div>
       </div>
 
       <div class="stack">
@@ -69,6 +65,28 @@
           <div class="panel-head"><span>Status</span></div>
           <div class="panel-body"><dl class="kv"><dt>Kortbetaling (Stripe)</dt><dd id="s-stripe">–</dd><dt>Vipps</dt><dd>Ikke satt opp</dd></dl></div>
         </div>
+      </div>
+    </div>
+
+    <div class="kjop-seksjon">
+        <div class="panel">
+        <div class="panel-head"><span>Kjøp</span><span class="small mono" id="kj-sum"></span></div>
+        <div class="panel-body">
+          <div class="kj-filter">
+            <div class="field"><label for="f-fra">Fra dato</label><input id="f-fra" type="date"></div>
+            <div class="field"><label for="f-til">Til dato</label><input id="f-til" type="date"></div>
+            <div class="field"><label for="f-status">Status</label>
+              <select id="f-status"><option value="">Alle</option><option value="betalt">Betalt</option><option value="opprettet">Påbegynt</option><option value="avbrutt">Avbrutt</option><option value="refundert">Refundert</option></select></div>
+            <div class="field"><label for="f-lev">Betalt med</label>
+              <select id="f-lev"><option value="">Alle</option><option value="stripe">Kort</option><option value="vipps">Vipps</option><option value="gratis">Gratis (kode)</option></select></div>
+            <div class="field f-sok"><label for="f-sok">Søk</label><input id="f-sok" type="search" placeholder="Kunde, e-post, organisasjon eller rabattkode"></div>
+            <div class="f-knapper">
+              <button type="button" class="btn" id="f-nullstill">Nullstill</button>
+              <button type="button" class="primary" id="f-eksport">Eksporter til Excel</button>
+            </div>
+          </div>
+          <div class="small muted" id="kj-utvalg" style="margin:0 0 0.6rem"></div>
+          <div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Tidspunkt</th><th>Kunde</th><th>Antall</th><th>Beløp inkl. mva</th><th>Rabattkode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
       </div>
     </div>
   </main>
@@ -119,13 +137,91 @@
       }).join("") : '<tr><td colspan="6" class="muted">Ingen rabattkoder ennå.</td></tr>';
       const betalt = o.kjop.filter((k) => k.status === "betalt");
       $("kj-sum").textContent = `${betalt.length} betalt · ${kr(betalt.reduce((s, k) => s + k.total_ore, 0))}`;
-      $("kj-tabell").querySelector("tbody").innerHTML = o.kjop.length ? o.kjop.map((k) => {
+      alleKjop = o.kjop;
+      visKjop();
+    }
+
+    // ---------- Kjøp: filter og eksport ----------
+    let alleKjop = [];
+    const tid = (k) => k.betalt_at || k.created_at;
+    const osloDag = (s) => new Date(s).toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" }); // ÅÅÅÅ-MM-DD
+    const tidspunkt = (s) => {
+      const d = new Date(s), o = { timeZone: "Europe/Oslo" };
+      return d.toLocaleDateString("nb-NO", { ...o, day: "2-digit", month: "2-digit", year: "numeric" }) + " kl. " + d.toLocaleTimeString("nb-NO", { ...o, hour: "2-digit", minute: "2-digit" });
+    };
+    function filtrert() {
+      const fra = $("f-fra").value, til = $("f-til").value, st = $("f-status").value, lev = $("f-lev").value;
+      const sok = $("f-sok").value.trim().toLowerCase();
+      return alleKjop.filter((k) => {
+        const d = osloDag(tid(k));
+        if (fra && d < fra) return false;
+        if (til && d > til) return false;
+        if (st && k.status !== st) return false;
+        if (lev && k.leverandor !== lev) return false;
+        if (sok && ![k.navn, k.epost, k.organisasjon, k.rabattkode].some((v) => String(v || "").toLowerCase().includes(sok))) return false;
+        return true;
+      });
+    }
+    function visKjop() {
+      const liste = filtrert();
+      const betalt = liste.filter((k) => k.status === "betalt");
+      const sum = betalt.reduce((s, k) => s + k.total_ore, 0), mvaSum = betalt.reduce((s, k) => s + k.mva_ore, 0);
+      $("kj-utvalg").textContent = `${liste.length} av ${alleKjop.length} kjøp vises. Betalt i utvalget: ${betalt.length} kjøp, ${kr(sum)} inkl. mva (${kr(sum - mvaSum)} + ${kr(mvaSum)} mva).`;
+      $("kj-tabell").querySelector("tbody").innerHTML = liste.length ? liste.map((k) => {
         const [st, cls] = STATUS[k.status] || [k.status, ""];
-        return `<tr><td class="n">${dato(k.betalt_at || k.created_at)}</td><td>${esc(k.navn || "")}<div class="small muted">${esc(k.epost || "Slettet konto")}${k.organisasjon ? " · " + esc(k.organisasjon) : ""}</div></td>
+        return `<tr><td class="n">${tidspunkt(tid(k))}</td><td>${esc(k.navn || "")}<div class="small muted">${esc(k.epost || "Slettet konto")}${k.organisasjon ? " · " + esc(k.organisasjon) : ""}</div></td>
           <td class="n">${k.antall ?? 1}</td><td class="n">${kr(k.total_ore)}${k.rabatt_ore ? `<div class="small">rabatt ${kr(k.rabatt_ore)}</div>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
           <td>${LEV[k.leverandor] || k.leverandor}</td><td><span class="badge ${cls}">${st}</span></td></tr>`;
-      }).join("") : '<tr><td colspan="7" class="muted">Ingen kjøp ennå.</td></tr>';
+      }).join("") : `<tr><td colspan="7" class="muted">${alleKjop.length ? "Ingen kjøp passer filteret." : "Ingen kjøp ennå."}</td></tr>`;
     }
+    ["f-fra", "f-til", "f-status", "f-lev"].forEach((id) => $(id).addEventListener("change", visKjop));
+    $("f-sok").addEventListener("input", visKjop);
+    $("f-nullstill").onclick = () => { ["f-fra", "f-til", "f-status", "f-lev", "f-sok"].forEach((id) => ($(id).value = "")); visKjop(); };
+
+    // Excel: lastes først når den trengs. Tid i norsk tid, beløp i kroner som tall.
+    function lastXlsx() {
+      if (window.XLSX) return Promise.resolve(window.XLSX);
+      return new Promise((ok, feil) => {
+        const sc = document.createElement("script");
+        sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+        sc.onload = () => ok(window.XLSX); sc.onerror = () => feil(new Error("Kunne ikke laste Excel-verktøyet."));
+        document.head.appendChild(sc);
+      });
+    }
+    function excelTid(s) {
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+        .formatToParts(new Date(s)).map((x) => [x.type, x.value]));
+      return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Date.UTC(1899, 11, 30)) / 864e5;
+    }
+    $("f-eksport").onclick = async () => {
+      const liste = filtrert();
+      if (!liste.length) return melding("Ingen kjøp å eksportere med dette filteret.", "error");
+      try {
+        const X = await lastXlsx();
+        const hode = ["Tidspunkt (norsk tid)", "Kjøps-ID", "Kunde", "E-post", "Organisasjon", "Antall analyser", "Pris eks. mva", "Rabatt", "Netto eks. mva", "Mva", "Totalt inkl. mva", "Rabattkode", "Betalt med", "Status", "Betalingsreferanse"];
+        const rader = liste.map((k) => {
+          const netto = k.total_ore - k.mva_ore;
+          return [excelTid(tid(k)), k.id, k.navn || "", k.epost || "Slettet konto", k.organisasjon || "", k.antall ?? 1,
+            (netto + k.rabatt_ore) / 100, k.rabatt_ore / 100, netto / 100, k.mva_ore / 100, k.total_ore / 100,
+            k.rabattkode || "", LEV[k.leverandor] || k.leverandor, (STATUS[k.status] || [k.status])[0], k.betaling_ref || ""];
+        });
+        const betalt = liste.filter((k) => k.status === "betalt");
+        const s = (f) => betalt.reduce((a, k) => a + f(k), 0) / 100;
+        const sumRad = ["Sum betalt", "", "", "", "", betalt.reduce((a, k) => a + (k.antall ?? 1), 0),
+          s((k) => k.total_ore - k.mva_ore + k.rabatt_ore), s((k) => k.rabatt_ore), s((k) => k.total_ore - k.mva_ore), s((k) => k.mva_ore), s((k) => k.total_ore), "", "", "", ""];
+        const ark = X.utils.aoa_to_sheet([hode, ...rader, [], sumRad]);
+        const n = rader.length;
+        for (let i = 1; i <= n; i++) { const c = ark[X.utils.encode_cell({ r: i, c: 0 })]; c.t = "n"; c.z = "dd.mm.yyyy hh:mm"; }
+        for (let i = 1; i <= n + 2; i++) for (let c = 6; c <= 10; c++) { const cel = ark[X.utils.encode_cell({ r: i, c })]; if (cel && cel.t === "n") cel.z = "#,##0.00"; }
+        ark["!cols"] = [18, 38, 22, 28, 22, 10, 13, 11, 14, 11, 15, 14, 13, 11, 30].map((w) => ({ wch: w }));
+        ark["!autofilter"] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: n, c: hode.length - 1 } }) };
+        const bok = X.utils.book_new();
+        X.utils.book_append_sheet(bok, ark, "Kjøp");
+        const fra = $("f-fra").value, til = $("f-til").value;
+        const navn = fra || til ? `Arros kjøp ${fra || "start"} til ${til || osloDag(new Date())}.xlsx` : `Arros kjøp ${osloDag(new Date())}.xlsx`;
+        X.writeFile(bok, navn);
+      } catch (e) { melding(e.message, "error"); }
+    };
 
     function visInkl() {
       const ore = Math.round(Number($("pris-kr").value || 0) * 100);
