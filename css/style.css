@@ -748,8 +748,23 @@ button.lenke-knapp.inline { display: inline; margin: 0 0 0 0.5rem; }
 button.lenke-knapp[hidden] { display: none; }
 .stepper input { margin: 0; padding: 0.45rem 0.2rem; } .stepper button { margin: 0; } .antall-rad { align-items: center; }
 .konto-knapper { gap: 0.5rem; margin-top: 0.9rem; } .konto-knapper [hidden] { display: none; }
-.kj-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 0.6rem; align-items: end; margin-bottom: 0.4rem; }
-.kj-filter .f-sok { grid-column: 1 / 3; }
-.kj-filter .f-knapper { grid-column: 3 / -1; display: flex; gap: 0.5rem; justify-content: flex-end; margin-bottom: 0.9rem; }
-@media (max-width: 640px) { .kj-filter { grid-template-columns: 1fr 1fr; } .kj-filter .f-sok, .kj-filter .f-knapper { grid-column: 1 / -1; } }
-.kjop-seksjon { margin-top: 1rem; } .kjop-seksjon .kj-filter { grid-template-columns: repeat(6, minmax(0, 1fr)); } .kjop-seksjon .kj-filter .f-sok { grid-column: 1 / 4; } .kjop-seksjon .kj-filter .f-knapper { grid-column: 4 / -1; } @media (max-width: 900px) { .kjop-seksjon .kj-filter { grid-template-columns: 1fr 1fr; } .kjop-seksjon .kj-filter .f-sok, .kjop-seksjon .kj-filter .f-knapper { grid-column: 1 / -1; } }
+
+/* Kjøpslogg: kompakt filterlinje og tabell */
+.kjop-seksjon { margin-top: 1rem; }
+.kj-filter { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin-bottom: 0.6rem; }
+.kj-filter .field { margin: 0; }
+.kj-filter label { font-size: 0.7rem; margin-bottom: 0.15rem; }
+.kj-filter input, .kj-filter select { padding: 0.28rem 0.45rem; font-size: 0.82rem; height: 2rem; }
+.kj-filter input[type="date"] { width: 9rem; }
+.kj-filter select { width: 8.5rem; }
+.kj-filter .f-sok { flex: 1 1 12rem; }
+.kj-filter .f-sok input { width: 100%; }
+.kj-filter .f-knapper { display: flex; gap: 0.4rem; }
+.kj-filter .f-knapper button { height: 2rem; padding: 0 0.75rem; font-size: 0.8rem; }
+#kj-utvalg { font-size: 0.75rem; }
+#kj-tabell { font-size: 0.8rem; }
+#kj-tabell th { padding: 0.4rem 0.55rem; font-size: 0.66rem; }
+#kj-tabell td { padding: 0.4rem 0.55rem; vertical-align: middle; }
+#kj-tabell td.n { font-size: 0.76rem; }
+#kj-tabell .kunde-epost { color: var(--text-muted); }
+#kj-tabell .badge { font-size: 0.68rem; padding: 0.05rem 0.4rem; }

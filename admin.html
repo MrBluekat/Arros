@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2026121101">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -79,14 +79,14 @@
               <select id="f-status"><option value="">Alle</option><option value="betalt">Betalt</option><option value="opprettet">Påbegynt</option><option value="avbrutt">Avbrutt</option><option value="refundert">Refundert</option></select></div>
             <div class="field"><label for="f-lev">Betalt med</label>
               <select id="f-lev"><option value="">Alle</option><option value="stripe">Kort</option><option value="vipps">Vipps</option><option value="gratis">Gratis (kode)</option></select></div>
-            <div class="field f-sok"><label for="f-sok">Søk</label><input id="f-sok" type="search" placeholder="Kunde, e-post, organisasjon eller rabattkode"></div>
+            <div class="field f-sok"><label for="f-sok">Søk</label><input id="f-sok" type="search" placeholder="Kunde, e-post, org. eller kode"></div>
             <div class="f-knapper">
               <button type="button" class="btn" id="f-nullstill">Nullstill</button>
               <button type="button" class="primary" id="f-eksport">Eksporter til Excel</button>
             </div>
           </div>
           <div class="small muted" id="kj-utvalg" style="margin:0 0 0.6rem"></div>
-          <div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Tidspunkt</th><th>Kunde</th><th>Antall</th><th>Beløp inkl. mva</th><th>Rabattkode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
+          <div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Tidspunkt</th><th>Kunde</th><th>Antall</th><th>Inkl. mva</th><th>Kode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
       </div>
     </div>
   </main>
@@ -169,8 +169,8 @@
       $("kj-utvalg").textContent = `${liste.length} av ${alleKjop.length} kjøp vises. Betalt i utvalget: ${betalt.length} kjøp, ${kr(sum)} inkl. mva (${kr(sum - mvaSum)} + ${kr(mvaSum)} mva).`;
       $("kj-tabell").querySelector("tbody").innerHTML = liste.length ? liste.map((k) => {
         const [st, cls] = STATUS[k.status] || [k.status, ""];
-        return `<tr><td class="n">${tidspunkt(tid(k))}</td><td>${esc(k.navn || "")}<div class="small muted">${esc(k.epost || "Slettet konto")}${k.organisasjon ? " · " + esc(k.organisasjon) : ""}</div></td>
-          <td class="n">${k.antall ?? 1}</td><td class="n">${kr(k.total_ore)}${k.rabatt_ore ? `<div class="small">rabatt ${kr(k.rabatt_ore)}</div>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
+        return `<tr><td class="n">${tidspunkt(tid(k))}</td><td>${esc(k.navn || "")} <span class="kunde-epost">· ${esc(k.epost || "Slettet konto")}${k.organisasjon ? " · " + esc(k.organisasjon) : ""}</span></td>
+          <td class="n">${k.antall ?? 1}</td><td class="n" title="${k.rabatt_ore ? "Rabatt " + kr(k.rabatt_ore) : ""}">${kr(k.total_ore)}${k.rabatt_ore ? ` <span class="kunde-epost">(−${kr(k.rabatt_ore)})</span>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
           <td>${LEV[k.leverandor] || k.leverandor}</td><td><span class="badge ${cls}">${st}</span></td></tr>`;
       }).join("") : `<tr><td colspan="7" class="muted">${alleKjop.length ? "Ingen kjøp passer filteret." : "Ingen kjøp ennå."}</td></tr>`;
     }
