@@ -293,6 +293,24 @@ const clamp15 = (v: unknown) => Math.min(5, Math.max(1, Math.round(num(v)) || 1)
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
 const ukedag = (s: string) => new Date(s + "T12:00:00Z").toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Oslo" });
 
+// AI-en skriver kommentaren før koden regner ut sonen, og kan ta feil av grensene (f.eks. kalle risiko 5 grønn).
+// Setninger som nevner en annen sone enn den som faktisk gjelder før eller etter tiltak, byttes ut med riktig sone.
+const SONE_RE = /(^|[^\p{L}])(grønn|grønt|grønne|gul|gult|gule|rød|rødt|røde)\s+(sone|risiko)/iu;
+function rettSone(tekst: string, soneFor: string, soneEtter: string) {
+  if (!tekst) return tekst;
+  const base = (f: string) => f.toLowerCase().startsWith("grø") ? "grønn" : f.toLowerCase().startsWith("gu") ? "gul" : "rød";
+  let byttet = false;
+  const setninger = tekst.split(/(?<=[.!?])\s+/).filter((s) => {
+    const m = s.match(new RegExp(SONE_RE.source, "giu"));
+    if (!m) return true;
+    const feil = m.some((x) => { const f = base(x.replace(/^[^\p{L}]/u, "")); return f !== soneFor && f !== soneEtter; });
+    if (feil) byttet = true;
+    return !feil;
+  });
+  if (byttet) setninger.push(`Restrisikoen havner i ${soneEtter} sone.`);
+  return setninger.join(" ");
+}
+
 function cleanGrunnlag(g: any) {
   if (!g || typeof g !== "object") throw new HttpError(400, "Mangler informasjon om arrangementet.");
   const arrtype = g.arrtype === "Musikkarrangement" ? "Musikkarrangement" : "Annet";
@@ -757,6 +775,7 @@ async function tiltak(userId: string, body: any) {
       "Formuler hvert tiltak som besluttet, i presens passiv (f.eks. «Vakter utplasseres i scenegrav»), aldri som imperativ eller anbefaling. " +
       "Sett så S og K etter tiltak. S etter kan aldri være høyere enn S før, og K etter aldri høyere enn K før. " +
       "Vær realistisk: tiltak fjerner sjelden risiko helt. Røde hendelser skal ned til gul eller grønn hvis det er praktisk mulig. " +
+      "Sonene er: grønn ved risiko 1–4, gul ved 5–10 og rød ved 12–25 (risiko = S × K). Nevner kommentaren sonen, skal den stemme med S og K etter tiltak. " +
       "Hvert tiltak skal være én kort setning.",
     tool: TOOL_TILTAK,
     maxTokens: 12000,
@@ -779,7 +798,7 @@ async function tiltak(userId: string, body: any) {
     const s2 = rr.length ? Math.min(h.s, clamp15(v.s_etter)) : h.s;
     const k2 = kr.length ? Math.min(h.k, clamp15(v.k_etter)) : h.k;
     return { ...h, risikoreduserende: rr, konsekvensreduserende: kr, s_etter: s2, k_etter: k2,
-      risiko_etter: s2 * k2, sone_etter: sone(s2, k2), kommentar: str(v.kommentar, 600) };
+      risiko_etter: s2 * k2, sone_etter: sone(s2, k2), kommentar: rettSone(str(v.kommentar, 600), h.sone, sone(s2, k2)) };
   });
   if (mangler.length) {
     await save(row.id, { usage });
@@ -961,7 +980,8 @@ async function aiHendelse(userId: string, body: any) {
     hendelse: str(x.hendelse, 200) || navn, kategori: str(x.kategori, 80), arsak: str(x.arsak, 600) || arsak,
     fase: str(x.fase, 40), omrade: str(x.omrade, 100), s: s1, k: k1, begrunnelse: str(x.begrunnelse, 600),
     risikoreduserende: tl(x.risikoreduserende), konsekvensreduserende: tl(x.konsekvensreduserende),
-    s_etter: Math.min(s1, clamp15(x.s_etter)), k_etter: Math.min(k1, clamp15(x.k_etter)), kommentar: str(x.kommentar, 600),
+    s_etter: Math.min(s1, clamp15(x.s_etter)), k_etter: Math.min(k1, clamp15(x.k_etter)),
+    kommentar: rettSone(str(x.kommentar, 600), sone(s1, k1), sone(Math.min(s1, clamp15(x.s_etter)), Math.min(k1, clamp15(x.k_etter)))),
   };
   return { forslag, kostnad_ore: kost, kurs, kursdato, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
 }
