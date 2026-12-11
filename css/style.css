@@ -732,3 +732,6 @@ dl.kv.pris-oppsett { margin: 0 0 1.1rem; padding-bottom: 0.9rem; border-bottom: 
 .admin tr.inaktiv td { opacity: 0.55; }
 .admin table.rt .btn.small-btn { margin: 0 0.2rem 0.2rem 0; }
 .admin .dash-grid > *, .admin .panel, .admin .panel-body { min-width: 0; }
+.lenke-knapp { background: none; border: none; padding: 0; margin: 0 0 1rem; color: var(--accent); font-size: 0.88rem; text-decoration: underline; cursor: pointer; }
+.lenke-knapp:hover { filter: brightness(1.15); background: none; }
+.rabatt-felt[hidden], .lenke-knapp[hidden] { display: none; }

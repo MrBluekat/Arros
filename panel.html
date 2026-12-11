@@ -129,7 +129,8 @@
       <h2 id="pay-tittel">Kjøp en ROS-analyse</h2>
       <p class="muted" style="margin:0 0 1rem">Du betaler for én analyse om gangen. Den inkluderer retting, eksport til PDF og Word, og AI-kreditt til å legge til hendelser etterpå.</p>
       <dl class="kv pris-oppsett" id="pay-oppsett"><dt>Pris</dt><dd>Henter pris …</dd></dl>
-      <div class="field rabatt-felt">
+      <button type="button" class="lenke-knapp" id="pay-vis-kode">Har du en rabattkode?</button>
+      <div class="field rabatt-felt" id="pay-kode-felt" hidden>
         <label for="pay-kode">Rabattkode</label>
         <div class="row" style="gap:0.5rem;flex-wrap:nowrap">
           <input id="pay-kode" type="text" autocomplete="off" spellcheck="false" placeholder="Valgfri">
@@ -275,16 +276,20 @@
     }
     async function apneBetaling() {
       kodeNa = ""; $("pay-kode").value = ""; $("pay-kode-info").textContent = ""; $("pay-error").textContent = "";
+      $("pay-kode-felt").hidden = true; $("pay-vis-kode").hidden = false;
       $("pay-go").disabled = true;
       $("pay-oppsett").innerHTML = "<dt>Pris</dt><dd>Henter pris …</dd>";
       dlg.showModal();
       try { const p = await betaling({ action: "pris" }); stripePa = p.stripe; visPris(p); }
       catch (e) { $("pay-error").textContent = e.message; }
     }
+    $("pay-vis-kode").onclick = () => {
+      $("pay-vis-kode").hidden = true; $("pay-kode-felt").hidden = false; $("pay-kode").focus();
+    };
     $("pay-bruk").onclick = async () => {
       const kode = $("pay-kode").value.trim();
       const info = $("pay-kode-info");
-      if (!kode) { kodeNa = ""; info.textContent = ""; return apneBetaling(); }
+      if (!kode) { kodeNa = ""; info.textContent = ""; await apneBetaling(); $("pay-vis-kode").click(); return; }
       $("pay-bruk").disabled = true; info.className = "small"; info.textContent = "Sjekker koden …";
       try {
         const p = await betaling({ action: "sjekk_kode", kode });
