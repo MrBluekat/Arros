@@ -768,3 +768,4 @@ button.lenke-knapp[hidden] { display: none; }
 #kj-tabell td.n { font-size: 0.76rem; }
 #kj-tabell .kunde-epost { color: var(--text-muted); }
 #kj-tabell .badge { font-size: 0.68rem; padding: 0.05rem 0.4rem; }
+#kj-tabell .refundert { font-size: 0.72rem; color: var(--warn); }

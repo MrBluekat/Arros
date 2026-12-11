@@ -1,7 +1,7 @@
 // Arros – mottar hendelser fra Stripe og fullfører kjøp.
 // Stripe-signaturen sjekkes før noe gjøres. Hemmelighet: STRIPE_WEBHOOK_SECRET (whsec_…).
 // Webhook-adresse i Stripe: https://<prosjekt>.supabase.co/functions/v1/stripe-webhook
-// Hendelser: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired
+// Hendelser: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired, charge.refunded
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -48,6 +48,15 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.rpc("fullfor_kjop", { p_kjop: kjopId, p_ref: s.payment_intent ?? null });
       if (error) throw error;
       console.log("Kjøp fullført", kjopId, data ? "(ny)" : "(allerede fullført)");
+    } else if (ev.type === "charge.refunded") {
+      // Refusjon gjort i Stripe. s er en Charge; kjøpet finnes via PaymentIntent.
+      const ref = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+      if (ref) {
+        const full = !!s.refunded || (s.amount_refunded ?? 0) >= (s.amount ?? Infinity);
+        const { data, error } = await admin.rpc("refunder_kjop", { p_ref: ref, p_refundert_ore: s.amount_refunded ?? 0, p_full: full });
+        if (error) throw error;
+        console.log("Refusjon", ref, full ? "full" : "delvis", JSON.stringify(data));
+      }
     } else if (ev.type === "checkout.session.expired" && kjopId) {
       await admin.from("kjop").update({ status: "avbrutt" }).eq("id", kjopId).eq("status", "opprettet");
     }
