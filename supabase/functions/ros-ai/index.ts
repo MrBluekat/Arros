@@ -175,6 +175,7 @@ async function research(opts: { context: string; prompt: string; maxSearches: nu
   const usages: Usage[] = [];
   const texts: string[] = [];
   const kilder = new Map<string, string>();
+  let siste: any = null;
   for (let round = 0; round < 4; round++) {
     const data = await anthropic({
       model: MODEL,
@@ -184,6 +185,7 @@ async function research(opts: { context: string; prompt: string; maxSearches: nu
       messages,
     });
     usages.push(data.usage);
+    siste = data;
     for (const c of data.content ?? []) {
       if (c.type === "text" && c.text) {
         texts.push(c.text);
@@ -194,8 +196,36 @@ async function research(opts: { context: string; prompt: string; maxSearches: nu
     if (data.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: data.content }); continue; }
     break;
   }
+  // Kom det ingen tekst (f.eks. fordi svaret stoppet midt i søkene), bes AI-en skrive oppsummeringen ut fra søkene den har gjort.
+  if (!texts.join("").trim() && siste && siste.stop_reason !== "refusal") {
+    console.warn("Nettsøk uten tekst, ber om oppsummering", JSON.stringify({ stop_reason: siste.stop_reason }));
+    const data = await anthropic({
+      model: MODEL,
+      max_tokens: 2500,
+      system: systemBlocks(opts.context),
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 1, user_location: { type: "approximate", country: "NO", timezone: "Europe/Oslo" } }],
+      messages: [...messages, { role: "assistant", content: siste.content },
+        { role: "user", content: "Skriv nå oppsummeringen ut fra det du allerede har funnet. Ikke søk mer." }],
+    });
+    usages.push(data.usage);
+    siste = data;
+    for (const c of data.content ?? []) {
+      if (c.type === "text" && c.text) {
+        texts.push(c.text);
+        for (const cit of c.citations ?? []) if (cit.url) kilder.set(cit.url, cit.title || cit.url);
+      }
+    }
+  }
   const tekst = texts.join("").trim();
-  if (!tekst) throw new HttpError(502, "Nettsøket ga ikke noe svar. Prøv igjen.");
+  if (!tekst) {
+    console.error("Tomt svar fra nettsøk", JSON.stringify({
+      stop_reason: siste?.stop_reason,
+      blokker: (siste?.content ?? []).map((c: any) => c.type + (c.content?.error_code ? ":" + c.content.error_code : "")),
+    }));
+    const e: any = new HttpError(502, "Nettsøket ga ikke noe svar. Prøv igjen.");
+    e.usages = usages;
+    throw e;
+  }
   return {
     tekst: tekst.slice(0, 6000),
     kilder: [...kilder].slice(0, 12).map(([url, title]) => ({ url, title: String(title).slice(0, 200) })),
@@ -486,13 +516,32 @@ async function researchSteg(userId: string, body: any) {
     arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : "arrangementstypen",
     lokasjon: "arrangementsstedet", dato: "dato, årstid og vær",
   };
-  const svar = await Promise.allSettled(keys.map(async (k) => {
+  const kjor = async (k: string) => {
     const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "arrangement" && e.artister.length > 3 ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     return { ...r, tekst: v.tekst, usages: v.usage ? [...r.usages, v.usage] : r.usages };
-  }));
-
+  };
   let usage = row.usage ?? {};
+  const svar = await Promise.allSettled(keys.map(kjor));
+  // Deler som feilet, logges og prøves én gang til samtidig. Forbruket fra mislykkede forsøk telles med.
+  const feilet = keys.map((_, i) => i).filter((i) => svar[i].status === "rejected");
+  const melding = (g: any) => (g instanceof Error ? g.message : String(g));
+  for (const i of feilet) {
+    const g: any = (svar[i] as PromiseRejectedResult).reason;
+    console.error("Research feilet, prøver igjen", keys[i], melding(g));
+    (g?.usages ?? []).forEach((u: Usage) => (usage = addUsage(usage, u)));
+  }
+  const nye = await Promise.allSettled(feilet.map((i) => kjor(keys[i])));
+  nye.forEach((ny, j) => {
+    const i = feilet[j];
+    if (ny.status === "rejected") {
+      const g: any = ny.reason;
+      console.error("Research feilet igjen", keys[i], melding(g));
+      (g?.usages ?? []).forEach((u: Usage) => (usage = addUsage(usage, u)));
+    }
+    svar[i] = ny;
+  });
+
   const resultat: Record<string, unknown> = { tidspunkt: new Date().toISOString() };
   const feil: string[] = [];
   svar.forEach((s, i) => {
