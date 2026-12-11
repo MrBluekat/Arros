@@ -146,6 +146,13 @@
   <script src="js/auth.js"></script>
   <script>
     document.getElementById("year").textContent = new Date().getFullYear();
+    if (new URLSearchParams(location.search).get("slettet") === "1") {
+      const n = document.createElement("div");
+      n.className = "notice slettet-melding";
+      n.textContent = "Kontoen din og alle analysene er slettet.";
+      document.querySelector("main").prepend(n);
+      history.replaceState(null, "", location.pathname);
+    }
 
     // Risikomatrise: 5x5, sannsynlighet (rad) x konsekvens (kolonne)
     const m = document.getElementById("matrix");

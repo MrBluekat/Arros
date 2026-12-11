@@ -74,6 +74,7 @@
               <dt>Organisasjon</dt><dd id="acc-org">–</dd>
               <dt>Innlogging</dt><dd id="acc-provider">–</dd>
             </dl>
+            <button type="button" class="btn fare small-btn" id="slett-konto-btn" style="margin-top:0.9rem">Slett konto</button>
           </div>
         </div>
       </div>
@@ -90,11 +91,32 @@
         <li>Alle vurderinger av sannsynlighet, konsekvens og tiltak <strong>må gjennomgås og godkjennes av mennesker</strong> med kjennskap til arrangementet.</li>
         <li>Arros <strong>kan ikke brukes ukritisk</strong>. Ansvaret for sikkerheten ligger alltid hos arrangøren.</li>
       </ul>
+      <label class="samtykke">
+        <input type="checkbox" id="terms-angrerett">
+        <span>Jeg samtykker til at analysen leveres med en gang den startes. Kjøper jeg som privatperson, bekrefter jeg at angreretten faller bort når analysen er startet (<a href="vilkar.html#angrerett" target="_blank">vilkårene punkt 5</a>).</span>
+      </label>
       <div class="row" style="justify-content:flex-end">
         <button type="button" id="terms-cancel">Avbryt</button>
-        <button type="button" class="primary" id="terms-accept">Jeg forstår</button>
+        <button type="button" class="primary" id="terms-accept" disabled>Jeg forstår</button>
       </div>
       <div id="terms-error" class="error-text" style="text-align:right"></div>
+    </div>
+  </dialog>
+
+  <dialog id="slett-dialog" aria-labelledby="slett-tittel">
+    <div class="panel-body">
+      <h2 id="slett-tittel">Slett kontoen din</h2>
+      <p>Kontoen, alle ROS-analysene dine og bekreftelsene du har gitt, blir slettet for godt. Det kan ikke angres.</p>
+      <p class="muted small">Vil du beholde analysene, må du eksportere dem til PDF eller Word først. Ubrukte, kjøpte analyser blir ikke refundert ved sletting.</p>
+      <div class="field">
+        <label for="slett-bekreft">Skriv <strong>SLETT</strong> for å bekrefte</label>
+        <input id="slett-bekreft" type="text" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" id="slett-avbryt">Avbryt</button>
+        <button type="button" class="primary fare-primary" id="slett-ok" disabled>Slett kontoen</button>
+      </div>
+      <div id="slett-feil" class="error-text" style="text-align:right"></div>
     </div>
   </dialog>
 
@@ -173,18 +195,27 @@
     // Ny ROS krever betalt tilgang – betaling settes opp i neste steg.
     // Steg 1: ansvarsfraskrivelse som må bekreftes. Steg 2: betaling.
     const DISCLAIMER_VERSION = "2026-12-07.2";
+    // Samtykke til umiddelbar levering og bortfall av angrerett (angrerettloven § 22 n). Lagres sammen med bekreftelsen.
+    const ANGRERETT_VERSION = "2026-12-11.1";
     const termsDlg = $("terms-dialog");
     const dlg = $("pay-dialog");
     document.querySelectorAll("[data-new-ros]").forEach((b) => b.addEventListener("click", () => {
       $("terms-error").textContent = "";
+      $("terms-angrerett").checked = false;
+      $("terms-accept").disabled = true;
       termsDlg.showModal();
     }));
     $("terms-cancel").onclick = () => termsDlg.close();
+    $("terms-angrerett").onchange = (e) => { $("terms-accept").disabled = !e.target.checked; };
     $("terms-accept").onclick = async () => {
       const btn = $("terms-accept");
       btn.disabled = true;
       // Lagres som dokumentasjon på at brukeren har bekreftet (versjon + tidspunkt satt av serveren).
-      const { error } = await sb.from("disclaimer_acceptances").insert({ version: DISCLAIMER_VERSION, context: "ny_ros" });
+      if (!$("terms-angrerett").checked) return;
+      const { error } = await sb.from("disclaimer_acceptances").insert([
+        { version: DISCLAIMER_VERSION, context: "ny_ros" },
+        { version: ANGRERETT_VERSION, context: "angrerett" },
+      ]);
       btn.disabled = false;
       if (error) {
         console.warn("Kunne ikke lagre bekreftelse", error);
@@ -198,11 +229,40 @@
       dlg.showModal();
     };
     $("pay-close").onclick = () => dlg.close();
-    [termsDlg, dlg].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+
+    // Slett konto: serverfunksjonen sletter brukeren, og profil, analyser og bekreftelser følger med (on delete cascade).
+    const slettDlg = $("slett-dialog");
+    $("slett-konto-btn").onclick = () => {
+      $("slett-bekreft").value = ""; $("slett-ok").disabled = true; $("slett-feil").textContent = "";
+      slettDlg.showModal();
+    };
+    $("slett-avbryt").onclick = () => slettDlg.close();
+    $("slett-bekreft").oninput = (e) => { $("slett-ok").disabled = e.target.value.trim().toUpperCase() !== "SLETT"; };
+    $("slett-ok").onclick = async () => {
+      const btn = $("slett-ok");
+      btn.disabled = true; btn.textContent = "Sletter …"; $("slett-feil").textContent = "";
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        const res = await fetch(ARROS_CONFIG.supabaseUrl + "/functions/v1/slett-konto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: ARROS_CONFIG.supabaseKey, Authorization: "Bearer " + session.access_token },
+          body: JSON.stringify({ bekreft: "SLETT" }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || "Kunne ikke slette kontoen.");
+        window.__kontoSlettet = true;
+        await sb.auth.signOut({ scope: "local" }).catch(() => {});
+        location.replace(Auth.url("index.html") + "?slettet=1");
+      } catch (e) {
+        $("slett-feil").textContent = e.message || "Kunne ikke slette kontoen. Prøv igjen.";
+        btn.textContent = "Slett kontoen"; btn.disabled = false;
+      }
+    };
+    [termsDlg, dlg, slettDlg].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
     // Logget ut i en annen fane? Send til innlogging.
     sb.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") location.replace(Auth.url("logg-inn.html"));
+      if (event === "SIGNED_OUT" && !window.__kontoSlettet) location.replace(Auth.url("logg-inn.html"));
     });
   </script>
 </body>

@@ -711,3 +711,11 @@ button[hidden], .btn[hidden] { display: none !important; }
 .juridisk table.tabell th, .juridisk table.tabell td { text-align: left; vertical-align: top; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
 .juridisk table.tabell th { color: var(--text-muted); font-weight: 600; }
 @media (max-width: 640px) { .juridisk table.tabell { font-size: 0.82rem; } .juridisk table.tabell th, .juridisk table.tabell td { padding: 0.4rem; } }
+
+/* Samtykke til angrerett, slett konto */
+.samtykke { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.4rem 0 1rem; padding: 0.7rem 0.8rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; color: var(--text); cursor: pointer; }
+.samtykke input { width: auto; margin-top: 0.2rem; flex: none; }
+.samtykke a { color: var(--accent); }
+.btn.small-btn { font-size: 0.82rem; padding: 0.35rem 0.75rem; }
+button.fare-primary, button.fare-primary:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #fff; }
+.slettet-melding { max-width: 1100px; margin: 1rem auto 0; }
