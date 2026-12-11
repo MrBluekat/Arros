@@ -65,6 +65,7 @@
           <div class="plus">+</div>
           <h3>Lag ny ROS-analyse</h3>
           <p>Beskriv arrangementet, svar på oppfølgingsspørsmål og få en ferdig analyse.</p>
+          <p class="til-gode" id="til-gode" hidden></p>
           <button class="primary block" type="button" data-new-ros>Kom i gang</button>
         </div>
 
@@ -307,7 +308,7 @@
         if (r.gratis) {
           dlg.close();
           await oppdaterKreditt();
-          melding("Analysen er lagt til kontoen din.", "success", true);
+          await startEtterKjop("Rabattkoden er brukt, og analysen er lagt til kontoen din.");
           return;
         }
         location.href = r.url;
@@ -317,6 +318,9 @@
     function visKreditt(p) {
       const n = p?.role === "admin" ? "Ubegrenset (admin)" : String(p?.ros_credits ?? 0);
       $("acc-credits").textContent = n;
+      const c = p?.role === "admin" ? 0 : (p?.ros_credits ?? 0);
+      $("til-gode").hidden = c < 1;
+      $("til-gode").textContent = c === 1 ? "Du har 1 analyse til gode" : `Du har ${c} analyser til gode`;
     }
     async function oppdaterKreditt() { visKreditt(await Auth.loadProfile()); }
     function melding(tekst, type, medStart) {
@@ -325,12 +329,25 @@
       n.innerHTML = escH(tekst) + (medStart ? ' <button type="button" class="primary small-btn" id="start-etter-kjop" style="margin-left:0.6rem">Start ROS-analysen</button>' : "");
       if (medStart) $("start-etter-kjop").onclick = () => document.querySelector("[data-new-ros]").click();
     }
+    // Etter kjøp: rett inn i ny analyse hvis bekreftelsen fra før betalingen fortsatt gjelder (serveren krever at den er under en time gammel).
+    // Ellers åpnes bekreftelsen på nytt, og «Jeg forstår» sender kunden videre fordi analysen nå er betalt.
+    async function startEtterKjop(tekst) {
+      const grense = new Date(Date.now() - 50 * 60 * 1000).toISOString();
+      const { data } = await sb.from("disclaimer_acceptances").select("id").eq("version", DISCLAIMER_VERSION).gte("accepted_at", grense).limit(1);
+      if (data?.length) {
+        melding(tekst + " Analysen starter …", "success");
+        setTimeout(() => { location.href = "ny-ros.html"; }, 1200);
+        return;
+      }
+      melding(tekst + " Du har nå én analyse til gode.", "success", true);
+      document.querySelector("[data-new-ros]").click();
+    }
     async function ventPaBetaling(id) {
       melding("Bekrefter betalingen …", "");
       for (let i = 0; i < 12; i++) {
         try {
           const r = await betaling({ action: "status", kjop_id: id });
-          if (r.status === "betalt") { await oppdaterKreditt(); melding("Takk! Betalingen er mottatt, og analysen er lagt til kontoen din.", "success", true); return; }
+          if (r.status === "betalt") { await oppdaterKreditt(); await startEtterKjop("Takk! Betalingen er mottatt."); return; }
         } catch { /* prøv igjen */ }
         await new Promise((r) => setTimeout(r, 2000));
       }

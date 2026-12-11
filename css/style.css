@@ -735,3 +735,5 @@ dl.kv.pris-oppsett { margin: 0 0 1.1rem; padding-bottom: 0.9rem; border-bottom: 
 button.lenke-knapp { background: none; border: none; box-shadow: none; padding: 0; min-height: 0; height: auto; margin: 0 0 0.9rem; color: var(--text-muted); font-size: 0.75rem; font-weight: 400; line-height: 1.4; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 button.lenke-knapp:hover { color: var(--accent); background: none; filter: none; }
 .rabatt-felt[hidden], .lenke-knapp[hidden] { display: none; }
+.til-gode { display: inline-block; margin: 0 0 0.9rem; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); }
+.til-gode[hidden] { display: none; }
