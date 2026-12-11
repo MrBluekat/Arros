@@ -308,6 +308,7 @@ function cleanGrunnlag(g: any) {
       tekst: str(a.tekst, 200), kommune: str(a.kommune, 100), fylke: str(a.fylke, 100),
       lat: num(a.lat), lon: num(a.lon), kilde: str(a.kilde, 40),
     },
+    omrade: str(g.omrade, 200),
     miljo: MILJO.includes(g.miljo) ? g.miljo : "",
     dato_fra: str(g.dato_fra, 10),
     dato_til: str(g.dato_til, 10) || str(g.dato_fra, 10),
@@ -348,6 +349,7 @@ function eventContext(row: any) {
     `Type: ${type}`,
     e.artister?.length && `Artister: ${e.artister.join(", ")}`,
     `Sted: ${e.adresse.tekst}${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""} (lat ${e.adresse.lat.toFixed(4)}, lon ${e.adresse.lon.toFixed(4)})`,
+    e.omrade && `Område på stedet (oppgitt av arrangøren): ${e.omrade}. Adressen over er nærmeste adresse; selve arrangementet foregår i dette området.`,
     `Innendørs/utendørs: ${e.miljo}`,
     `Dato: ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""}`,
     e.tidspunkt && `Tidspunkt / åpningstider: ${e.tidspunkt}`,
@@ -497,7 +499,11 @@ async function researchSteg(userId: string, body: any) {
         `Lag også et begrunnet ANSLAG på publikumsdemografi (alder, kjønnsfordeling, typisk publikum) for denne typen arrangement, ` +
         `merket «Anslag». Ikke skriv at demografi ikke er dokumentert. ${felles}`,
     lokasjon: `Undersøk stedet: ${e.adresse.tekst}${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""} (lat ${e.adresse.lat.toFixed(4)}, ` +
-      `lon ${e.adresse.lon.toFixed(4)}). Arrangementet er ${e.miljo.toLowerCase()}. Finn kjente farer og forhold: flom og overvann, skred ` +
+      `lon ${e.adresse.lon.toFixed(4)})${e.omrade ? `. Selve arrangementsområdet er: «${e.omrade}». Bruk dette navnet i søkene` : ""}. ` +
+      `Arrangementet er ${e.miljo.toLowerCase()}. Adressen er ofte bare den nærmeste adressen og kan høre til et bygg ved siden av arrangementsområdet. ` +
+      (e.miljo === "Utendørs" ? "Forhold inne i bygninger på adressen (f.eks. vannlekkasje i en hall) er bare relevante hvis de sier noe om området ute. " : "") +
+      `Søk etter tidligere konserter, festivaler og andre arrangementer på stedet eller i området, og om noen er avlyst, avbrutt eller stanset ` +
+      `på grunn av vær, trengsel eller andre forhold. Lokale aviser er gode kilder. Finn også kjente farer og forhold: flom og overvann, skred ` +
       `(kvikkleire, jord-, stein- og snøskred), stormflo, vind og eksponering, terreng, nærhet til vann, jernbane eller sterkt trafikkert vei, ` +
       `adkomst og kapasitet, avstand til nærmeste sykehus og legevakt, og tidligere hendelser på eller ved stedet. NVE, kommunen og lokale ` +
       `medier er gode kilder. ${e.miljo === "Innendørs" ? "Finn også det som er kjent om bygget (kapasitet, rømning, tidligere hendelser). " : ""}${felles}`,
@@ -517,7 +523,7 @@ async function researchSteg(userId: string, body: any) {
     lokasjon: "arrangementsstedet", dato: "dato, årstid og vær",
   };
   const kjor = async (k: string) => {
-    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "arrangement" && e.artister.length > 3 ? 6 : 4 });
+    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: (k === "arrangement" && e.artister.length > 3) || k === "lokasjon" ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     return { ...r, tekst: v.tekst, usages: v.usage ? [...r.usages, v.usage] : r.usages };
   };
@@ -573,6 +579,10 @@ async function detaljer(userId: string, body: any) {
         "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
         "sikkerhetsorganisasjon eller beskrivelsen. Spør bare om detaljer som faktisk mangler.\n" +
         "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
+        "- Tyder researchen på at adressen hører til et bygg eller et annet sted enn der arrangementet foregår (f.eks. en hall når arrangementet er utendørs), " +
+        "eller er det uklart hvor på stedet arrangementet er, skal første spørsmål avklare nøyaktig hvor arrangementet foregår.\n" +
+        "- Spør om arrangøren kjenner til hendelser, avlysninger eller avbrudd ved tidligere arrangementer på stedet (f.eks. på grunn av vær), " +
+        "med mindre det allerede er oppgitt. Lokal kunnskap finnes ofte ikke på nettet.\n" +
         "- Bruk ja_nei BARE for rene ja/nei-spørsmål («Er det …», «Finnes det …», «Skal det …»). Spør du om hva, hvilke, " +
         "hvordan eller hvor mye, bruk tekst (eller tall). Ikke kombiner et åpent spørsmål og et ja/nei-spørsmål i samme spørsmål.\n" +
         "- Bruk ja_nei eller valg der det passer. Ikke ta med alternativer som «Vet ikke», «Ukjent», «Ikke avklart» eller " +
@@ -1017,7 +1027,7 @@ async function redigerTekst(userId: string, body: any) {
   if (felt === "arrangement") {
     const e = { ...row.event };
     const inn = v ?? {};
-    const tekstfelt: [string, number][] = [["navn", 150], ["ansvarlig_selskap", 150], ["ansvarlig_person", 150], ["annen_type", 150],
+    const tekstfelt: [string, number][] = [["navn", 150], ["ansvarlig_selskap", 150], ["ansvarlig_person", 150], ["annen_type", 150], ["omrade", 200],
       ["malgruppe", 200], ["alkohol", 60], ["befaring", 60], ["tidspunkt", 120]];
     for (const [k, max] of tekstfelt) if (k in inn) e[k] = str(inn[k], max);
     if (!e.navn) throw new HttpError(400, "Arrangementet må ha et navn.");

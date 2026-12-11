@@ -142,7 +142,7 @@
         ${e.ansvarlig_person ? `<div class="panel fact"><span class="small">Ansvarlig person</span><strong>${esc(e.ansvarlig_person)}</strong></div>` : ""}
         <div class="panel fact"><span class="small">Type</span><strong>${esc(typeTxt)}</strong></div>
         <div class="panel fact"><span class="small">Dato</span><strong>${esc(periode)}</strong></div>
-        <div class="panel fact"><span class="small">Sted</span><strong>${esc(stedTxt)}</strong>${e.adresse?.kommune ? `<div class="small">${esc(e.adresse.kommune)} kommune</div>` : ""}</div>
+        <div class="panel fact"><span class="small">Sted</span><strong>${esc(stedTxt)}</strong>${e.omrade ? `<div class="small">${esc(e.omrade)}</div>` : ""}${e.adresse?.kommune ? `<div class="small">${esc(e.adresse.kommune)} kommune</div>` : ""}</div>
         <div class="panel fact"><span class="small">Publikum (maks samtidig)</span><strong>${Number(e.publikum || 0).toLocaleString("nb-NO")}</strong></div>
         <div class="panel fact"><span class="small">Miljø</span><strong>${esc(e.miljo)}</strong></div>
         ${e.malgruppe ? `<div class="panel fact"><span class="small">Målgruppe</span><strong>${esc(e.malgruppe)}</strong></div>` : ""}

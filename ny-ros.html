@@ -63,6 +63,11 @@
           <div class="hint">Velg fra listen, så Arros vet nøyaktig hvor det er. Arros undersøker flom, skred, vær og andre kjente farer på stedet.</div>
         </div>
         <div class="field">
+          <label for="f-omrade">Område på stedet</label>
+          <input id="f-omrade" maxlength="200" placeholder="F.eks. «Bugårdsparken, plenen ved dammen» eller «parkeringsplassen utenfor hallen»">
+          <div class="hint">Valgfritt, men viktig når adressen bare er den nærmeste. Navnet på parken eller området hjelper Arros å finne tidligere arrangementer og hendelser akkurat der.</div>
+        </div>
+        <div class="field">
           <label>Hvor foregår arrangementet? *</label>
           <div class="chips" id="f-miljo">
             <label><input type="radio" name="miljo" value="Innendørs">Innendørs</label>
@@ -249,7 +254,7 @@
       const miljo = document.querySelector('input[name="miljo"]:checked')?.value;
       const g = {
         navn: $("f-navn").value.trim(), ansvarlig_selskap: $("f-selskap").value.trim(), ansvarlig_person: $("f-ansvarlig").value.trim(), arrtype, annen_type: $("f-annen").value.trim(), artister: [...artister],
-        adresse: sted, miljo, dato_fra: $("f-fra").value, dato_til: $("f-til").value || $("f-fra").value, tidspunkt: $("f-tid").value.trim(),
+        adresse: sted, omrade: $("f-omrade").value.trim(), miljo, dato_fra: $("f-fra").value, dato_til: $("f-til").value || $("f-fra").value, tidspunkt: $("f-tid").value.trim(),
       };
       if (!g.navn) return (err.textContent = "Gi arrangementet et navn.");
       if (!arrtype) return (err.textContent = "Velg type arrangement.");

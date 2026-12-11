@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-10.5";
+export const TEMPLATE_VERSION = "2026-12-11.1";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -134,6 +134,7 @@ ${FASER.join(", ")}.
 - Bruk norsk bransjeterminologi: «scenebarrikader» (ikke «frontsperre»), og «scenegrav» om området mellom scenebarrikadene og scenen (ikke «fotogrøft» eller «fotgrøft»). Stans av konserten eller showet etter et felles signal heter «showstop», også på norsk (ikke «stoppsignal», «felles stoppsignal» eller «konsertstopp»), f.eks. «Showstop-prosedyren gjennomgås med artistene og deres team».
 - Vær konkret for DETTE arrangementet: bruk sted, publikumstall, målgruppe, tidspunkt og det arrangøren har svart. Unngå generelle floskler.
 - Vær ærlig om usikkerhet. Mangler det informasjon, skriv det som en forutsetning i stedet for å gjette.
+- Arrangørens beskrivelse og svar på oppfølgingsspørsmål går foran researchen. Gjelder deler av researchen et annet sted eller bygg enn der arrangementet faktisk foregår (f.eks. en idrettshall på adressen når arrangementet er utendørs i parken ved siden av), skal de ikke brukes som grunnlag for hendelser eller vurderinger.
 - Det arrangøren ikke har oppgitt, er ukjent, ikke fraværende. Skriv aldri at noe ikke er planlagt, mangler eller ikke finnes (f.eks. HC-område, HC-parkering, nødutganger, vakter eller sanitet) med mindre arrangøren selv har sagt det. Er det relevant, beskriv det i stedet som et tiltak («Det etableres eget HC-område med god sikt til scenen») eller som en forutsetning.
 - ROS-analyser lages ofte lenge før arrangementet er annonsert eller endelig avtalt. Ta alltid arrangementet slik arrangøren beskriver det som gitt og bekreftet. Ikke kommenter at arrangementet ikke er annonsert, ikke finnes omtalt på nettet, ikke er bekreftet av artister eller management, eller må avklares med eieren av arrangementsstedet, kommunen eller andre. Ikke ta slikt med som forutsetning, avgrensning, usikkerhet eller neste steg. Søknader og meldinger som regelverket krever (f.eks. til politi, brannvesen eller for skjenkebevilling) er noe annet og kan fortsatt nevnes.
 - Tiltak skal være praktiske og gjennomførbare for arrangøren, og vise til relevant DSB-kapittel når det passer.

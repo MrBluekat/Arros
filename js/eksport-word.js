@@ -100,7 +100,7 @@
     inn.push(h1("Arrangementet"));
     const fakta = [
       ["Ansvarlig selskap", e.ansvarlig_selskap], ["Ansvarlig person", e.ansvarlig_person], ["Type", typeTxt], ["Dato", periode],
-      ["Sted", [e.adresse?.tekst, e.adresse?.kommune ? e.adresse.kommune + " kommune" : ""].filter(Boolean).join(", ")],
+      ["Sted", [e.adresse?.tekst, e.omrade, e.adresse?.kommune ? e.adresse.kommune + " kommune" : ""].filter(Boolean).join(", ")],
       ["Publikum (maks samtidig)", e.publikum ? Number(e.publikum).toLocaleString("nb-NO") : ""], ["Miljø", e.miljo],
       ["Målgruppe", e.malgruppe], ["Alkohol", e.alkohol], ["Befaring", e.befaring],
       ["Artister", e.artister?.length ? e.artister.join(", ") : ""],
