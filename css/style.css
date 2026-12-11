@@ -719,3 +719,16 @@ button[hidden], .btn[hidden] { display: none !important; }
 .btn.small-btn { font-size: 0.82rem; padding: 0.35rem 0.75rem; }
 button.fare-primary, button.fare-primary:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #fff; }
 .slettet-melding { max-width: 1100px; margin: 1rem auto 0; }
+
+/* Betaling og admin */
+dl.kv.pris-oppsett { margin: 0 0 1.1rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
+.pris-oppsett dd { text-align: right; }
+.rabatt-felt input { flex: 1; text-transform: uppercase; }
+.kode-skjema { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 0.75rem; align-items: end; }
+.kode-skjema .k-notat { grid-column: 1 / -1; }
+.kode-skjema .k-lagre { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.kode-skjema [hidden] { display: none; }
+@media (max-width: 640px) { .kode-skjema { grid-template-columns: 1fr 1fr; } }
+.admin tr.inaktiv td { opacity: 0.55; }
+.admin table.rt .btn.small-btn { margin: 0 0.2rem 0.2rem 0; }
+.admin .dash-grid > *, .admin .panel, .admin .panel-body { min-width: 0; }

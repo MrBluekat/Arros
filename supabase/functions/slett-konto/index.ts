@@ -2,8 +2,7 @@
 // Sletter brukeren i Supabase Auth. Profil, ROS-analyser og bekreftelser slettes
 // automatisk med (fremmednøkler med on delete cascade).
 // Admin-kontoer kan ikke slettes her, så ingen låser seg ute ved et uhell.
-// NB: Når betaling kommer, må kjøpsopplysninger som bokføringsloven krever, lagres
-// et sted som ikke slettes med kontoen (5 år).
+// Kjøp (tabellen kjop) slettes ikke: user_id settes til null, så de beholdes i 5 år etter bokføringsloven.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 

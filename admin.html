@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arros – Admin</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css">
+<style>body.loading main { visibility: hidden; }</style>
+</head>
+<body class="loading">
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
+    <div class="topbar-spacer"></div>
+    <div class="userinfo hide-sm"><strong id="user-name"></strong><span id="user-org"></span></div>
+    <a class="nav-link" href="panel.html">Kontrollpanel</a>
+    <div data-theme-picker></div>
+    <button class="ghost" type="button" id="logout-btn">Logg ut</button>
+  </header>
+
+  <main class="container dash admin">
+    <div class="dash-head">
+      <div><div class="small mono">Administrasjon</div><h1>Pris, rabattkoder og kjøp</h1></div>
+    </div>
+    <div id="a-notice" class="notice hidden" style="margin-bottom:1rem"></div>
+
+    <div class="dash-grid">
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-head"><span>Rabattkoder</span><span class="small mono" id="k-antall">0</span></div>
+          <div class="panel-body">
+            <form id="ny-kode" class="kode-skjema" novalidate>
+              <div class="field"><label for="k-kode">Kode</label><input id="k-kode" required placeholder="F.eks. FESTIVAL25" autocomplete="off"></div>
+              <div class="field"><label for="k-type">Type</label>
+                <select id="k-type"><option value="prosent">Prosent rabatt</option><option value="belop">Kronebeløp eks. mva</option><option value="gratis">Gratis analyse</option></select></div>
+              <div class="field" id="k-verdi-felt"><label for="k-verdi" id="k-verdi-label">Prosent</label><input id="k-verdi" type="number" min="1" step="1"></div>
+              <div class="field"><label for="k-maks">Maks bruk totalt</label><input id="k-maks" type="number" min="1" step="1" placeholder="Ubegrenset"></div>
+              <div class="field"><label for="k-per">Per bruker</label><input id="k-per" type="number" min="1" step="1" value="1"></div>
+              <div class="field"><label for="k-til">Gyldig til</label><input id="k-til" type="date"></div>
+              <div class="field k-notat"><label for="k-notat">Notat (bare for deg)</label><input id="k-notat" placeholder="F.eks. til Festival X, avtalt på telefon"></div>
+              <div class="k-lagre"><button class="primary" type="submit">Lag kode</button></div>
+              <div id="k-feil" class="error-text k-notat"></div>
+            </form>
+            <div class="table-wrap" style="margin-top:1rem"><table class="rt" id="k-tabell"><thead><tr><th>Kode</th><th>Gir</th><th>Brukt</th><th>Gyldig til</th><th>Notat</th><th></th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>Kjøp</span><span class="small mono" id="kj-sum"></span></div>
+          <div class="panel-body"><div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Dato</th><th>Kunde</th><th>Beløp inkl. mva</th><th>Rabattkode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-head"><span>Pris per analyse</span></div>
+          <div class="panel-body">
+            <form id="pris-skjema" novalidate>
+              <div class="field"><label for="pris-kr">Pris eks. mva (kr)</label><input id="pris-kr" type="number" min="0" step="1"></div>
+              <p class="small muted" id="pris-inkl" style="margin:-0.3rem 0 0.8rem"></p>
+              <button class="primary" type="submit">Lagre pris</button>
+              <div id="pris-feil" class="error-text"></div>
+            </form>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>Status</span></div>
+          <div class="panel-body"><dl class="kv"><dt>Kortbetaling (Stripe)</dt><dd id="s-stripe">–</dd><dt>Vipps</dt><dd>Ikke satt opp</dd></dl></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const kr = (ore) => (ore / 100).toLocaleString("nb-NO", { minimumFractionDigits: ore % 100 ? 2 : 0, maximumFractionDigits: 2 }) + " kr";
+    const dato = (s) => s ? new Date(s).toLocaleDateString("nb-NO", { day: "numeric", month: "short", year: "numeric" }) : "–";
+    let mva = 25;
+
+    async function kall(body) {
+      const { data: { session } } = await sb.auth.getSession();
+      const res = await fetch(ARROS_CONFIG.supabaseUrl + "/functions/v1/betaling", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: ARROS_CONFIG.supabaseKey, Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify(body),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Noe gikk galt.");
+      return j;
+    }
+    function melding(t, type) { const n = $("a-notice"); n.className = "notice " + (type || ""); n.textContent = t; }
+
+    const gir = (k) => k.type === "gratis" ? "Gratis analyse" : k.type === "prosent" ? `${k.verdi} %` : `${kr(k.verdi)} eks. mva`;
+    const STATUS = { betalt: ["Betalt", "success"], opprettet: ["Påbegynt", "warn"], avbrutt: ["Avbrutt", ""], refundert: ["Refundert", ""] };
+    const LEV = { stripe: "Kort", vipps: "Vipps", gratis: "Gratis (kode)" };
+
+    async function last() {
+      const o = await kall({ action: "admin_oversikt" });
+      mva = o.innstillinger.mva_prosent;
+      $("pris-kr").value = Math.round(o.innstillinger.pris_ore_eks_mva / 100);
+      visInkl();
+      $("s-stripe").innerHTML = o.stripe ? '<span class="badge success">Satt opp</span>' : '<span class="badge warn">Mangler nøkkel</span>';
+      $("k-antall").textContent = o.koder.length;
+      $("k-tabell").querySelector("tbody").innerHTML = o.koder.length ? o.koder.map((k) => {
+        const utlopt = k.gyldig_til && Date.parse(k.gyldig_til) < Date.now();
+        const oppbrukt = k.maks_bruk !== null && k.brukt >= k.maks_bruk;
+        const merke = !k.aktiv ? ' <span class="badge">Av</span>' : utlopt ? ' <span class="badge">Utløpt</span>' : oppbrukt ? ' <span class="badge">Brukt opp</span>' : "";
+        return `<tr class="${k.aktiv ? "" : "inaktiv"}"><td class="mono"><strong>${esc(k.kode)}</strong>${merke}</td><td>${esc(gir(k))}</td>
+          <td class="n">${k.brukt}${k.maks_bruk !== null ? " / " + k.maks_bruk : ""}${k.maks_per_bruker > 1 ? `<div class="small">${k.maks_per_bruker} per bruker</div>` : ""}</td>
+          <td class="n">${k.gyldig_til ? dato(k.gyldig_til) : "–"}</td><td class="small">${esc(k.notat || "")}</td>
+          <td style="white-space:nowrap"><button type="button" class="small-btn btn" data-aktiv="${k.id}" data-ny="${!k.aktiv}">${k.aktiv ? "Deaktiver" : "Aktiver"}</button>
+          ${k.brukt === 0 ? `<button type="button" class="small-btn btn fare" data-slett="${k.id}">Slett</button>` : ""}</td></tr>`;
+      }).join("") : '<tr><td colspan="6" class="muted">Ingen rabattkoder ennå.</td></tr>';
+      const betalt = o.kjop.filter((k) => k.status === "betalt");
+      $("kj-sum").textContent = `${betalt.length} betalt · ${kr(betalt.reduce((s, k) => s + k.total_ore, 0))}`;
+      $("kj-tabell").querySelector("tbody").innerHTML = o.kjop.length ? o.kjop.map((k) => {
+        const [st, cls] = STATUS[k.status] || [k.status, ""];
+        return `<tr><td class="n">${dato(k.betalt_at || k.created_at)}</td><td>${esc(k.navn || "")}<div class="small muted">${esc(k.epost || "Slettet konto")}${k.organisasjon ? " · " + esc(k.organisasjon) : ""}</div></td>
+          <td class="n">${kr(k.total_ore)}${k.rabatt_ore ? `<div class="small">rabatt ${kr(k.rabatt_ore)}</div>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
+          <td>${LEV[k.leverandor] || k.leverandor}</td><td><span class="badge ${cls}">${st}</span></td></tr>`;
+      }).join("") : '<tr><td colspan="6" class="muted">Ingen kjøp ennå.</td></tr>';
+    }
+
+    function visInkl() {
+      const ore = Math.round(Number($("pris-kr").value || 0) * 100);
+      $("pris-inkl").textContent = `Kunden betaler ${kr(ore + Math.round(ore * mva / 100))} inkl. ${mva} % mva.`;
+    }
+    $("pris-kr").addEventListener("input", visInkl);
+    $("pris-skjema").addEventListener("submit", async (e) => {
+      e.preventDefault(); $("pris-feil").textContent = "";
+      try { await kall({ action: "admin_pris", pris_ore_eks_mva: Math.round(Number($("pris-kr").value) * 100) }); melding("Prisen er lagret.", "success"); await last(); }
+      catch (err) { $("pris-feil").textContent = err.message; }
+    });
+
+    function typeEndret() {
+      const t = $("k-type").value;
+      $("k-verdi-felt").hidden = t === "gratis";
+      $("k-verdi-label").textContent = t === "prosent" ? "Prosent" : "Kroner eks. mva";
+      $("k-verdi").max = t === "prosent" ? 100 : "";
+    }
+    $("k-type").addEventListener("change", typeEndret);
+    $("ny-kode").addEventListener("submit", async (e) => {
+      e.preventDefault(); $("k-feil").textContent = "";
+      const t = $("k-type").value;
+      const v = Number($("k-verdi").value);
+      try {
+        await kall({ action: "admin_ny_kode", kode: $("k-kode").value, type: t,
+          verdi: t === "belop" ? Math.round(v * 100) : v, maks_bruk: $("k-maks").value, maks_per_bruker: $("k-per").value || 1,
+          gyldig_til: $("k-til").value, notat: $("k-notat").value });
+        e.target.reset(); $("k-per").value = 1; typeEndret();
+        melding("Rabattkoden er laget.", "success"); await last();
+      } catch (err) { $("k-feil").textContent = err.message; }
+    });
+    $("k-tabell").addEventListener("click", async (e) => {
+      const a = e.target.closest("[data-aktiv]"), s = e.target.closest("[data-slett]");
+      try {
+        if (a) await kall({ action: "admin_kode_aktiv", id: a.dataset.aktiv, aktiv: a.dataset.ny === "true" });
+        else if (s) { if (!confirmSlett()) return; await kall({ action: "admin_slett_kode", id: s.dataset.slett }); }
+        else return;
+        await last();
+      } catch (err) { melding(err.message, "error"); }
+    });
+    // Enkel bekreftelse uten nettleserdialog: andre klikk innen 3 sekunder sletter.
+    let slettKlar = 0;
+    function confirmSlett() { if (Date.now() - slettKlar < 3000) return true; slettKlar = Date.now(); melding("Trykk «Slett» én gang til for å slette koden.", ""); return false; }
+
+    $("logout-btn").onclick = () => Auth.logout();
+    (async () => {
+      const user = await Auth.requireUser();
+      if (!user) return;
+      const p = await Auth.loadProfile();
+      await Auth.syncTheme();
+      if (p?.role !== "admin") { location.replace(Auth.url("panel.html")); return; }
+      $("user-name").textContent = p.full_name || user.email;
+      $("user-org").textContent = p.organization || "";
+      typeEndret();
+      try { await last(); } catch (e) { melding(e.message, "error"); }
+      document.body.classList.remove("loading");
+    })();
+  </script>
+</body>
+</html>

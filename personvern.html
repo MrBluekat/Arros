@@ -45,6 +45,11 @@
   <li>Teknisk bruk per analyse (antall AI-kall og kostnad) og når analysen er eksportert.</li>
 </ul>
 <p>Analysene handler om arrangementer, ikke om enkeltpersoner. <strong>Ikke legg inn helseopplysninger eller andre sensitive opplysninger om navngitte personer</strong> i beskrivelser og svar.</p>
+<h3>Kjøp</h3>
+<ul>
+  <li>Hva du har kjøpt, beløp, mva, eventuell rabattkode og tidspunkt, sammen med navn, e-post og organisasjon på kjøpstidspunktet.</li>
+  <li>Referanse til betalingen hos Stripe. Kortopplysninger lagres ikke hos oss.</li>
+</ul>
 <h3>Kontaktskjema</h3>
 <ul>
   <li>Navn, e-postadresse og meldingen din.</li>
@@ -75,6 +80,7 @@
   <tbody>
     <tr><td>Supabase</td><td>Database, innlogging og serverfunksjoner. Konto, analyser og kontaktmeldinger lagres her.</td><td>Datasenter i Stockholm (EU)</td></tr>
     <tr><td>Anthropic</td><td>AI-modellen (Claude) som gjør research og lager analysen. Får innholdet du legger inn om arrangementet, ikke navn eller e-post fra kontoen din. Innholdet brukes ikke til å trene modeller.</td><td>USA</td></tr>
+    <tr><td>Stripe</td><td>Kortbetaling. Får e-postadressen din og beløpet, og du legger inn kortopplysningene direkte hos Stripe. Vi ser aldri kortnummeret.</td><td>Irland (EU) og USA</td></tr>
     <tr><td>Resend</td><td>Sender meldinger fra kontaktskjemaet til oss på e-post.</td><td>USA</td></tr>
     <tr><td>GitHub Pages</td><td>Leverer selve nettsidene (serverlogger).</td><td>USA og globalt</td></tr>
     <tr><td>jsDelivr</td><td>Leverer programbiblioteker til nettsiden (serverlogger).</td><td>Globalt</td></tr>
@@ -89,7 +95,7 @@
 <ul>
   <li><strong>Konto og analyser:</strong> til du sletter kontoen i kontrollpanelet eller ber oss slette dem. Da slettes de straks.</li>
   <li><strong>Kontaktmeldinger:</strong> slettes automatisk 12 måneder etter at de ble sendt.</li>
-  <li><strong>Kjøpsopplysninger:</strong> 5 år etter regnskapsårets slutt, slik bokføringsloven krever.</li>
+  <li><strong>Kjøpsopplysninger:</strong> 5 år etter regnskapsårets slutt, slik bokføringsloven krever. De beholdes også om du sletter kontoen, men kobles fra den.</li>
   <li><strong>Serverlogger:</strong> i den korte perioden leverandørene våre beholder dem.</li>
 </ul>
 

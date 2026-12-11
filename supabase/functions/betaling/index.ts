@@ -1,0 +1,220 @@
+// Arros – betaling, rabattkoder og admin for pris og koder.
+// Handlinger (POST { action, ... }):
+//   pris            -> gjeldende pris (alle innloggede)
+//   sjekk_kode      -> pris med rabattkode
+//   kjop            -> gratis: gir analyse med en gang. Ellers: lager Stripe Checkout og returnerer url
+//   status          -> status for et kjøp (etter retur fra Stripe)
+//   admin_*         -> bare for admin: oversikt, pris, nye koder, aktiv/inaktiv, slett ubrukt kode
+// Hemmeligheter (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY
+// Vipps kobles på senere (leverandor: "vipps").
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const ALLOWED_ORIGINS = ["https://arros.events", "https://www.arros.events", "https://mrbluekat.github.io"];
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY");
+const STRIPE_MIN_ORE = 300; // Stripes minstebeløp i NOK
+
+class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
+
+function cors(req: Request) {
+  const origin = req.headers.get("origin") ?? "";
+  const ok = ALLOWED_ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
+  return {
+    "Access-Control-Allow-Origin": ok ? origin : ALLOWED_ORIGINS[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const int = (v: unknown) => { const n = Math.round(Number(v)); return isFinite(n) ? n : NaN; };
+
+async function innstillinger() {
+  const { data, error } = await admin.from("innstillinger").select("*").eq("id", true).single();
+  if (error || !data) throw new HttpError(500, "Fant ikke prisen.");
+  return data as { pris_ore_eks_mva: number; mva_prosent: number };
+}
+
+function beregn(pris: number, mvaProsent: number, kode: any | null) {
+  let rabatt = 0;
+  if (kode?.type === "gratis") rabatt = pris;
+  else if (kode?.type === "prosent") rabatt = Math.round(pris * Math.min(100, kode.verdi) / 100);
+  else if (kode?.type === "belop") rabatt = Math.min(pris, kode.verdi);
+  const netto = pris - rabatt;
+  const mva = Math.round(netto * mvaProsent / 100);
+  return { pris_ore_eks_mva: pris, rabatt_ore: rabatt, netto_ore: netto, mva_ore: mva, total_ore: netto + mva, mva_prosent: mvaProsent };
+}
+
+function beskrivKode(k: any) {
+  if (k.type === "gratis") return "Gratis analyse";
+  if (k.type === "prosent") return `${k.verdi} % rabatt`;
+  return `${(k.verdi / 100).toLocaleString("nb-NO")} kr rabatt`;
+}
+
+// Finner og sjekker en rabattkode for denne brukeren. Kaster feil med forklaring hvis den ikke kan brukes.
+async function hentKode(raw: unknown, userId: string) {
+  const kode = str(raw, 40).toUpperCase().replace(/\s+/g, "");
+  if (!kode) return null;
+  const { data: k } = await admin.from("rabattkoder").select("*").eq("kode", kode).maybeSingle();
+  if (!k || !k.aktiv) throw new HttpError(400, "Rabattkoden finnes ikke eller er ikke aktiv.");
+  if (k.gyldig_til && Date.parse(k.gyldig_til) < Date.now()) throw new HttpError(400, "Rabattkoden har gått ut.");
+  if (k.maks_bruk !== null && k.brukt >= k.maks_bruk) throw new HttpError(400, "Rabattkoden er brukt opp.");
+  const { count } = await admin.from("kjop").select("id", { count: "exact", head: true })
+    .eq("user_id", userId).eq("rabattkode", kode).eq("status", "betalt");
+  if ((count ?? 0) >= k.maks_per_bruker) throw new HttpError(400, "Du har allerede brukt denne rabattkoden.");
+  return k;
+}
+
+async function stripe(path: string, params: Record<string, string>) {
+  if (!STRIPE_KEY) throw new HttpError(503, "Kortbetaling er ikke satt opp ennå.");
+  const res = await fetch("https://api.stripe.com/v1/" + path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${STRIPE_KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(params),
+  });
+  const j = await res.json();
+  if (!res.ok) { console.error("Stripe-feil", res.status, JSON.stringify(j)); throw new HttpError(502, "Betalingen kunne ikke startes. Prøv igjen."); }
+  return j;
+}
+
+// ---------------------------------------------------------------------------
+async function handle(req: Request, user: any, b: any) {
+  const { data: prof } = await admin.from("profiles").select("role, full_name, organization, ros_credits").eq("id", user.id).maybeSingle();
+  const erAdmin = prof?.role === "admin";
+  const inn = await innstillinger();
+
+  switch (b.action) {
+    case "pris":
+      return { ...beregn(inn.pris_ore_eks_mva, inn.mva_prosent, null), stripe: !!STRIPE_KEY, ros_credits: prof?.ros_credits ?? 0 };
+
+    case "sjekk_kode": {
+      const k = await hentKode(b.kode, user.id);
+      if (!k) throw new HttpError(400, "Skriv inn en rabattkode.");
+      return { ...beregn(inn.pris_ore_eks_mva, inn.mva_prosent, k), kode: k.kode, beskrivelse: beskrivKode(k) };
+    }
+
+    case "kjop": {
+      const k = await hentKode(b.kode, user.id);
+      const p = beregn(inn.pris_ore_eks_mva, inn.mva_prosent, k);
+      const leverandor = p.total_ore === 0 ? "gratis" : b.leverandor === "vipps" ? "vipps" : "stripe";
+      if (leverandor === "vipps") throw new HttpError(400, "Vipps kommer snart. Bruk kort inntil videre.");
+      if (leverandor === "stripe" && p.total_ore < STRIPE_MIN_ORE) throw new HttpError(400, "Beløpet etter rabatt er for lavt for kortbetaling.");
+      const { data: kjop, error } = await admin.from("kjop").insert({
+        user_id: user.id, epost: user.email, navn: prof?.full_name ?? null, organisasjon: prof?.organization ?? null,
+        antall: 1, pris_ore_eks_mva: p.pris_ore_eks_mva, rabatt_ore: p.rabatt_ore, mva_ore: p.mva_ore, total_ore: p.total_ore,
+        rabattkode: k?.kode ?? null, leverandor,
+      }).select("id").single();
+      if (error) { console.error(error); throw new HttpError(500, "Kunne ikke registrere kjøpet."); }
+
+      if (leverandor === "gratis") {
+        const { error: e2 } = await admin.rpc("fullfor_kjop", { p_kjop: kjop.id, p_ref: null });
+        if (e2) { console.error(e2); throw new HttpError(500, "Kunne ikke gi deg analysen. Ta kontakt."); }
+        return { gratis: true, kjop_id: kjop.id };
+      }
+
+      const origin = req.headers.get("origin") ?? "";
+      const base = ALLOWED_ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : ALLOWED_ORIGINS[0];
+      const sti = str(b.sti, 100).replace(/[^a-zA-Z0-9/_.-]/g, "") || "/panel.html";
+      const navn = "ROS-analyse – Arros";
+      const beskrivelse = `Én ROS-analyse. ${(p.netto_ore / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2 })} kr + ${p.mva_prosent} % mva` +
+        (k ? `. Rabattkode ${k.kode}: ${beskrivKode(k)}` : "");
+      const s = await stripe("checkout/sessions", {
+        mode: "payment",
+        locale: "nb",
+        customer_email: user.email,
+        client_reference_id: kjop.id,
+        "metadata[kjop_id]": kjop.id,
+        "payment_intent_data[metadata][kjop_id]": kjop.id,
+        "line_items[0][quantity]": "1",
+        "line_items[0][price_data][currency]": "nok",
+        "line_items[0][price_data][unit_amount]": String(p.total_ore),
+        "line_items[0][price_data][product_data][name]": navn,
+        "line_items[0][price_data][product_data][description]": beskrivelse,
+        success_url: `${base}${sti}?betalt=${kjop.id}`,
+        cancel_url: `${base}${sti}?avbrutt=${kjop.id}`,
+      });
+      await admin.from("kjop").update({ ekstern_id: s.id }).eq("id", kjop.id);
+      return { url: s.url, kjop_id: kjop.id };
+    }
+
+    case "status": {
+      const { data } = await admin.from("kjop").select("status").eq("id", str(b.kjop_id, 60)).eq("user_id", user.id).maybeSingle();
+      const { data: p2 } = await admin.from("profiles").select("ros_credits").eq("id", user.id).maybeSingle();
+      return { status: data?.status ?? "ukjent", ros_credits: p2?.ros_credits ?? 0 };
+    }
+  }
+
+  // ----- Admin -----
+  if (!String(b.action).startsWith("admin_")) throw new HttpError(400, "Ukjent handling.");
+  if (!erAdmin) throw new HttpError(403, "Bare for administrator.");
+
+  switch (b.action) {
+    case "admin_oversikt": {
+      const [{ data: koder }, { data: kjop }] = await Promise.all([
+        admin.from("rabattkoder").select("*").order("created_at", { ascending: false }),
+        admin.from("kjop").select("id, created_at, betalt_at, epost, navn, organisasjon, total_ore, mva_ore, rabatt_ore, rabattkode, leverandor, status")
+          .order("created_at", { ascending: false }).limit(200),
+      ]);
+      return { innstillinger: inn, koder: koder ?? [], kjop: kjop ?? [], stripe: !!STRIPE_KEY };
+    }
+    case "admin_pris": {
+      const pris = int(b.pris_ore_eks_mva);
+      if (!(pris >= 0 && pris <= 10_000_000)) throw new HttpError(400, "Ugyldig pris.");
+      const { error } = await admin.from("innstillinger").update({ pris_ore_eks_mva: pris, updated_at: new Date().toISOString() }).eq("id", true);
+      if (error) throw new HttpError(500, "Kunne ikke lagre prisen.");
+      return { ok: true };
+    }
+    case "admin_ny_kode": {
+      const kode = str(b.kode, 40).toUpperCase().replace(/\s+/g, "");
+      if (!/^[A-Z0-9ÆØÅ_-]{3,40}$/.test(kode)) throw new HttpError(400, "Koden må ha 3–40 tegn: bokstaver, tall, - eller _.");
+      const type = ["prosent", "belop", "gratis"].includes(b.type) ? b.type : "";
+      if (!type) throw new HttpError(400, "Velg type rabatt.");
+      let verdi = 0;
+      if (type === "prosent") { verdi = int(b.verdi); if (!(verdi >= 1 && verdi <= 100)) throw new HttpError(400, "Prosent må være 1–100."); }
+      if (type === "belop") { verdi = int(b.verdi); if (!(verdi >= 100)) throw new HttpError(400, "Oppgi rabatt i kroner."); }
+      const maks = b.maks_bruk === "" || b.maks_bruk == null ? null : int(b.maks_bruk);
+      if (maks !== null && !(maks > 0)) throw new HttpError(400, "Maks antall bruk må være et positivt tall.");
+      const perBruker = int(b.maks_per_bruker ?? 1);
+      if (!(perBruker > 0)) throw new HttpError(400, "Antall per bruker må være minst 1.");
+      const gyldig = str(b.gyldig_til, 10);
+      if (gyldig && !/^\d{4}-\d{2}-\d{2}$/.test(gyldig)) throw new HttpError(400, "Ugyldig dato.");
+      const { error } = await admin.from("rabattkoder").insert({
+        kode, type, verdi, maks_bruk: maks, maks_per_bruker: perBruker,
+        gyldig_til: gyldig ? `${gyldig}T23:59:59+01:00` : null, notat: str(b.notat, 300) || null,
+      });
+      if (error) throw new HttpError(400, error.code === "23505" ? "Koden finnes allerede." : "Kunne ikke lagre koden.");
+      return { ok: true };
+    }
+    case "admin_kode_aktiv": {
+      const { error } = await admin.from("rabattkoder").update({ aktiv: !!b.aktiv }).eq("id", str(b.id, 60));
+      if (error) throw new HttpError(500, "Kunne ikke oppdatere koden.");
+      return { ok: true };
+    }
+    case "admin_slett_kode": {
+      const { data: k } = await admin.from("rabattkoder").select("brukt").eq("id", str(b.id, 60)).maybeSingle();
+      if (!k) throw new HttpError(404, "Fant ikke koden.");
+      if (k.brukt > 0) throw new HttpError(400, "Koden er brukt og kan bare deaktiveres.");
+      await admin.from("rabattkoder").delete().eq("id", str(b.id, 60));
+      return { ok: true };
+    }
+  }
+  throw new HttpError(400, "Ukjent handling.");
+}
+
+Deno.serve(async (req) => {
+  const headers = { ...cors(req), "Content-Type": "application/json" };
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  try {
+    if (req.method !== "POST") throw new HttpError(405, "Bare POST.");
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: { user } } = await admin.auth.getUser(token);
+    if (!user) throw new HttpError(401, "Du må være innlogget.");
+    const b = await req.json().catch(() => ({}));
+    return new Response(JSON.stringify(await handle(req, user, b)), { headers });
+  } catch (e) {
+    const status = e instanceof HttpError ? e.status : 500;
+    if (!(e instanceof HttpError)) console.error(e);
+    return new Response(JSON.stringify({ error: e instanceof HttpError ? e.message : "Uventet feil." }), { status, headers });
+  }
+});

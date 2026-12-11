@@ -15,6 +15,7 @@
     <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
     <div class="topbar-spacer"></div>
     <div class="userinfo hide-sm"><strong id="user-name"></strong><span id="user-org"></span></div>
+    <a class="nav-link hide-sm" href="admin.html" id="admin-link" hidden>Admin</a>
     <div data-theme-picker></div>
     <button class="ghost" type="button" id="logout-btn">Logg ut</button>
   </header>
@@ -27,6 +28,8 @@
       </div>
       <button class="primary" type="button" data-new-ros>+ Ny ROS-analyse</button>
     </div>
+
+    <div id="panel-notice" class="notice hidden" style="margin-bottom:1rem"></div>
 
     <div class="dash-grid">
       <div class="stack">
@@ -73,6 +76,7 @@
               <dt>E-post</dt><dd id="acc-email">–</dd>
               <dt>Organisasjon</dt><dd id="acc-org">–</dd>
               <dt>Innlogging</dt><dd id="acc-provider">–</dd>
+              <dt>Analyser til gode</dt><dd id="acc-credits">–</dd>
             </dl>
             <button type="button" class="btn fare small-btn" id="slett-konto-btn" style="margin-top:0.9rem">Slett konto</button>
           </div>
@@ -107,7 +111,7 @@
     <div class="panel-body">
       <h2 id="slett-tittel">Slett kontoen din</h2>
       <p>Kontoen, alle ROS-analysene dine og bekreftelsene du har gitt, blir slettet for godt. Det kan ikke angres.</p>
-      <p class="muted small">Vil du beholde analysene, må du eksportere dem til PDF eller Word først. Ubrukte, kjøpte analyser blir ikke refundert ved sletting.</p>
+      <p class="muted small">Vil du beholde analysene, må du eksportere dem til PDF eller Word først. Ubrukte, kjøpte analyser blir ikke refundert ved sletting. Kjøpsopplysninger beholdes i 5 år fordi bokføringsloven krever det.</p>
       <div class="field">
         <label for="slett-bekreft">Skriv <strong>SLETT</strong> for å bekrefte</label>
         <input id="slett-bekreft" type="text" autocomplete="off" spellcheck="false">
@@ -120,14 +124,25 @@
     </div>
   </dialog>
 
-  <dialog id="pay-dialog">
+  <dialog id="pay-dialog" aria-labelledby="pay-tittel">
     <div class="panel-body">
-      <h2>Kjøp tilgang for å lage ROS-analyser</h2>
-      <p class="muted" style="margin:0 0 1rem">Du må ha kjøpt tilgang før du kan lage en ny ROS-analyse. Betaling er ikke satt opp ennå. Den kommer i neste versjon av Arros.</p>
+      <h2 id="pay-tittel">Kjøp en ROS-analyse</h2>
+      <p class="muted" style="margin:0 0 1rem">Du betaler for én analyse om gangen. Den inkluderer retting, eksport til PDF og Word, og AI-kreditt til å legge til hendelser etterpå.</p>
+      <dl class="kv pris-oppsett" id="pay-oppsett"><dt>Pris</dt><dd>Henter pris …</dd></dl>
+      <div class="field rabatt-felt">
+        <label for="pay-kode">Rabattkode</label>
+        <div class="row" style="gap:0.5rem;flex-wrap:nowrap">
+          <input id="pay-kode" type="text" autocomplete="off" spellcheck="false" placeholder="Valgfri">
+          <button type="button" id="pay-bruk">Bruk</button>
+        </div>
+        <div id="pay-kode-info" class="small" style="min-height:1.2em;margin-top:0.3rem"></div>
+      </div>
       <div class="row" style="justify-content:flex-end">
         <button type="button" id="pay-close">Lukk</button>
-        <button type="button" class="primary" disabled>Gå til betaling</button>
+        <button type="button" class="primary" id="pay-go" disabled>Betal med kort</button>
       </div>
+      <div id="pay-error" class="error-text" style="text-align:right"></div>
+      <p class="small muted" style="margin:0.6rem 0 0;text-align:right">Kortbetaling via Stripe. Vipps kommer snart.</p>
     </div>
   </dialog>
 
@@ -168,6 +183,10 @@
       $("acc-org").textContent = p?.organization || "–";
       const provider = user.app_metadata?.provider;
       $("acc-provider").textContent = provider === "google" ? "Google" : "E-post og passord";
+      visKreditt(p);
+      if (p?.role === "admin") $("admin-link").hidden = false;
+      if (q.get("betalt")) ventPaBetaling(q.get("betalt"));
+      else if (q.get("avbrutt")) melding("Betalingen ble avbrutt. Du er ikke belastet.", "");
 
       await loadAnalyses();
       document.body.classList.remove("loading");
@@ -192,8 +211,7 @@
 
     $("logout-btn").onclick = () => Auth.logout();
 
-    // Ny ROS krever betalt tilgang – betaling settes opp i neste steg.
-    // Steg 1: ansvarsfraskrivelse som må bekreftes. Steg 2: betaling.
+    // Ny ROS: steg 1 er bekreftelse og samtykke, steg 2 er betaling hvis brukeren ikke har en analyse til gode.
     const DISCLAIMER_VERSION = "2026-12-07.2";
     // Samtykke til umiddelbar levering og bortfall av angrerett (angrerettloven § 22 n). Lagres sammen med bekreftelsen.
     const ANGRERETT_VERSION = "2026-12-11.1";
@@ -226,9 +244,93 @@
       // Admin eller kjøpt kreditt -> rett til veiviseren. Ellers betaling.
       const prof = Auth.profile;
       if (prof && (prof.role === "admin" || prof.ros_credits > 0)) { location.href = "ny-ros.html"; return; }
-      dlg.showModal();
+      apneBetaling();
     };
     $("pay-close").onclick = () => dlg.close();
+
+    // ---------- Betaling ----------
+    async function betaling(body) {
+      const { data: { session } } = await sb.auth.getSession();
+      const res = await fetch(ARROS_CONFIG.supabaseUrl + "/functions/v1/betaling", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: ARROS_CONFIG.supabaseKey, Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify(body),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Noe gikk galt. Prøv igjen.");
+      return j;
+    }
+    const kr = (ore) => (ore / 100).toLocaleString("nb-NO", { minimumFractionDigits: ore % 100 ? 2 : 0, maximumFractionDigits: 2 }) + " kr";
+    let prisNa = null, kodeNa = "", stripePa = false;
+    function visPris(p, beskrivelse) {
+      prisNa = p;
+      const rader = [["Pris eks. mva", kr(p.pris_ore_eks_mva)]];
+      if (p.rabatt_ore) rader.push([`Rabatt${beskrivelse ? " (" + beskrivelse + ")" : ""}`, "−" + kr(p.rabatt_ore)]);
+      rader.push([`Mva ${p.mva_prosent} %`, kr(p.mva_ore)], ["Å betale", `<strong>${kr(p.total_ore)}</strong>`]);
+      $("pay-oppsett").innerHTML = rader.map(([a, b]) => `<dt>${escH(a)}</dt><dd>${b.startsWith("<strong>") ? b : escH(b)}</dd>`).join("");
+      const gratis = p.total_ore === 0;
+      $("pay-go").textContent = gratis ? "Hent gratis analyse" : "Betal med kort";
+      $("pay-go").disabled = !gratis && !stripePa;
+      $("pay-error").textContent = !gratis && !stripePa ? "Kortbetaling er ikke satt opp ennå." : "";
+    }
+    async function apneBetaling() {
+      kodeNa = ""; $("pay-kode").value = ""; $("pay-kode-info").textContent = ""; $("pay-error").textContent = "";
+      $("pay-go").disabled = true;
+      $("pay-oppsett").innerHTML = "<dt>Pris</dt><dd>Henter pris …</dd>";
+      dlg.showModal();
+      try { const p = await betaling({ action: "pris" }); stripePa = p.stripe; visPris(p); }
+      catch (e) { $("pay-error").textContent = e.message; }
+    }
+    $("pay-bruk").onclick = async () => {
+      const kode = $("pay-kode").value.trim();
+      const info = $("pay-kode-info");
+      if (!kode) { kodeNa = ""; info.textContent = ""; return apneBetaling(); }
+      $("pay-bruk").disabled = true; info.className = "small"; info.textContent = "Sjekker koden …";
+      try {
+        const p = await betaling({ action: "sjekk_kode", kode });
+        kodeNa = p.kode; info.className = "small ok-text"; info.textContent = `Koden ${p.kode} gir ${p.beskrivelse.toLowerCase()}.`;
+        visPris(p, p.beskrivelse);
+      } catch (e) { kodeNa = ""; info.className = "small error-text"; info.textContent = e.message; }
+      $("pay-bruk").disabled = false;
+    };
+    $("pay-kode").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("pay-bruk").click(); } });
+    $("pay-go").onclick = async () => {
+      const btn = $("pay-go"); btn.disabled = true; $("pay-error").textContent = "";
+      const tekst = btn.textContent; btn.textContent = "Et øyeblikk …";
+      try {
+        const r = await betaling({ action: "kjop", kode: kodeNa, sti: location.pathname });
+        if (r.gratis) {
+          dlg.close();
+          await oppdaterKreditt();
+          melding("Analysen er lagt til kontoen din.", "success", true);
+          return;
+        }
+        location.href = r.url;
+      } catch (e) { $("pay-error").textContent = e.message; btn.textContent = tekst; btn.disabled = false; }
+    };
+
+    function visKreditt(p) {
+      const n = p?.role === "admin" ? "Ubegrenset (admin)" : String(p?.ros_credits ?? 0);
+      $("acc-credits").textContent = n;
+    }
+    async function oppdaterKreditt() { visKreditt(await Auth.loadProfile()); }
+    function melding(tekst, type, medStart) {
+      const n = $("panel-notice");
+      n.className = "notice " + (type || "");
+      n.innerHTML = escH(tekst) + (medStart ? ' <button type="button" class="primary small-btn" id="start-etter-kjop" style="margin-left:0.6rem">Start ROS-analysen</button>' : "");
+      if (medStart) $("start-etter-kjop").onclick = () => document.querySelector("[data-new-ros]").click();
+    }
+    async function ventPaBetaling(id) {
+      melding("Bekrefter betalingen …", "");
+      for (let i = 0; i < 12; i++) {
+        try {
+          const r = await betaling({ action: "status", kjop_id: id });
+          if (r.status === "betalt") { await oppdaterKreditt(); melding("Takk! Betalingen er mottatt, og analysen er lagt til kontoen din.", "success", true); return; }
+        } catch { /* prøv igjen */ }
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      melding("Betalingen er ikke bekreftet ennå. Last siden på nytt om litt. Ta kontakt hvis analysen ikke dukker opp.", "error");
+    }
 
     // Slett konto: serverfunksjonen sletter brukeren, og profil, analyser og bekreftelser følger med (on delete cascade).
     const slettDlg = $("slett-dialog");
