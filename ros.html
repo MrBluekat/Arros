@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121102">
+<link rel="stylesheet" href="css/style.css?v=2026121103">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -149,7 +149,11 @@
 
       // ---------- Manuell redigering av hendelser ----------
       function tegn() {
-        main.innerHTML = RosRender.report(row, { editable: true });
+        // Eksempelanalysen (eller andres analyser) vises uten redigering og eksport. Eieren kan redigere som vanlig.
+        const egen = row.user_id === user.id;
+        main.innerHTML = (row.eksempel ? '<div class="notice eksempel-merknad no-print">Dette er en eksempelanalyse laget med Arros. Artister, arrangør og ansvarlig person er oppdiktet.' +
+          (egen ? " Du eier eksempelet og kan redigere det." : "") + "</div>" : "") + RosRender.report(row, { editable: egen });
+        if (!egen) main.querySelector("#btn-eksport")?.remove();
         main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
         document.getElementById("btn-ny-hendelse")?.addEventListener("click", () => apneNy());
         document.getElementById("btn-eksport")?.addEventListener("click", () => apneEksport());

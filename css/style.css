@@ -769,3 +769,4 @@ button.lenke-knapp[hidden] { display: none; }
 #kj-tabell .kunde-epost { color: var(--text-muted); }
 #kj-tabell .badge { font-size: 0.68rem; padding: 0.05rem 0.4rem; }
 #kj-tabell .refundert { font-size: 0.72rem; color: var(--warn); }
+.eksempel-merknad { margin-bottom: 1rem; } a.btn[aria-disabled="true"] { pointer-events: none; opacity: 0.5; }
