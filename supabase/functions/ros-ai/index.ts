@@ -153,7 +153,8 @@ async function vask(context: string, tema: string, tekst: string) {
       prompt: `Her er en research-tekst om ${tema} til en ROS-rapport:\n\n${tekst}\n\n` +
         "Rediger teksten slik at den kan stå i rapporten:\n" +
         "- Fjern setninger som er løsrevet fra sammenhengen eller ikke sier noe konkret om dette arrangementet " +
-        "(f.eks. historiske rekorder, langsiktige trender eller statistikk uten forklaring).\n" +
+        "(f.eks. historiske rekorder, langsiktige trender eller statistikk uten forklaring). Tidligere hendelser, avbrudd, " +
+        "evakueringer og avlysninger ved arrangementer på stedet skal alltid beholdes.\n" +
         "- Skriv upersonlig: aldri «jeg» eller «vi», og ikke nevn AI eller Arros.\n" +
         "- Fjern kommentarer om at arrangementet ikke er annonsert, omtalt eller bekreftet.\n" +
         "- Fjern egne vurderinger som ikke bygger på kilder (behold demografianslag merket «Anslag»).\n" +
@@ -502,8 +503,12 @@ async function researchSteg(userId: string, body: any) {
       `lon ${e.adresse.lon.toFixed(4)})${e.omrade ? `. Selve arrangementsområdet er: «${e.omrade}». Bruk dette navnet i søkene` : ""}. ` +
       `Arrangementet er ${e.miljo.toLowerCase()}. Adressen er ofte bare den nærmeste adressen og kan høre til et bygg ved siden av arrangementsområdet. ` +
       (e.miljo === "Utendørs" ? "Forhold inne i bygninger på adressen (f.eks. vannlekkasje i en hall) er bare relevante hvis de sier noe om området ute. " : "") +
-      `Søk etter tidligere konserter, festivaler og andre arrangementer på stedet eller i området, og om noen er avlyst, avbrutt eller stanset ` +
-      `på grunn av vær, trengsel eller andre forhold. Lokale aviser er gode kilder. Finn også kjente farer og forhold: flom og overvann, skred ` +
+      `Tidligere arrangementer på stedet er viktigst, og skal søkes i to steg: 1) Finn ut hvilke festivaler, konserter og andre ` +
+      `arrangementer som har vært holdt på stedet eller i området (søk f.eks. på områdets navn og stedsnavnet sammen med «festival» og ` +
+      `«konsert»). 2) Søk deretter på HVERT arrangementsnavn du finner, sammen med stedsnavnet og ord som «evakuert», «avbrutt», ` +
+      `«stanset», «avlyst», «uvær», «torden», «storm» og «trengsel» – og gjerne også på engelsk («evacuated», «cancelled»). ` +
+      `Slike hendelser omtales ofte med «evakuert» eller «avbrutt» og ikke «avlyst», og noen ganger bare i utenlandske eller engelskspråklige ` +
+      `medier. Ta med hva som skjedde, når, og hvorfor. Lokale aviser er gode kilder. Finn også kjente farer og forhold: flom og overvann, skred ` +
       `(kvikkleire, jord-, stein- og snøskred), stormflo, vind og eksponering, terreng, nærhet til vann, jernbane eller sterkt trafikkert vei, ` +
       `adkomst og kapasitet, avstand til nærmeste sykehus og legevakt, og tidligere hendelser på eller ved stedet. NVE, kommunen og lokale ` +
       `medier er gode kilder. ${e.miljo === "Innendørs" ? "Finn også det som er kjent om bygget (kapasitet, rømning, tidligere hendelser). " : ""}${felles}`,
@@ -523,7 +528,7 @@ async function researchSteg(userId: string, body: any) {
     lokasjon: "arrangementsstedet", dato: "dato, årstid og vær",
   };
   const kjor = async (k: string) => {
-    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: (k === "arrangement" && e.artister.length > 3) || k === "lokasjon" ? 6 : 4 });
+    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : (k === "arrangement" && e.artister.length > 3) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     return { ...r, tekst: v.tekst, usages: v.usage ? [...r.usages, v.usage] : r.usages };
   };
