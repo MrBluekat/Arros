@@ -369,7 +369,8 @@
     };
 
     function visKreditt(p) {
-      document.querySelectorAll("[data-kjop]").forEach((b) => (b.hidden = p?.role === "admin"));
+      // «Kjøp flere analyser» vises bare når kunden allerede har analyser til gode. Med 0 går kjøpet via «Kom i gang».
+      document.querySelectorAll("[data-kjop]").forEach((b) => (b.hidden = p?.role === "admin" || (p?.ros_credits ?? 0) < 1));
       const n = p?.role === "admin" ? "Ubegrenset (admin)" : String(p?.ros_credits ?? 0);
       $("acc-credits").textContent = n;
       const c = p?.role === "admin" ? 0 : (p?.ros_credits ?? 0);
