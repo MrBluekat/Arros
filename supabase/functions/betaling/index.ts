@@ -163,6 +163,34 @@ async function handle(req: Request, user: any, b: any) {
       ]);
       return { innstillinger: inn, koder: koder ?? [], kjop: kjop ?? [], stripe: !!STRIPE_KEY };
     }
+    case "admin_brukere": {
+      // Alle brukere fra innloggingssystemet, med profil og antall analyser.
+      const brukere: any[] = [];
+      for (let side = 1; side <= 20; side++) {
+        const { data, error } = await admin.auth.admin.listUsers({ page: side, perPage: 1000 });
+        if (error) { console.error(error); throw new HttpError(500, "Kunne ikke hente brukerne."); }
+        brukere.push(...data.users);
+        if (data.users.length < 1000) break;
+      }
+      const [{ data: profiler }, { data: analyser }] = await Promise.all([
+        admin.from("profiles").select("id, full_name, organization, role, ros_credits"),
+        admin.from("ros_analyses").select("user_id").eq("eksempel", false),
+      ]);
+      const prof = new Map((profiler ?? []).map((p: any) => [p.id, p]));
+      const antall = new Map<string, number>();
+      for (const a of analyser ?? []) antall.set(a.user_id, (antall.get(a.user_id) ?? 0) + 1);
+      return {
+        brukere: brukere.map((u) => {
+          const p: any = prof.get(u.id) ?? {};
+          return {
+            id: u.id, epost: u.email ?? "", navn: p.full_name ?? "", organisasjon: p.organization ?? "",
+            admin: p.role === "admin", til_gode: p.ros_credits ?? 0, analyser: antall.get(u.id) ?? 0,
+            opprettet: u.created_at, sist_innlogget: u.last_sign_in_at ?? null, bekreftet: !!u.email_confirmed_at,
+            innlogging: (u.app_metadata?.providers ?? [u.app_metadata?.provider]).filter(Boolean),
+          };
+        }).sort((a, b) => String(b.sist_innlogget ?? "").localeCompare(String(a.sist_innlogget ?? ""))),
+      };
+    }
     case "admin_pris": {
       const pris = int(b.pris_ore_eks_mva);
       if (!(pris >= 0 && pris <= 10_000_000)) throw new HttpError(400, "Ugyldig pris.");

@@ -22,7 +22,7 @@
 
   <main class="container dash admin">
     <div class="dash-head">
-      <div><div class="small mono">Administrasjon</div><h1>Pris, rabattkoder og kjøp</h1></div>
+      <div><div class="small mono">Administrasjon</div><h1>Pris, rabattkoder, kjøp og brukere</h1></div>
     </div>
     <div id="a-notice" class="notice hidden" style="margin-bottom:1rem"></div>
 
@@ -87,6 +87,18 @@
           </div>
           <div class="small muted" id="kj-utvalg" style="margin:0 0 0.6rem"></div>
           <div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Tidspunkt</th><th>Kunde</th><th>Antall</th><th>Inkl. mva</th><th>Kode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+    </div>
+    <div class="kjop-seksjon">
+      <div class="panel">
+        <div class="panel-head"><span>Brukere</span><span class="small mono" id="b-antall"></span></div>
+        <div class="panel-body">
+          <div class="kj-filter">
+            <div class="field f-sok"><label for="b-sok">Søk</label><input id="b-sok" type="search" placeholder="Navn, e-post eller organisasjon"></div>
+          </div>
+          <div class="small muted" id="b-utvalg" style="margin:0 0 0.6rem"></div>
+          <div class="table-wrap"><table class="rt" id="b-tabell"><thead><tr><th>Bruker</th><th>Innlogging</th><th>Opprettet</th><th>Sist innlogget</th><th>Analyser</th><th>Til gode</th></tr></thead><tbody></tbody></table></div>
+        </div>
       </div>
     </div>
   </main>
@@ -266,6 +278,31 @@
     let slettKlar = 0;
     function confirmSlett() { if (Date.now() - slettKlar < 3000) return true; slettKlar = Date.now(); melding("Trykk «Slett» én gang til for å slette koden.", ""); return false; }
 
+    // ---------- Brukere ----------
+    let alleBrukere = [];
+    const INNLOGGING = { email: "E-post", google: "Google" };
+    function siden(s) {
+      if (!s) return "";
+      const dager = Math.floor((Date.now() - Date.parse(s)) / 864e5);
+      return dager <= 0 ? "i dag" : dager === 1 ? "i går" : dager < 30 ? `${dager} dager siden` : dager < 365 ? `${Math.floor(dager / 30)} mnd. siden` : `${Math.floor(dager / 365)} år siden`;
+    }
+    function visBrukere() {
+      const sok = $("b-sok").value.trim().toLowerCase();
+      const liste = alleBrukere.filter((u) => !sok || [u.navn, u.epost, u.organisasjon].some((v) => String(v || "").toLowerCase().includes(sok)));
+      const aktive = alleBrukere.filter((u) => u.sist_innlogget && Date.now() - Date.parse(u.sist_innlogget) < 30 * 864e5).length;
+      $("b-antall").textContent = alleBrukere.length;
+      $("b-utvalg").textContent = `${liste.length} av ${alleBrukere.length} brukere vises. ${aktive} har vært innlogget de siste 30 dagene.`;
+      $("b-tabell").querySelector("tbody").innerHTML = liste.length ? liste.map((u) => `<tr>
+          <td>${esc(u.navn || "–")}${u.admin ? ' <span class="badge">Admin</span>' : ""}<div class="kunde-epost">${esc(u.epost)}${u.organisasjon ? " · " + esc(u.organisasjon) : ""}${u.bekreftet ? "" : " · ikke bekreftet"}</div></td>
+          <td>${esc(u.innlogging.map((x) => INNLOGGING[x] || x).join(", ") || "–")}</td>
+          <td class="n">${dato(u.opprettet)}</td>
+          <td class="n">${u.sist_innlogget ? `${tidspunkt(u.sist_innlogget)}<div class="kunde-epost">${siden(u.sist_innlogget)}</div>` : '<span class="muted">Aldri</span>'}</td>
+          <td class="n">${u.analyser}</td><td class="n">${u.til_gode}</td></tr>`).join("")
+        : `<tr><td colspan="6" class="muted">${alleBrukere.length ? "Ingen brukere passer søket." : "Ingen brukere ennå."}</td></tr>`;
+    }
+    async function lastBrukere() { alleBrukere = (await kall({ action: "admin_brukere" })).brukere || []; visBrukere(); }
+    $("b-sok").addEventListener("input", visBrukere);
+
     $("logout-btn").onclick = () => Auth.logout();
     (async () => {
       const user = await Auth.requireUser();
@@ -276,7 +313,7 @@
       $("user-name").textContent = p.full_name || user.email;
       $("user-org").textContent = p.organization || "";
       typeEndret();
-      try { await last(); } catch (e) { melding(e.message, "error"); }
+      try { await Promise.all([last(), lastBrukere()]); } catch (e) { melding(e.message, "error"); }
       document.body.classList.remove("loading");
     })();
   </script>
