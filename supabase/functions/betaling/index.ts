@@ -36,18 +36,23 @@ async function innstillinger() {
   return data as { pris_ore_eks_mva: number; mva_prosent: number };
 }
 
-function beregn(pris: number, mvaProsent: number, kode: any | null) {
+const MAKS_ANTALL = 50;
+const antallFra = (v: unknown) => Math.min(MAKS_ANTALL, Math.max(1, int(v) || 1));
+
+// Pris for antall analyser. Prosent gjelder hele kjøpet, kronebeløp trekkes én gang, og gratis gir én analyse gratis.
+function beregn(pris: number, mvaProsent: number, kode: any | null, antall = 1) {
+  const sum = pris * antall;
   let rabatt = 0;
   if (kode?.type === "gratis") rabatt = pris;
-  else if (kode?.type === "prosent") rabatt = Math.round(pris * Math.min(100, kode.verdi) / 100);
-  else if (kode?.type === "belop") rabatt = Math.min(pris, kode.verdi);
-  const netto = pris - rabatt;
+  else if (kode?.type === "prosent") rabatt = Math.round(sum * Math.min(100, kode.verdi) / 100);
+  else if (kode?.type === "belop") rabatt = Math.min(sum, kode.verdi);
+  const netto = sum - rabatt;
   const mva = Math.round(netto * mvaProsent / 100);
-  return { pris_ore_eks_mva: pris, rabatt_ore: rabatt, netto_ore: netto, mva_ore: mva, total_ore: netto + mva, mva_prosent: mvaProsent };
+  return { antall, enhetspris_ore: pris, pris_ore_eks_mva: sum, rabatt_ore: rabatt, netto_ore: netto, mva_ore: mva, total_ore: netto + mva, mva_prosent: mvaProsent };
 }
 
 function beskrivKode(k: any) {
-  if (k.type === "gratis") return "Gratis analyse";
+  if (k.type === "gratis") return "én gratis analyse";
   if (k.type === "prosent") return `${k.verdi} % rabatt`;
   return `${(k.verdi / 100).toLocaleString("nb-NO")} kr rabatt`;
 }
@@ -86,23 +91,23 @@ async function handle(req: Request, user: any, b: any) {
 
   switch (b.action) {
     case "pris":
-      return { ...beregn(inn.pris_ore_eks_mva, inn.mva_prosent, null), stripe: !!STRIPE_KEY, ros_credits: prof?.ros_credits ?? 0 };
+      return { ...beregn(inn.pris_ore_eks_mva, inn.mva_prosent, null, antallFra(b.antall)), stripe: !!STRIPE_KEY, ros_credits: prof?.ros_credits ?? 0 };
 
     case "sjekk_kode": {
       const k = await hentKode(b.kode, user.id);
       if (!k) throw new HttpError(400, "Skriv inn en rabattkode.");
-      return { ...beregn(inn.pris_ore_eks_mva, inn.mva_prosent, k), kode: k.kode, beskrivelse: beskrivKode(k) };
+      return { ...beregn(inn.pris_ore_eks_mva, inn.mva_prosent, k, antallFra(b.antall)), kode: k.kode, beskrivelse: beskrivKode(k) };
     }
 
     case "kjop": {
       const k = await hentKode(b.kode, user.id);
-      const p = beregn(inn.pris_ore_eks_mva, inn.mva_prosent, k);
+      const p = beregn(inn.pris_ore_eks_mva, inn.mva_prosent, k, antallFra(b.antall));
       const leverandor = p.total_ore === 0 ? "gratis" : b.leverandor === "vipps" ? "vipps" : "stripe";
       if (leverandor === "vipps") throw new HttpError(400, "Vipps kommer snart. Bruk kort inntil videre.");
       if (leverandor === "stripe" && p.total_ore < STRIPE_MIN_ORE) throw new HttpError(400, "Beløpet etter rabatt er for lavt for kortbetaling.");
       const { data: kjop, error } = await admin.from("kjop").insert({
         user_id: user.id, epost: user.email, navn: prof?.full_name ?? null, organisasjon: prof?.organization ?? null,
-        antall: 1, pris_ore_eks_mva: p.pris_ore_eks_mva, rabatt_ore: p.rabatt_ore, mva_ore: p.mva_ore, total_ore: p.total_ore,
+        antall: p.antall, pris_ore_eks_mva: p.pris_ore_eks_mva, rabatt_ore: p.rabatt_ore, mva_ore: p.mva_ore, total_ore: p.total_ore,
         rabattkode: k?.kode ?? null, leverandor,
       }).select("id").single();
       if (error) { console.error(error); throw new HttpError(500, "Kunne ikke registrere kjøpet."); }
@@ -110,14 +115,14 @@ async function handle(req: Request, user: any, b: any) {
       if (leverandor === "gratis") {
         const { error: e2 } = await admin.rpc("fullfor_kjop", { p_kjop: kjop.id, p_ref: null });
         if (e2) { console.error(e2); throw new HttpError(500, "Kunne ikke gi deg analysen. Ta kontakt."); }
-        return { gratis: true, kjop_id: kjop.id };
+        return { gratis: true, kjop_id: kjop.id, antall: p.antall };
       }
 
       const origin = req.headers.get("origin") ?? "";
       const base = ALLOWED_ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : ALLOWED_ORIGINS[0];
       const sti = str(b.sti, 100).replace(/[^a-zA-Z0-9/_.-]/g, "") || "/panel.html";
-      const navn = "ROS-analyse – Arros";
-      const beskrivelse = `Én ROS-analyse. ${(p.netto_ore / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2 })} kr + ${p.mva_prosent} % mva` +
+      const navn = p.antall === 1 ? "ROS-analyse – Arros" : `${p.antall} ROS-analyser – Arros`;
+      const beskrivelse = `${p.antall === 1 ? "Én ROS-analyse" : p.antall + " ROS-analyser"}. ${(p.netto_ore / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2 })} kr + ${p.mva_prosent} % mva` +
         (k ? `. Rabattkode ${k.kode}: ${beskrivKode(k)}` : "");
       const s = await stripe("checkout/sessions", {
         mode: "payment",
@@ -131,7 +136,7 @@ async function handle(req: Request, user: any, b: any) {
         "line_items[0][price_data][unit_amount]": String(p.total_ore),
         "line_items[0][price_data][product_data][name]": navn,
         "line_items[0][price_data][product_data][description]": beskrivelse,
-        success_url: `${base}${sti}?betalt=${kjop.id}`,
+        success_url: `${base}${sti}?betalt=${kjop.id}${b.start ? "&start=1" : ""}`,
         cancel_url: `${base}${sti}?avbrutt=${kjop.id}`,
       });
       await admin.from("kjop").update({ ekstern_id: s.id }).eq("id", kjop.id);
@@ -139,9 +144,9 @@ async function handle(req: Request, user: any, b: any) {
     }
 
     case "status": {
-      const { data } = await admin.from("kjop").select("status").eq("id", str(b.kjop_id, 60)).eq("user_id", user.id).maybeSingle();
+      const { data } = await admin.from("kjop").select("status, antall").eq("id", str(b.kjop_id, 60)).eq("user_id", user.id).maybeSingle();
       const { data: p2 } = await admin.from("profiles").select("ros_credits").eq("id", user.id).maybeSingle();
-      return { status: data?.status ?? "ukjent", ros_credits: p2?.ros_credits ?? 0 };
+      return { status: data?.status ?? "ukjent", antall: data?.antall ?? 1, ros_credits: p2?.ros_credits ?? 0 };
     }
   }
 
@@ -153,7 +158,7 @@ async function handle(req: Request, user: any, b: any) {
     case "admin_oversikt": {
       const [{ data: koder }, { data: kjop }] = await Promise.all([
         admin.from("rabattkoder").select("*").order("created_at", { ascending: false }),
-        admin.from("kjop").select("id, created_at, betalt_at, epost, navn, organisasjon, total_ore, mva_ore, rabatt_ore, rabattkode, leverandor, status")
+        admin.from("kjop").select("id, created_at, betalt_at, epost, navn, organisasjon, antall, total_ore, mva_ore, rabatt_ore, rabattkode, leverandor, status")
           .order("created_at", { ascending: false }).limit(200),
       ]);
       return { innstillinger: inn, koder: koder ?? [], kjop: kjop ?? [], stripe: !!STRIPE_KEY };

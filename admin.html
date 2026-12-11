@@ -49,7 +49,7 @@
 
         <div class="panel">
           <div class="panel-head"><span>Kjøp</span><span class="small mono" id="kj-sum"></span></div>
-          <div class="panel-body"><div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Dato</th><th>Kunde</th><th>Beløp inkl. mva</th><th>Rabattkode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
+          <div class="panel-body"><div class="table-wrap"><table class="rt" id="kj-tabell"><thead><tr><th>Dato</th><th>Kunde</th><th>Antall</th><th>Beløp inkl. mva</th><th>Rabattkode</th><th>Betalt med</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
         </div>
       </div>
 
@@ -122,9 +122,9 @@
       $("kj-tabell").querySelector("tbody").innerHTML = o.kjop.length ? o.kjop.map((k) => {
         const [st, cls] = STATUS[k.status] || [k.status, ""];
         return `<tr><td class="n">${dato(k.betalt_at || k.created_at)}</td><td>${esc(k.navn || "")}<div class="small muted">${esc(k.epost || "Slettet konto")}${k.organisasjon ? " · " + esc(k.organisasjon) : ""}</div></td>
-          <td class="n">${kr(k.total_ore)}${k.rabatt_ore ? `<div class="small">rabatt ${kr(k.rabatt_ore)}</div>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
+          <td class="n">${k.antall ?? 1}</td><td class="n">${kr(k.total_ore)}${k.rabatt_ore ? `<div class="small">rabatt ${kr(k.rabatt_ore)}</div>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
           <td>${LEV[k.leverandor] || k.leverandor}</td><td><span class="badge ${cls}">${st}</span></td></tr>`;
-      }).join("") : '<tr><td colspan="6" class="muted">Ingen kjøp ennå.</td></tr>';
+      }).join("") : '<tr><td colspan="7" class="muted">Ingen kjøp ennå.</td></tr>';
     }
 
     function visInkl() {

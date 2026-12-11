@@ -67,6 +67,7 @@
           <p>Beskriv arrangementet, svar på oppfølgingsspørsmål og få en ferdig analyse.</p>
           <p class="til-gode" id="til-gode" hidden></p>
           <button class="primary block" type="button" data-new-ros>Kom i gang</button>
+          <button type="button" class="lenke-knapp kjop-flere" data-kjop>Kjøp analyser på forhånd</button>
         </div>
 
         <div class="panel">
@@ -77,7 +78,7 @@
               <dt>E-post</dt><dd id="acc-email">–</dd>
               <dt>Organisasjon</dt><dd id="acc-org">–</dd>
               <dt>Innlogging</dt><dd id="acc-provider">–</dd>
-              <dt>Analyser til gode</dt><dd id="acc-credits">–</dd>
+              <dt>Analyser til gode</dt><dd><span id="acc-credits">–</span> <button type="button" class="lenke-knapp inline" data-kjop>Kjøp flere</button></dd>
             </dl>
             <button type="button" class="btn fare small-btn" id="slett-konto-btn" style="margin-top:0.9rem">Slett konto</button>
           </div>
@@ -128,7 +129,15 @@
   <dialog id="pay-dialog" aria-labelledby="pay-tittel">
     <div class="panel-body">
       <h2 id="pay-tittel">Kjøp en ROS-analyse</h2>
-      <p class="muted" style="margin:0 0 1rem">Du betaler for én analyse om gangen. Den inkluderer retting, eksport til PDF og Word, og AI-kreditt til å legge til hendelser etterpå.</p>
+      <p class="muted" style="margin:0 0 1rem" id="pay-ingress">Hver analyse inkluderer retting, eksport til PDF og Word, og AI-kreditt til å legge til hendelser etterpå.</p>
+      <div class="antall-rad">
+        <label for="pay-antall">Antall analyser</label>
+        <div class="stepper">
+          <button type="button" id="pay-minus" aria-label="Færre">−</button>
+          <input id="pay-antall" type="number" min="1" max="50" value="1" inputmode="numeric">
+          <button type="button" id="pay-pluss" aria-label="Flere">+</button>
+        </div>
+      </div>
       <dl class="kv pris-oppsett" id="pay-oppsett"><dt>Pris</dt><dd>Henter pris …</dd></dl>
       <button type="button" class="lenke-knapp" id="pay-vis-kode">Har du en rabattkode?</button>
       <div class="field rabatt-felt" id="pay-kode-felt" hidden>
@@ -187,7 +196,7 @@
       $("acc-provider").textContent = provider === "google" ? "Google" : "E-post og passord";
       visKreditt(p);
       if (p?.role === "admin") $("admin-link").hidden = false;
-      if (q.get("betalt")) ventPaBetaling(q.get("betalt"));
+      if (q.get("betalt")) ventPaBetaling(q.get("betalt"), q.get("start") === "1");
       else if (q.get("avbrutt")) melding("Betalingen ble avbrutt. Du er ikke belastet.", "");
 
       await loadAnalyses();
@@ -246,7 +255,7 @@
       // Admin eller kjøpt kreditt -> rett til veiviseren. Ellers betaling.
       const prof = Auth.profile;
       if (prof && (prof.role === "admin" || prof.ros_credits > 0)) { location.href = "ny-ros.html"; return; }
-      apneBetaling();
+      apneBetaling(true);
     };
     $("pay-close").onclick = () => dlg.close();
 
@@ -263,37 +272,60 @@
       return j;
     }
     const kr = (ore) => (ore / 100).toLocaleString("nb-NO", { minimumFractionDigits: ore % 100 ? 2 : 0, maximumFractionDigits: 2 }) + " kr";
-    let prisNa = null, kodeNa = "", stripePa = false;
+    let prisNa = null, kodeNa = "", stripePa = false, startEtter = false;
+    const antall = () => Math.min(50, Math.max(1, Math.round(Number($("pay-antall").value) || 1)));
+    const analyser = (n) => n === 1 ? "1 analyse" : `${n} analyser`;
     function visPris(p, beskrivelse) {
       prisNa = p;
-      const rader = [["Pris eks. mva", kr(p.pris_ore_eks_mva)]];
+      const rader = [[p.antall > 1 ? `${p.antall} × ${kr(p.enhetspris_ore)} eks. mva` : "Pris eks. mva", kr(p.pris_ore_eks_mva)]];
       if (p.rabatt_ore) rader.push([`Rabatt${beskrivelse ? " (" + beskrivelse + ")" : ""}`, "−" + kr(p.rabatt_ore)]);
       rader.push([`Mva ${p.mva_prosent} %`, kr(p.mva_ore)], ["Å betale", `<strong>${kr(p.total_ore)}</strong>`]);
       $("pay-oppsett").innerHTML = rader.map(([a, b]) => `<dt>${escH(a)}</dt><dd>${b.startsWith("<strong>") ? b : escH(b)}</dd>`).join("");
       const gratis = p.total_ore === 0;
-      $("pay-go").textContent = gratis ? "Hent gratis analyse" : "Betal med kort";
+      $("pay-go").textContent = gratis ? "Hent gratis analyse" : `Betal ${kr(p.total_ore)} med kort`;
       $("pay-go").disabled = !gratis && !stripePa;
       $("pay-error").textContent = !gratis && !stripePa ? "Kortbetaling er ikke satt opp ennå." : "";
     }
-    async function apneBetaling() {
+    async function apneBetaling(start = false) {
+      if (start !== null) {
+        startEtter = !!start;
+        $("pay-antall").value = 1;
+        $("pay-tittel").textContent = startEtter ? "Kjøp en ROS-analyse" : "Kjøp ROS-analyser";
+      }
       kodeNa = ""; $("pay-kode").value = ""; $("pay-kode-info").textContent = ""; $("pay-error").textContent = "";
       $("pay-kode-felt").hidden = true; $("pay-vis-kode").hidden = false;
       $("pay-go").disabled = true;
       $("pay-oppsett").innerHTML = "<dt>Pris</dt><dd>Henter pris …</dd>";
-      dlg.showModal();
-      try { const p = await betaling({ action: "pris" }); stripePa = p.stripe; visPris(p); }
+      if (!dlg.open) dlg.showModal();
+      try { const p = await betaling({ action: "pris", antall: antall() }); stripePa = p.stripe; visPris(p); }
       catch (e) { $("pay-error").textContent = e.message; }
     }
+    let antallTimer;
+    function antallEndret() {
+      $("pay-antall").value = antall();
+      clearTimeout(antallTimer);
+      antallTimer = setTimeout(async () => {
+        try {
+          const p = kodeNa ? await betaling({ action: "sjekk_kode", kode: kodeNa, antall: antall() }) : await betaling({ action: "pris", antall: antall() });
+          visPris(p, p.beskrivelse);
+        } catch (e) { $("pay-error").textContent = e.message; }
+      }, 250);
+    }
+    $("pay-minus").onclick = () => { $("pay-antall").value = antall() - 1; antallEndret(); };
+    $("pay-pluss").onclick = () => { $("pay-antall").value = antall() + 1; antallEndret(); };
+    $("pay-antall").addEventListener("change", antallEndret);
+    document.querySelectorAll("[data-kjop]").forEach((b) => b.addEventListener("click", () => apneBetaling(false)));
+
     $("pay-vis-kode").onclick = () => {
       $("pay-vis-kode").hidden = true; $("pay-kode-felt").hidden = false; $("pay-kode").focus();
     };
     $("pay-bruk").onclick = async () => {
       const kode = $("pay-kode").value.trim();
       const info = $("pay-kode-info");
-      if (!kode) { kodeNa = ""; info.textContent = ""; await apneBetaling(); $("pay-vis-kode").click(); return; }
+      if (!kode) { kodeNa = ""; info.textContent = ""; await apneBetaling(null); $("pay-vis-kode").click(); return; }
       $("pay-bruk").disabled = true; info.className = "small"; info.textContent = "Sjekker koden …";
       try {
-        const p = await betaling({ action: "sjekk_kode", kode });
+        const p = await betaling({ action: "sjekk_kode", kode, antall: antall() });
         kodeNa = p.kode; info.className = "small ok-text"; info.textContent = `Koden ${p.kode} gir ${p.beskrivelse.toLowerCase()}.`;
         visPris(p, p.beskrivelse);
       } catch (e) { kodeNa = ""; info.className = "small error-text"; info.textContent = e.message; }
@@ -304,11 +336,12 @@
       const btn = $("pay-go"); btn.disabled = true; $("pay-error").textContent = "";
       const tekst = btn.textContent; btn.textContent = "Et øyeblikk …";
       try {
-        const r = await betaling({ action: "kjop", kode: kodeNa, sti: location.pathname });
+        const r = await betaling({ action: "kjop", kode: kodeNa, antall: antall(), start: startEtter, sti: location.pathname });
         if (r.gratis) {
           dlg.close();
           await oppdaterKreditt();
-          await startEtterKjop("Rabattkoden er brukt, og analysen er lagt til kontoen din.");
+          const t = `Rabattkoden er brukt, og ${analyser(r.antall ?? antall())} er lagt til kontoen din.`;
+          if (startEtter) await startEtterKjop(t); else melding(t, "success");
           return;
         }
         location.href = r.url;
@@ -316,6 +349,7 @@
     };
 
     function visKreditt(p) {
+      document.querySelectorAll("[data-kjop]").forEach((b) => (b.hidden = p?.role === "admin"));
       const n = p?.role === "admin" ? "Ubegrenset (admin)" : String(p?.ros_credits ?? 0);
       $("acc-credits").textContent = n;
       const c = p?.role === "admin" ? 0 : (p?.ros_credits ?? 0);
@@ -339,15 +373,20 @@
         setTimeout(() => { location.href = "ny-ros.html"; }, 1200);
         return;
       }
-      melding(tekst + " Du har nå én analyse til gode.", "success", true);
+      melding(tekst + " Bekreft på nytt for å starte analysen.", "success", true);
       document.querySelector("[data-new-ros]").click();
     }
-    async function ventPaBetaling(id) {
+    async function ventPaBetaling(id, start) {
       melding("Bekrefter betalingen …", "");
       for (let i = 0; i < 12; i++) {
         try {
           const r = await betaling({ action: "status", kjop_id: id });
-          if (r.status === "betalt") { await oppdaterKreditt(); await startEtterKjop("Takk! Betalingen er mottatt."); return; }
+          if (r.status === "betalt") {
+            await oppdaterKreditt();
+            if (start) await startEtterKjop("Takk! Betalingen er mottatt.");
+            else melding(`Takk! Betalingen er mottatt, og ${analyser(r.antall || 1)} er lagt til kontoen din.`, "success");
+            return;
+          }
         } catch { /* prøv igjen */ }
         await new Promise((r) => setTimeout(r, 2000));
       }

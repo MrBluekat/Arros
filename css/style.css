@@ -737,3 +737,13 @@ button.lenke-knapp:hover { color: var(--accent); background: none; filter: none;
 .rabatt-felt[hidden], .lenke-knapp[hidden] { display: none; }
 .til-gode { display: inline-block; margin: 0 0 0.9rem; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); }
 .til-gode[hidden] { display: none; }
+.antall-rad { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; }
+.antall-rad label { margin: 0; font-size: 0.9rem; color: var(--text); }
+.stepper { display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.stepper button { border: none; border-radius: 0; padding: 0 0.8rem; min-width: 2.4rem; font-size: 1.1rem; background: var(--panel-raised); }
+.stepper input { width: 3.5rem; text-align: center; border: none; border-left: 1px solid var(--border); border-right: 1px solid var(--border); border-radius: 0; -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+button.lenke-knapp.kjop-flere { display: block; margin: 0.7rem auto 0; }
+button.lenke-knapp.inline { display: inline; margin: 0 0 0 0.5rem; }
+button.lenke-knapp[hidden] { display: none; }
+.stepper input { margin: 0; padding: 0.45rem 0.2rem; } .stepper button { margin: 0; } .antall-rad { align-items: center; }
