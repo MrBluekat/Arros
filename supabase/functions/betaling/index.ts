@@ -191,6 +191,12 @@ async function handle(req: Request, user: any, b: any) {
         }).sort((a, b) => String(b.sist_innlogget ?? "").localeCompare(String(a.sist_innlogget ?? ""))),
       };
     }
+    case "admin_trafikk": {
+      const dager = [7, 30, 90, 365].includes(int(b.dager)) ? int(b.dager) : 30;
+      const { data, error } = await admin.rpc("trafikk_statistikk", { p_dager: dager });
+      if (error) { console.error(error); throw new HttpError(500, "Kunne ikke hente trafikktall."); }
+      return { dager, ...(data ?? {}) };
+    }
     case "admin_pris": {
       const pris = int(b.pris_ore_eks_mva);
       if (!(pris >= 0 && pris <= 10_000_000)) throw new HttpError(400, "Ugyldig pris.");

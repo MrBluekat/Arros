@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121103">
+<link rel="stylesheet" href="css/style.css?v=2026121301">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -22,7 +22,7 @@
 
   <main class="container dash admin">
     <div class="dash-head">
-      <div><div class="small mono">Administrasjon</div><h1>Pris, rabattkoder, kjøp og brukere</h1></div>
+      <div><div class="small mono">Administrasjon</div><h1>Pris, rabattkoder, trafikk, kjøp og brukere</h1></div>
     </div>
     <div id="a-notice" class="notice hidden" style="margin-bottom:1rem"></div>
 
@@ -64,6 +64,26 @@
         <div class="panel">
           <div class="panel-head"><span>Status</span></div>
           <div class="panel-body"><dl class="kv"><dt>Kortbetaling (Stripe)</dt><dd id="s-stripe">–</dd><dt>Vipps</dt><dd>Ikke satt opp</dd></dl></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kjop-seksjon">
+      <div class="panel">
+        <div class="panel-head"><span>Trafikk</span>
+          <select id="t-dager" aria-label="Periode" style="width:auto;height:1.8rem;padding:0 0.4rem;font-size:0.8rem">
+            <option value="7">Siste 7 dager</option><option value="30" selected>Siste 30 dager</option>
+            <option value="90">Siste 90 dager</option><option value="365">Siste 12 måneder</option>
+          </select></div>
+        <div class="panel-body">
+          <div class="stat-row t-tall" id="t-tall"></div>
+          <div class="t-graf" id="t-graf"></div>
+          <div class="t-tabeller">
+            <div><h3 class="t-h">Mest besøkte sider</h3><div class="table-wrap"><table class="rt" id="t-sider"><thead><tr><th>Side</th><th class="n">Visninger</th><th class="n">Unike</th><th class="n">Snittid</th></tr></thead><tbody></tbody></table></div></div>
+            <div><h3 class="t-h">Kom fra</h3><div class="table-wrap"><table class="rt" id="t-ref"><thead><tr><th>Kilde</th><th class="n">Visninger</th></tr></thead><tbody></tbody></table></div>
+              <h3 class="t-h">Enhet</h3><div class="table-wrap"><table class="rt" id="t-enhet"><thead><tr><th>Enhet</th><th class="n">Andel</th></tr></thead><tbody></tbody></table></div></div>
+          </div>
+          <p class="small muted" style="margin:0.6rem 0 0">Anonym telling uten informasjonskapsler. Unike besøkende telles per døgn, og besøkende som har slått på «Ikke spor» telles ikke. Besøk fra denne nettleseren telles ikke.</p>
         </div>
       </div>
     </div>
@@ -303,6 +323,44 @@
     async function lastBrukere() { alleBrukere = (await kall({ action: "admin_brukere" })).brukere || []; visBrukere(); }
     $("b-sok").addEventListener("input", visBrukere);
 
+    // ---------- Trafikk ----------
+    const SIDENAVN = { "/": "Forsiden", "/logg-inn.html": "Logg inn", "/panel.html": "Kontrollpanel", "/ny-ros.html": "Ny analyse",
+      "/ros.html": "Analyse", "/personvern.html": "Personvern", "/vilkar.html": "Vilkår" };
+    const tall = (n) => Number(n || 0).toLocaleString("nb-NO");
+    const varighet = (s) => { s = Math.round(Number(s) || 0); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`; };
+    function graf(per) {
+      if (!per.length) return "";
+      const W = 720, H = 170, L = 34, B = 22, T = 8, max = Math.max(1, ...per.map((d) => d.visninger));
+      let steg = Math.pow(10, Math.floor(Math.log10(max))); if (max / steg < 3) steg /= 2; const topp = Math.ceil(max / steg) * steg;
+      const bw = (W - L) / per.length, y = (v) => T + (H - T - B) * (1 - v / topp);
+      const hver = Math.ceil(per.length / 8);
+      let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sidevisninger og unike besøkende per dag">`;
+      for (const v of [0, topp / 2, topp]) svg += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="t-akse"/><text x="${L - 5}" y="${y(v) + 3}" text-anchor="end" class="t-lbl">${tall(v)}</text>`;
+      per.forEach((d, i) => {
+        const x = L + i * bw + bw * 0.15, w = Math.max(1, bw * 0.7);
+        const dt = new Date(d.dag + "T12:00:00Z").toLocaleDateString("nb-NO", { day: "numeric", month: "short", timeZone: "Europe/Oslo" });
+        svg += `<g><title>${dt}: ${tall(d.visninger)} visninger, ${tall(d.unike)} unike</title>` +
+          `<rect x="${x}" y="${y(d.visninger)}" width="${w}" height="${y(0) - y(d.visninger)}" class="t-vis"/>` +
+          `<rect x="${x}" y="${y(d.unike)}" width="${w}" height="${y(0) - y(d.unike)}" class="t-uni"/></g>`;
+        if (i % hver === 0) svg += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle" class="t-lbl">${dt}</text>`;
+      });
+      return svg + `</svg><div class="small muted t-forklaring"><span class="t-prikk t-vis"></span>Sidevisninger <span class="t-prikk t-uni"></span>Unike besøkende</div>`;
+    }
+    async function lastTrafikk() {
+      const t = await kall({ action: "admin_trafikk", dager: Number($("t-dager").value) });
+      const kort = (navn, verdi, hint) => `<div class="panel stat"><span class="small">${navn}</span><div class="num">${verdi}</div>${hint ? `<span class="small muted">${hint}</span>` : ""}</div>`;
+      $("t-tall").innerHTML = kort("Sidevisninger", tall(t.visninger)) + kort("Unike besøkende", tall(t.unike), "per døgn, summert") +
+        kort("Besøk", tall(t.okter), `${String(t.snitt_sider_okt ?? 0).replace(".", ",")} sider per besøk`) +
+        kort("Tid per besøk", varighet(t.snitt_sekunder_okt), "snitt") + kort("Så bare én side", `${t.enkeltside_andel ?? 0} %`, "av besøkene");
+      $("t-graf").innerHTML = graf(t.per_dag || []);
+      const tom = (n) => `<tr><td colspan="${n}" class="muted">Ingen besøk i perioden.</td></tr>`;
+      $("t-sider").querySelector("tbody").innerHTML = (t.sider || []).map((r) => `<tr><td>${esc(SIDENAVN[r.sti] || r.sti)}<div class="kunde-epost">${esc(r.sti)}</div></td><td class="n">${tall(r.visninger)}</td><td class="n">${tall(r.unike)}</td><td class="n">${varighet(r.snitt_sekunder)}</td></tr>`).join("") || tom(4);
+      $("t-ref").querySelector("tbody").innerHTML = (t.henvisninger || []).map((r) => `<tr><td>${esc(r.kilde)}</td><td class="n">${tall(r.visninger)}</td></tr>`).join("") || tom(2);
+      const sumE = (t.enheter || []).reduce((a, r) => a + r.visninger, 0) || 1;
+      $("t-enhet").querySelector("tbody").innerHTML = (t.enheter || []).map((r) => `<tr><td>${esc(r.enhet)}</td><td class="n">${Math.round(100 * r.visninger / sumE)} %</td></tr>`).join("") || tom(2);
+    }
+    $("t-dager").addEventListener("change", () => lastTrafikk().catch((e) => melding(e.message, "error")));
+
     $("logout-btn").onclick = () => Auth.logout();
     (async () => {
       const user = await Auth.requireUser();
@@ -313,7 +371,8 @@
       $("user-name").textContent = p.full_name || user.email;
       $("user-org").textContent = p.organization || "";
       typeEndret();
-      try { await Promise.all([last(), lastBrukere()]); } catch (e) { melding(e.message, "error"); }
+      try { localStorage.setItem("arros-ikke-tell", "1"); } catch (e) {}
+      try { await Promise.all([last(), lastBrukere(), lastTrafikk()]); } catch (e) { melding(e.message, "error"); }
       document.body.classList.remove("loading");
     })();
   </script>
