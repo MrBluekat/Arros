@@ -16,8 +16,10 @@ import { beregn, omregn, TOOL_PROFILER } from "./sanitet.ts";
 
 // Hendelser lages i tre parallelle grupper, så hvert svar holder seg kort.
 const KATEGORI_GRUPPER: string[][] = [
+  ["Brann og eksplosjon"],
+  ["HMS under opprigg, avvikling og nedrigg"],
   ["Publikum og folkemengde", "Innganger, utganger og kø", "Scene og artister", "Barn og sårbare grupper"],
-  ["Midlertidige konstruksjoner", "Infrastruktur, strøm og samband", "Brann og eksplosjon", "Lyd og spesialeffekter", "Vær og klima"],
+  ["Midlertidige konstruksjoner", "Infrastruktur, strøm og samband", "Lyd og spesialeffekter", "Vær og klima"],
   ["Helse, rus og sanitet", "Kriminalitet, vold og overgrep", "Terror og tilsiktede handlinger", "Trafikk, adkomst og transport",
     "Mat, drikke og hygiene", "Overnatting og camping", "Personell og frivillige", "Andre hendelser"],
 ];
@@ -698,9 +700,13 @@ async function analyser(userId: string, body: any) {
       "Vurder hver hendelse UTEN tiltak. Bruk researchen, publikums- og artistprofilen og svarene aktivt. " +
       "Følg reglene for S og K i instruksen: S og K skal gjelde samme utfall, del hendelser med svært ulike utfall i to, og la " +
       "publikums- og artistprofilen veie tungt i S. Begrunnelsen skal vise hva i profil, research eller svar som ligger bak S. " +
-      "Ta bare med hendelser som er relevante for nettopp dette arrangementet: 4–9 hendelser for disse kategoriene. " +
+      (gruppe.includes("Brann og eksplosjon")
+        ? "Lag 8–14 konkrete brannhendelser etter reglene for brann og brannvern: én hendelse per sted eller kilde (scene, tribune, telt, kjøretøy, aggregat, gass, boder, pyro, el-anlegg, avfall, camping osv.), og bare de som kan forekomme på dette arrangementet. "
+        : gruppe.includes("HMS under opprigg, avvikling og nedrigg")
+        ? "Lag 8–14 konkrete HMS-hendelser for mannskap, frivillige og innleide etter reglene for HMS, fordelt på opprigg, avvikling og nedrigg. "
+        : "Ta med alle hendelser som er relevante for nettopp dette arrangementet: 6–12 hendelser for disse kategoriene. Det er bedre med litt for mange enn for få. ") +
       (gruppe.includes("Vær og klima") ? "Hver naturfare som researchen om stedet nevner (flom, overvann, snøsmelting, skred o.l.) skal være en egen hendelse, " +
-        "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 4–9. " : "") +
+        "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 6–12. " : "") +
       "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i.",
     tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe) },
     maxTokens: 12000,
@@ -717,7 +723,7 @@ async function analyser(userId: string, body: any) {
   // Sorter etter kategori-rekkefølgen i malen og nummerer på nytt
   const rang = (k: string) => { const i = (KATEGORIER as readonly string[]).indexOf(k); return i < 0 ? 99 : i; };
   alle.sort((a, b) => rang(a.kategori) - rang(b.kategori));
-  const hendelser = alle.slice(0, 35).map((h: any, i: number) => {
+  const hendelser = alle.slice(0, 70).map((h: any, i: number) => {
     const s = clamp15(h.s), k = clamp15(h.k);
     return {
       nr: i + 1, kategori: str(h.kategori, 80), hendelse: str(h.hendelse, 200), arsak: str(h.arsak, 600),
@@ -735,7 +741,8 @@ async function analyser(userId: string, body: any) {
         "\n\nFinn hendelser som beskriver SAMME scenario (samme sted, samme hovedårsak og samme type utfall), selv om de er formulert " +
         "ulikt eller ligger i ulike kategorier. For hver slik gruppe: behold den som er best formulert, og list resten under fjern. " +
         "Hendelser i ulike faser eller områder, eller med vesentlig ulikt utfall, er IKKE duplikater. Naturfarer med ulik årsak (f.eks. overvann og flom i vassdrag " +
-        "eller innsjø, eller flom og skred) er heller IKKE duplikater. Er det ingen duplikater, svar med tom liste.",
+        "eller innsjø, eller flom og skred) er heller IKKE duplikater. Brann på ulike steder eller fra ulike kilder (f.eks. scene, tribune, kjøretøy, gass) " +
+        "er IKKE duplikater, og heller ikke HMS-hendelser i ulike faser. Er det ingen duplikater, svar med tom liste.",
       tool: TOOL_DUPLIKATER,
       maxTokens: 2000,
     });
@@ -773,9 +780,10 @@ async function tiltak(userId: string, body: any) {
   const liste = (hs: any[]) => hs.map((h) =>
     `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}. Uten tiltak: S=${h.s}, K=${h.k}.`).join("\n");
 
-  // Bolker på 5 kjøres parallelt for å holde hvert kall kort.
+  // Bolker kjøres parallelt for å holde hvert kall kort (maks ca. 10 samtidige kall).
+  const storrelse = Math.max(5, Math.ceil(hendelser.length / 10));
   const bolker: any[][] = [];
-  for (let i = 0; i < hendelser.length; i += 5) bolker.push(hendelser.slice(i, i + 5));
+  for (let i = 0; i < hendelser.length; i += storrelse) bolker.push(hendelser.slice(i, i + storrelse));
   const alle = `Alle hendelsene i analysen (for helhet):\n${liste(hendelser)}`;
 
   const svar = await Promise.all(bolker.map((b) => claude({
@@ -1002,7 +1010,7 @@ async function leggTil(userId: string, body: any) {
   expectStatus(row, "ferdig");
   const inn = body.hendelse ?? {};
   const hs = [...(row.result?.hendelser ?? [])];
-  if (hs.length >= 80) throw new HttpError(400, "Analysen har nådd maks antall hendelser.");
+  if (hs.length >= 120) throw new HttpError(400, "Analysen har nådd maks antall hendelser.");
   const navn = str(inn.hendelse, 200);
   if (!navn) throw new HttpError(400, "Hendelsen må ha et navn.");
   const tl = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) })).filter((t: any) => t.tiltak).slice(0, 12);

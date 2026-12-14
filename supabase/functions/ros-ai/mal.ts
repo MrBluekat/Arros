@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-14.2";
+export const TEMPLATE_VERSION = "2026-12-14.3";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -30,12 +30,13 @@ export function sone(s: number, k: number): "grønn" | "gul" | "rød" {
 }
 
 export const KATEGORIER = [
+  "Brann og eksplosjon",
+  "HMS under opprigg, avvikling og nedrigg",
   "Publikum og folkemengde",
   "Innganger, utganger og kø",
   "Scene og artister",
   "Midlertidige konstruksjoner",
   "Infrastruktur, strøm og samband",
-  "Brann og eksplosjon",
   "Lyd og spesialeffekter",
   "Vær og klima",
   "Helse, rus og sanitet",
@@ -104,6 +105,20 @@ ${DSB_KAPITLER}
 - Har en hendelse svært ulike mulige utfall, del den i to. Eksempel: «Trengsel foran scenen med mindre klemskader» (høyere S, lav K) og «Knusing i folkemengden med alvorlig utfall» (lav S, høy K).
 - Publikums- og artistprofilen skal veie tungt i S. Beskriver profilen et rolig publikum og er det ikke funnet tidligere hendelser av typen, skal S være lav (normalt 1–2) for alvorlige folkemengdehendelser. S kan bare settes høyere når konkrete forhold ved dette arrangementet tilsier det, og begrunnelsen skal da si hvilke.
 - Begrunnelsen skal vise hva S bygger på: profilen, researchen, svarene eller kjente erfaringer fra lignende arrangementer. Ikke bygg S på antakelser som ikke har grunnlag.
+
+## Brann og brannvern
+- Brannsikkerhet og brannvern skal alltid vurderes grundig og står først i analysen.
+- Del brannrisikoen i konkrete scenarier etter hvor og hvordan brannen kan oppstå, ikke én samlet «brann»-hendelse. Eksempler: brann i scenekonstruksjon eller scenetak, brann i publikumstribune, brann i telt eller overdekning, brann i kjøretøy eller på parkering, brann i aggregat eller drivstofflager, brann eller eksplosjon i gass til matsalg, brann i barer eller matboder, brann i backstage eller garderobe, brann forårsaket av pyroteknikk eller spesialeffekter, brann i el-anlegg og kabler, brann i avfall, brann i camping og bål, og brann i bygning eller lokale.
+- Ta med brannvern som egne hendelser der det passer, f.eks. sperrede eller utilstrekkelige rømningsveier, manglende adkomst for brannvesenet, og at slokkeutstyr eller branninstruks ikke er på plass.
+- Tiltakene skal være konkrete: slokkeutstyr og plassering, brannvakter, avstand mellom boder og gass, oppbevaring av drivstoff, varsling og evakuering, og samarbeid med brannvesenet (DSB kap. 7, 13, 14 og 20).
+
+## HMS under opprigg, avvikling og nedrigg
+- Under opprigg og nedrigg er det mye tungt og risikofylt arbeid, og HMS for mannskap, frivillige og innleide skal alltid vurderes som egne hendelser.
+- Del i konkrete scenarier, f.eks. fall fra høyde (scene, rigg, tårn), fallende gjenstander og last, klemskader ved montering av scene, barrikader og gjerder, ulykker med truck, lift og kjøretøy på området, tunge løft og belastningsskader, elektriske ulykker ved midlertidig strøm, arbeid i sterk vind eller uvær, lange skift og utmattelse, skader på frivillige uten opplæring, og publikum eller uvedkommende inne på byggeplassen.
+- Velg fase (Opprigg, Gjennomføring eller Nedrigg) etter når hendelsen kan skje.
+
+## Antall hendelser
+- Det er bedre med litt for mange hendelser enn for få. Arrangøren kan fjerne dem som ikke er relevante, men savner det som mangler.
 
 ## Naturfarer
 - Alle naturfarer som researchen finner for stedet, skal vurderes som egne uønskede hendelser, også når de er sjeldne, så lenge de kan ventes minst én gang per 50 år (gjentaksintervall på 50 år eller kortere). Det gjelder blant annet flom i elv eller innsjø, overvann ved kraftig nedbør, snøsmelting og isgang, skred (kvikkleire, jord, stein og snø), stormflo, storm og ekstremvær, lyn og skogbrann.

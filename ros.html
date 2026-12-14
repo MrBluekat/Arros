@@ -302,8 +302,8 @@
       document.querySelectorAll("#rediger [data-s]").forEach((el) => (el.innerHTML = opt(S_NAVN)));
       document.querySelectorAll("#rediger [data-k]").forEach((el) => (el.innerHTML = opt(K_NAVN)));
       $("r-fase").innerHTML = FASER.map((f) => `<option>${f}</option>`).join("");
-      const KATEGORIER = ["Publikum og folkemengde", "Innganger, utganger og kø", "Scene og artister", "Midlertidige konstruksjoner",
-        "Infrastruktur, strøm og samband", "Brann og eksplosjon", "Lyd og spesialeffekter", "Vær og klima", "Helse, rus og sanitet",
+      const KATEGORIER = ["Brann og eksplosjon", "HMS under opprigg, avvikling og nedrigg", "Publikum og folkemengde", "Innganger, utganger og kø", "Scene og artister", "Midlertidige konstruksjoner",
+        "Infrastruktur, strøm og samband", "Lyd og spesialeffekter", "Vær og klima", "Helse, rus og sanitet",
         "Kriminalitet, vold og overgrep", "Terror og tilsiktede handlinger", "Trafikk, adkomst og transport", "Mat, drikke og hygiene",
         "Overnatting og camping", "Barn og sårbare grupper", "Personell og frivillige", "Andre hendelser"];
       $("r-kategori").innerHTML = KATEGORIER.map((k) => `<option>${k}</option>`).join("");
