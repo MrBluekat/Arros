@@ -383,7 +383,7 @@ function eventContext(row: any) {
   ];
   const out = lines.filter(Boolean) as string[];
   const r = row.research ?? {};
-  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"]];
+  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
   if (deler.some(([k]) => r[k]?.tekst)) {
     out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
     for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
@@ -532,10 +532,21 @@ async function researchSteg(userId: string, body: any) {
       `medier er gode kilder. ${e.miljo === "Innendørs" ? "Finn også det som er kjent om bygget (kapasitet, rømning, tidligere hendelser). " : ""}${felles}`,
     dato: `Arrangementet er ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""} på ${e.adresse.tekst}` +
       `${e.adresse.kommune ? ", " + e.adresse.kommune : ""}. Beskriv typisk vær og klima på stedet på denne tiden av året (temperatur, nedbør, ` +
-      `vind, dagslys og mørke, snø og is, varme), og andre risikomomenter knyttet til datoen: helligdager, ferier, 17. mai, russetid, ` +
-      `andre store arrangementer eller kamper i området samtidig, og trafikk. Arrangementet er ${e.miljo.toLowerCase()}. ` +
+      `vind, dagslys og mørke, snø og is, varme), og om datoen er en helligdag, i en ferie, 17. mai eller i russetiden. ` +
+      `Andre arrangementer og hendelser samme dag dekkes i en egen del; ikke ta dem med her. Arrangementet er ${e.miljo.toLowerCase()}. ` +
       `Oppgi normalverdier for akkurat denne tiden av året (f.eks. normal temperatur, nedbør og når det blir mørkt), helst fra ` +
       `Meteorologisk institutt eller Norsk klimaservicesenter, og si hva de betyr for publikum og gjennomføring. ${felles}`,
+    samtidig: `Arrangementet er ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""} på ${e.adresse.tekst}` +
+      `${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""}${e.omrade ? ` (${e.omrade})` : ""}. Finn hendelser som skjer samtidig ` +
+      `(samme dager og gjerne dagen før og etter) og som kan påvirke arrangementet: andre konserter, festivaler, idrettskamper og store ` +
+      `arrangementer i kommunen og nabokommunene; markeringer, demonstrasjoner, statsbesøk og andre offisielle besøk; planlagte stengninger ` +
+      `eller endringer i kollektivtrafikken (tog, T-bane, trikk, buss, ferje, f.eks. sporarbeid og buss for tog); veiarbeid og stengte veier; ` +
+      `og andre forhold som kan gi stor pågang på politi, helsetjeneste, transport eller overnatting. Søk f.eks. på kommunens og byens ` +
+      `arrangementskalender, kollektivselskapene (Vy, Ruter, Skyss, AtB, Kolumbus o.l.), Bane NOR og Statens vegvesen. Skriv hver hendelse ` +
+      `som en linje som starter med «- » med navn, dato, sted og avstand til arrangementet der det er kjent, og hva det kan bety for arrangementet ` +
+      `(f.eks. trafikk, adkomst, kapasitet hos nødetatene). Ta bare med hendelser som faktisk er kunngjort eller planlagt for disse datoene. ` +
+      `Er datoen langt fram i tid, skal det sies kort at kalendere og ruteendringer ofte ikke er publisert ennå, og at dette bør sjekkes på nytt ` +
+      `nærmere arrangementet. ${felles}`,
   };
   const met = await varsel(e);
   if (met) prompts.dato += `\n\n${met}\nTa med varselet i oppsummeringen.`;
@@ -543,10 +554,10 @@ async function researchSteg(userId: string, body: any) {
   const keys = Object.keys(prompts);
   const tema: Record<string, string> = {
     arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : "arrangementstypen",
-    lokasjon: "arrangementsstedet", dato: "dato, årstid og vær",
+    lokasjon: "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
   };
   const kjor = async (k: string) => {
-    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : (k === "arrangement" && e.artister.length > 3) ? 6 : 4 });
+    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : (k === "arrangement" && e.artister.length > 3) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     return { ...r, tekst: v.tekst, usages: v.usage ? [...r.usages, v.usage] : r.usages };
   };
@@ -597,7 +608,7 @@ async function detaljer(userId: string, body: any) {
     claude({
       context: ctx,
       prompt: "Still 5–8 oppfølgingsspørsmål som du trenger svar på for å lage en god ROS-analyse for dette arrangementet. " +
-        "Bruk researchen (artister, stedet og datoen) til å stille målrettede spørsmål. Prioriter det viktigste.\n" +
+        "Bruk researchen (artister, stedet, datoen og samtidige hendelser) til å stille målrettede spørsmål. Prioriter det viktigste.\n" +
         "REGLER:\n- Ikke spør om noe arrangøren allerede har oppgitt over: type, artister, sted, innendørs/utendørs, dato, " +
         "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
         "sikkerhetsorganisasjon eller beskrivelsen. Spør bare om detaljer som faktisk mangler.\n" +
@@ -1026,7 +1037,7 @@ async function redigerTekst(userId: string, body: any) {
   };
   if (felt.startsWith("research.")) {
     const k = felt.slice(9);
-    if (!["arrangement", "lokasjon", "dato"].includes(k) || !row.research?.[k]) throw new HttpError(400, "Ukjent del.");
+    if (!["arrangement", "lokasjon", "dato", "samtidig"].includes(k) || !row.research?.[k]) throw new HttpError(400, "Ukjent del.");
     const tekst = str(v, 6000);
     if (tekst.length < 5) throw new HttpError(400, "Teksten kan ikke være tom.");
     const del = { ...row.research[k] };

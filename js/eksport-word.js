@@ -139,7 +139,7 @@
 
     // Research
     const res = row.research || {};
-    const deler = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"]]
+    const deler = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]]
       .filter(([k]) => res[k]?.tekst);
     if (deler.length) {
       inn.push(h1("Research fra nettsøk"));

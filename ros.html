@@ -186,7 +186,7 @@
       const $t = (id) => document.getElementById(id);
       const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const LISTE_TITTEL = { forutsetninger: "Forutsetninger", avgrensninger: "Avgrensninger", neste_steg: "Neste steg" };
-      const RES_TITTEL = { arrangement: row?.event?.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen", lokasjon: "Stedet", dato: "Dato, årstid og vær" };
+      const RES_TITTEL = { arrangement: row?.event?.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen", lokasjon: "Stedet", dato: "Dato, årstid og vær", samtidig: "Samtidige hendelser" };
       let tekstFelt = null, tekstIndeks = undefined;
       function punktRad(ul, verdi = "") {
         const li = document.createElement("li");
