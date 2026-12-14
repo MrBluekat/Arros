@@ -726,7 +726,8 @@ dl.kv.pris-oppsett { margin: 0 0 1.1rem; padding-bottom: 0.9rem; border-bottom: 
 .rabatt-felt input { flex: 1; text-transform: uppercase; }
 .kode-skjema { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 0.75rem; align-items: end; }
 .kode-skjema .k-notat { grid-column: 1 / -1; }
-.kode-skjema .k-lagre { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.kode-skjema .k-lagre { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.kode-skjema #k-endrer { margin-right: auto; color: var(--muted, inherit); }
 .kode-skjema [hidden] { display: none; }
 @media (max-width: 640px) { .kode-skjema { grid-template-columns: 1fr 1fr; } }
 .admin tr.inaktiv td { opacity: 0.55; }

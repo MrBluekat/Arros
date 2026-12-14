@@ -4,7 +4,7 @@
 //   sjekk_kode      -> pris med rabattkode
 //   kjop            -> gratis: gir analyse med en gang. Ellers: lager Stripe Checkout og returnerer url
 //   status          -> status for et kjøp (etter retur fra Stripe)
-//   admin_*         -> bare for admin: oversikt, pris, nye koder, aktiv/inaktiv, slett ubrukt kode
+//   admin_*         -> bare for admin: oversikt, pris, nye og endrede koder, aktiv/inaktiv, slett ubrukt kode
 // Hemmeligheter (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY
 // Vipps kobles på senere (leverandor: "vipps").
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -55,6 +55,27 @@ function beskrivKode(k: any) {
   if (k.type === "gratis") return "én gratis analyse";
   if (k.type === "prosent") return `${k.verdi} % rabatt`;
   return `${(k.verdi / 100).toLocaleString("nb-NO")} kr rabatt`;
+}
+
+// Felles kontroll av feltene for ny og endret rabattkode.
+function kodeFelt(b: any) {
+  const kode = str(b.kode, 40).toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9ÆØÅ_-]{3,40}$/.test(kode)) throw new HttpError(400, "Koden må ha 3–40 tegn: bokstaver, tall, - eller _.");
+  const type = ["prosent", "belop", "gratis"].includes(b.type) ? b.type : "";
+  if (!type) throw new HttpError(400, "Velg type rabatt.");
+  let verdi = 0;
+  if (type === "prosent") { verdi = int(b.verdi); if (!(verdi >= 1 && verdi <= 100)) throw new HttpError(400, "Prosent må være 1–100."); }
+  if (type === "belop") { verdi = int(b.verdi); if (!(verdi >= 100)) throw new HttpError(400, "Oppgi rabatt i kroner."); }
+  const maks = b.maks_bruk === "" || b.maks_bruk == null ? null : int(b.maks_bruk);
+  if (maks !== null && !(maks > 0)) throw new HttpError(400, "Maks antall bruk må være et positivt tall.");
+  const perBruker = int(b.maks_per_bruker ?? 1);
+  if (!(perBruker > 0)) throw new HttpError(400, "Antall per bruker må være minst 1.");
+  const gyldig = str(b.gyldig_til, 10);
+  if (gyldig && !/^\d{4}-\d{2}-\d{2}$/.test(gyldig)) throw new HttpError(400, "Ugyldig dato.");
+  return {
+    kode, type, verdi, maks_bruk: maks, maks_per_bruker: perBruker,
+    gyldig_til: gyldig ? `${gyldig}T23:59:59+01:00` : null, notat: str(b.notat, 300) || null,
+  };
 }
 
 // Finner og sjekker en rabattkode for denne brukeren. Kaster feil med forklaring hvis den ikke kan brukes.
@@ -205,24 +226,20 @@ async function handle(req: Request, user: any, b: any) {
       return { ok: true };
     }
     case "admin_ny_kode": {
-      const kode = str(b.kode, 40).toUpperCase().replace(/\s+/g, "");
-      if (!/^[A-Z0-9ÆØÅ_-]{3,40}$/.test(kode)) throw new HttpError(400, "Koden må ha 3–40 tegn: bokstaver, tall, - eller _.");
-      const type = ["prosent", "belop", "gratis"].includes(b.type) ? b.type : "";
-      if (!type) throw new HttpError(400, "Velg type rabatt.");
-      let verdi = 0;
-      if (type === "prosent") { verdi = int(b.verdi); if (!(verdi >= 1 && verdi <= 100)) throw new HttpError(400, "Prosent må være 1–100."); }
-      if (type === "belop") { verdi = int(b.verdi); if (!(verdi >= 100)) throw new HttpError(400, "Oppgi rabatt i kroner."); }
-      const maks = b.maks_bruk === "" || b.maks_bruk == null ? null : int(b.maks_bruk);
-      if (maks !== null && !(maks > 0)) throw new HttpError(400, "Maks antall bruk må være et positivt tall.");
-      const perBruker = int(b.maks_per_bruker ?? 1);
-      if (!(perBruker > 0)) throw new HttpError(400, "Antall per bruker må være minst 1.");
-      const gyldig = str(b.gyldig_til, 10);
-      if (gyldig && !/^\d{4}-\d{2}-\d{2}$/.test(gyldig)) throw new HttpError(400, "Ugyldig dato.");
-      const { error } = await admin.from("rabattkoder").insert({
-        kode, type, verdi, maks_bruk: maks, maks_per_bruker: perBruker,
-        gyldig_til: gyldig ? `${gyldig}T23:59:59+01:00` : null, notat: str(b.notat, 300) || null,
-      });
+      const felt = kodeFelt(b);
+      const { error } = await admin.from("rabattkoder").insert(felt);
       if (error) throw new HttpError(400, error.code === "23505" ? "Koden finnes allerede." : "Kunne ikke lagre koden.");
+      return { ok: true };
+    }
+    case "admin_endre_kode": {
+      const id = str(b.id, 60);
+      const { data: gml } = await admin.from("rabattkoder").select("kode, brukt").eq("id", id).maybeSingle();
+      if (!gml) throw new HttpError(404, "Fant ikke koden.");
+      const felt: any = kodeFelt(b);
+      // Navnet på en kode som er brukt, kan ikke endres: kjøpene viser til koden med navn.
+      if (gml.brukt > 0 && felt.kode !== gml.kode) throw new HttpError(400, "Koden er brukt og kan ikke få nytt navn. Lag heller en ny kode.");
+      const { error } = await admin.from("rabattkoder").update(felt).eq("id", id);
+      if (error) throw new HttpError(400, error.code === "23505" ? "Koden finnes allerede." : "Kunne ikke lagre endringene.");
       return { ok: true };
     }
     case "admin_kode_aktiv": {

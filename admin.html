@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121401">
+<link rel="stylesheet" href="css/style.css?v=2026121402">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -40,7 +40,7 @@
               <div class="field"><label for="k-per">Per bruker</label><input id="k-per" type="number" min="1" step="1" value="1"></div>
               <div class="field"><label for="k-til">Gyldig til</label><input id="k-til" type="date"></div>
               <div class="field k-notat"><label for="k-notat">Notat (bare for deg)</label><input id="k-notat" placeholder="F.eks. til Festival X, avtalt på telefon"></div>
-              <div class="k-lagre"><button class="primary" type="submit">Lag kode</button></div>
+              <div class="k-lagre"><span id="k-endrer" class="small" hidden></span><button type="button" class="btn" id="k-avbryt" hidden>Avbryt</button><button class="primary" type="submit" id="k-send">Lag kode</button></div>
               <div id="k-feil" class="error-text k-notat"></div>
             </form>
             <div class="table-wrap" style="margin-top:1rem"><table class="rt" id="k-tabell"><thead><tr><th>Kode</th><th>Gir</th><th>Brukt</th><th>Gyldig til</th><th>Notat</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -157,6 +157,7 @@
       visInkl();
       $("s-stripe").innerHTML = o.stripe ? '<span class="badge success">Satt opp</span>' : '<span class="badge warn">Mangler nøkkel</span>';
       $("k-antall").textContent = o.koder.length;
+      alleKoder = o.koder;
       $("k-tabell").querySelector("tbody").innerHTML = o.koder.length ? o.koder.map((k) => {
         const utlopt = k.gyldig_til && Date.parse(k.gyldig_til) < Date.now();
         const oppbrukt = k.maks_bruk !== null && k.brukt >= k.maks_bruk;
@@ -165,6 +166,7 @@
           <td class="n">${k.brukt}${k.maks_bruk !== null ? " / " + k.maks_bruk : ""}${k.maks_per_bruker > 1 ? `<div class="small">${k.maks_per_bruker} per bruker</div>` : ""}</td>
           <td class="n">${k.gyldig_til ? dato(k.gyldig_til) : "–"}</td><td class="small">${esc(k.notat || "")}</td>
           <td style="white-space:nowrap"><button type="button" class="small-btn btn" data-aktiv="${k.id}" data-ny="${!k.aktiv}">${k.aktiv ? "Deaktiver" : "Aktiver"}</button>
+          <button type="button" class="small-btn btn" data-endre="${k.id}">Endre</button>
           ${k.brukt === 0 ? `<button type="button" class="small-btn btn fare" data-slett="${k.id}">Slett</button>` : ""}</td></tr>`;
       }).join("") : '<tr><td colspan="6" class="muted">Ingen rabattkoder ennå.</td></tr>';
       const betalt = o.kjop.filter((k) => k.status === "betalt");
@@ -273,23 +275,52 @@
       $("k-verdi").max = t === "prosent" ? 100 : "";
     }
     $("k-type").addEventListener("change", typeEndret);
+    // Endring: skjemaet over tabellen brukes både til nye og endrede koder.
+    let alleKoder = [], endrerId = null;
+    function nullstillSkjema() {
+      endrerId = null; $("ny-kode").reset(); $("k-per").value = 1; $("k-kode").readOnly = false; $("k-kode").title = "";
+      $("k-send").textContent = "Lag kode"; $("k-avbryt").hidden = true; $("k-endrer").hidden = true; $("k-feil").textContent = "";
+      typeEndret();
+    }
+    function startEndring(id) {
+      const k = alleKoder.find((x) => x.id === id);
+      if (!k) return;
+      endrerId = id;
+      $("k-kode").value = k.kode;
+      $("k-kode").readOnly = k.brukt > 0;
+      $("k-kode").title = k.brukt > 0 ? "Koden er brukt og kan ikke få nytt navn." : "";
+      $("k-type").value = k.type; typeEndret();
+      $("k-verdi").value = k.type === "belop" ? k.verdi / 100 : k.type === "prosent" ? k.verdi : "";
+      $("k-maks").value = k.maks_bruk ?? "";
+      $("k-per").value = k.maks_per_bruker ?? 1;
+      $("k-til").value = k.gyldig_til ? new Date(k.gyldig_til).toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" }) : "";
+      $("k-notat").value = k.notat || "";
+      $("k-send").textContent = "Lagre endringer"; $("k-avbryt").hidden = false;
+      $("k-endrer").hidden = false; $("k-endrer").textContent = `Endrer ${k.kode}` + (k.brukt > 0 ? ` (brukt ${k.brukt} ganger, endringen gjelder bare nye kjøp)` : "");
+      $("k-feil").textContent = "";
+      $("ny-kode").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("k-verdi-felt").hidden ? $("k-maks").focus() : $("k-verdi").focus();
+    }
+    $("k-avbryt").addEventListener("click", nullstillSkjema);
     $("ny-kode").addEventListener("submit", async (e) => {
       e.preventDefault(); $("k-feil").textContent = "";
       const t = $("k-type").value;
       const v = Number($("k-verdi").value);
       try {
-        await kall({ action: "admin_ny_kode", kode: $("k-kode").value, type: t,
+        await kall({ action: endrerId ? "admin_endre_kode" : "admin_ny_kode", id: endrerId || undefined, kode: $("k-kode").value, type: t,
           verdi: t === "belop" ? Math.round(v * 100) : v, maks_bruk: $("k-maks").value, maks_per_bruker: $("k-per").value || 1,
           gyldig_til: $("k-til").value, notat: $("k-notat").value });
-        e.target.reset(); $("k-per").value = 1; typeEndret();
-        melding("Rabattkoden er laget.", "success"); await last();
+        const varEndring = !!endrerId;
+        nullstillSkjema();
+        melding(varEndring ? "Endringene er lagret." : "Rabattkoden er laget.", "success"); await last();
       } catch (err) { $("k-feil").textContent = err.message; }
     });
     $("k-tabell").addEventListener("click", async (e) => {
-      const a = e.target.closest("[data-aktiv]"), s = e.target.closest("[data-slett]");
+      const a = e.target.closest("[data-aktiv]"), s = e.target.closest("[data-slett]"), en = e.target.closest("[data-endre]");
+      if (en) { startEndring(en.dataset.endre); return; }
       try {
         if (a) await kall({ action: "admin_kode_aktiv", id: a.dataset.aktiv, aktiv: a.dataset.ny === "true" });
-        else if (s) { if (!confirmSlett()) return; await kall({ action: "admin_slett_kode", id: s.dataset.slett }); }
+        else if (s) { if (!confirmSlett()) return; await kall({ action: "admin_slett_kode", id: s.dataset.slett }); if (endrerId === s.dataset.slett) nullstillSkjema(); }
         else return;
         await last();
       } catch (err) { melding(err.message, "error"); }
