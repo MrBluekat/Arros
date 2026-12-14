@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121301">
+<link rel="stylesheet" href="css/style.css?v=2026121401">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -123,8 +123,27 @@
               </select>
             </div>
             <div class="field">
-              <label for="f-bef">Er stedet befart?</label>
-              <select id="f-bef"><option value="">Velg …</option><option>Ja, grundig befart</option><option>Delvis befart</option><option>Nei, ikke befart ennå</option></select>
+              <label for="f-bef">Er stedet befart med tanke på sikkerhet?</label>
+              <select id="f-bef"><option value="">Velg …</option>
+                <option value="Ja, sikkerhetsbefaring gjennomført">Ja, sikkerhetsbefaring er gjennomført</option>
+                <option value="Delvis befart, ikke med tanke på sikkerhet">Delvis, stedet er sett, men ikke gått gjennom med tanke på sikkerhet</option>
+                <option value="Nei, ikke befart ennå">Nei, ikke befart ennå</option>
+                <option value="Ikke aktuelt, kjent sted fra tidligere arrangementer">Ikke aktuelt, vi kjenner stedet godt fra tidligere arrangementer</option>
+              </select>
+              <details class="hint befaring-info">
+                <summary>Hva menes med sikkerhetsbefaring?</summary>
+                <p>At noen med ansvar for sikkerheten har gått gjennom området og sett på:</p>
+                <ul>
+                  <li>innganger og utganger, og hvor mange de har plass til;</li>
+                  <li>rømningsveier og hvor publikum kan samles ved en evakuering;</li>
+                  <li>adkomst for ambulanse, brannbil og politi;</li>
+                  <li>underlaget, og om det finnes skråninger, vann eller andre farer i terrenget;</li>
+                  <li>plassering av scene, barrikader, strøm og andre installasjoner;</li>
+                  <li>hvor folk kan bli stående tett, for eksempel ved inngangen, foran scenen og ved toaletter og barer;</li>
+                  <li>hvordan området ser ut i mørket, og hvordan det tåler regn og vind.</li>
+                </ul>
+                <p>Helst gjøres befaringen sammen med de som skal ha ansvar for sikkerheten på arrangementsdagen.</p>
+              </details>
             </div>
             <div class="field">
               <label for="f-erf">Er arrangementet gjennomført før?</label>
