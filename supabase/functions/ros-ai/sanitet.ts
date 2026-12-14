@@ -67,7 +67,7 @@ export const RESSURSER_K: Valg[] = [
   { id: "rontgen", tekst: "Røntgen", poeng: -2 },
   { id: "lett_kirurgi", tekst: "Lett kirurgi", poeng: -2 },
   { id: "gips", tekst: "Gipsing", poeng: -2 },
-  { id: "psykologisk", tekst: "Psykologisk hjelp / primærbehandling", poeng: -2 },
+  { id: "psykologisk", tekst: "Psykologisk førstehjelp", poeng: -2 },
 ];
 
 // Faktor F – forventet antall besøkende
@@ -145,7 +145,8 @@ export function beregn(ai: any, publikum: number, dato: string) {
 // Eldre analyser uten id på linjene slås opp på teksten.
 function linjeId(l: any): string | string[] | undefined {
   if (l.id !== undefined) return l.id;
-  if (l.faktor === "K") return RESSURSER_K.filter((r) => String(l.valg).includes(r.tekst)).map((r) => r.id);
+  if (l.faktor === "K") return RESSURSER_K.filter((r) => String(l.valg).includes(r.tekst) ||
+    (r.id === "psykologisk" && String(l.valg).includes("Psykologisk hjelp"))).map((r) => r.id);
   return FAKTORER[l.faktor]?.valg.find((v) => v.tekst === l.valg)?.id;
 }
 export function omregn(san: any, valg: any, publikum: number, dato: string) {
@@ -201,7 +202,7 @@ export const TOOL_PROFILER = {
           K: {
             type: "object",
             properties: {
-              valg: { type: "array", items: { type: "string", enum: RESSURSER_K.map((r) => r.id) }, description: "Behandlingsressurser på stedet. Ta med det som følger av planlagt helsepersonell: lege gir normalt sying og lett kirurgi, lege eller sykepleier gir psykologisk primærbehandling. Røntgen og gipsing bare hvis det er oppgitt. Tom liste hvis det ikke er planlagt helsepersonell eller slike ressurser." },
+              valg: { type: "array", items: { type: "string", enum: RESSURSER_K.map((r) => r.id) }, description: "Behandlingsressurser på stedet. Ta med det som følger av planlagt helsepersonell: lege gir normalt sying, og lege eller sykepleier gir psykologisk førstehjelp. Lett kirurgi, røntgen og gipsing bare hvis arrangøren uttrykkelig har oppgitt det; pasienter som trenger slik behandling, sendes i praksis videre. Tom liste hvis det ikke er planlagt helsepersonell eller slike ressurser." },
               begrunnelse: { type: "string" },
             },
             required: ["valg", "begrunnelse"],
