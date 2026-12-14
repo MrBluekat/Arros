@@ -186,6 +186,7 @@
   <script src="js/auth.js"></script>
   <script src="js/sted-sok.js"></script>
   <script src="js/sanitet-skjema.js"></script>
+  <script src="js/send-bekreft.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -265,6 +266,8 @@
       if (!miljo) return (err.textContent = "Velg innendørs, utendørs eller under tak.");
       if (!g.dato_fra) return (err.textContent = "Velg dato.");
       if (g.dato_til < g.dato_fra) return (err.textContent = "Til-datoen kan ikke være før fra-datoen.");
+      if (!(await bekreftSending("Navn, type, artister, sted, dato og tidspunkt sendes til AI, som søker på nettet etter informasjon om " +
+        (arrtype === "Musikkarrangement" ? "artistene" : "arrangementstypen") + ", stedet og datoen. Analysen startes da, og én analyse trekkes fra de du har til gode."))) return;
 
       const btn = $("btn-1"); btn.disabled = true; btn.textContent = "Starter …";
       try {
@@ -320,6 +323,7 @@
       };
       if (!(d.publikum >= 1)) return (err.textContent = "Oppgi forventet antall publikum.");
       if (d.beskrivelse.length < 40) return (err.textContent = "Beskriv arrangementet litt mer (minst et par setninger).");
+      if (!(await bekreftSending("Detaljene og beskrivelsen du har skrevet sendes til AI, som lager oppfølgingsspørsmål og forslag til sanitetsberedskap."))) return;
 
       const btn = $("btn-2"); btn.disabled = true;
       try {
@@ -478,11 +482,12 @@
       return a;
     }
     let sanitetValg = null, sanitetFaktorer = null;
-    $("step-3").addEventListener("submit", (e) => {
+    $("step-3").addEventListener("submit", async (e) => {
       e.preventDefault();
       const san = collectSanitet();
       if (!san.ok) { $("err-3").textContent = san.msg; $("sanitet-box").scrollIntoView({ behavior: "smooth" }); return; }
       $("err-3").textContent = "";
+      if (!(await bekreftSending("Svarene dine og valgene for sanitetsberedskap sendes til AI, som lager uønskede hendelser, tiltak, restrisiko og sammendrag."))) return;
       sanitetValg = san.value; sanitetFaktorer = san.faktorer;
       run(collectAnswers());
     });

@@ -135,6 +135,7 @@
   <script src="js/auth.js"></script>
   <script src="js/ros-render.js"></script>
   <script src="js/eksport-word.js"></script>
+  <script src="js/send-bekreft.js"></script>
   <script>
     (async () => {
       // ?eksempel=1 viser eksempelanalysen, også for besøkende som ikke er logget inn.
@@ -406,6 +407,7 @@
       $("n-ai").addEventListener("click", async () => {
         const navn = $("n-hendelse").value.trim();
         if (!navn) return ($("n-feil").textContent = "Skriv hvilken hendelse du vil legge til.");
+        if (!(await bekreftSending("Hendelsen og årsaken du har skrevet sendes til AI sammen med analysen, for vurdering av risiko og tiltak. Kostnaden trekkes fra AI-kreditten for analysen."))) return;
         const knapper = document.querySelectorAll("#ny-hendelse button"); knapper.forEach((b) => (b.disabled = true));
         $("n-feil").textContent = ""; $("n-status").hidden = false;
         $("n-status").textContent = "AI vurderer hendelsen og søker på nettet ved behov. Dette tar vanligvis 15–40 sekunder …";
