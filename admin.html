@@ -334,7 +334,9 @@
     const INNLOGGING = { email: "E-post", google: "Google" };
     function siden(s) {
       if (!s) return "";
-      const dager = Math.floor((Date.now() - Date.parse(s)) / 864e5);
+      // Kalenderdager i norsk tid, ikke hele døgn: i går kl. 23 er «i går» også kl. 01 i dag.
+      const dag = (t) => Date.parse(new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" }) + "T00:00:00Z");
+      const dager = Math.round((dag(Date.now()) - dag(Date.parse(s))) / 864e5);
       return dager <= 0 ? "i dag" : dager === 1 ? "i går" : dager < 30 ? `${dager} dager siden` : dager < 365 ? `${Math.floor(dager / 30)} mnd. siden` : `${Math.floor(dager / 365)} år siden`;
     }
     function visBrukere() {
