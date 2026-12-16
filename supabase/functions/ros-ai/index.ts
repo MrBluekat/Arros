@@ -12,10 +12,11 @@ import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
   KATEGORIER, FASER as FASER_LISTE,
 } from "./mal.ts";
-import { beregn, omregn, TOOL_PROFILER } from "./sanitet.ts";
+import { beregn, omregn, profilVerktoy } from "./sanitet.ts";
+import { NIVAER, undertype, idrettKontekst } from "./idrett.ts";
 
 // Hendelser lages i tre parallelle grupper, så hvert svar holder seg kort.
-const KATEGORI_GRUPPER: string[][] = [
+const KATEGORI_GRUPPER_STANDARD: string[][] = [
   ["Brann og eksplosjon"],
   ["HMS under opprigg, avvikling og nedrigg"],
   ["Publikum og folkemengde", "Innganger, utganger og kø", "Scene og artister", "Barn og sårbare grupper"],
@@ -23,6 +24,19 @@ const KATEGORI_GRUPPER: string[][] = [
   ["Helse, rus og sanitet", "Kriminalitet, vold og overgrep", "Terror og tilsiktede handlinger", "Trafikk, adkomst og transport",
     "Mat, drikke og hygiene", "Overnatting og camping", "Personell og frivillige", "Andre hendelser"],
 ];
+// Idrett: egen gruppe for utøvere (og supportere der det passer), scene flyttes til publikumsgruppen.
+function kategoriGrupper(e: any): string[][] {
+  if (e?.arrtype !== "Idrettsarrangement") return KATEGORI_GRUPPER_STANDARD;
+  const u = undertype(e.idrett?.undertype);
+  return [
+    ["Brann og eksplosjon"],
+    ["HMS under opprigg, avvikling og nedrigg"],
+    u?.supportere ? ["Utøvere og konkurranse", "Supportere og rivalisering"] : ["Utøvere og konkurranse"],
+    ["Publikum og folkemengde", "Innganger, utganger og kø", "Barn og sårbare grupper", "Scene og artister"],
+    KATEGORI_GRUPPER_STANDARD[3],
+    KATEGORI_GRUPPER_STANDARD[4],
+  ];
+}
 
 const MODEL = "claude-sonnet-5-5";
 // USD per million tokens (Sonnet 5.5): input, output, 5-min cache-skriving, cache-treff. Nettsøk: per søk.
@@ -313,9 +327,24 @@ function rettSone(tekst: string, soneFor: string, soneEtter: string) {
   return setninger.join(" ");
 }
 
+function cleanIdrett(i: any) {
+  const u = undertype(str(i?.undertype, 30));
+  if (!u) throw new HttpError(400, "Velg hva slags idrettsarrangement det er.");
+  const gren = str(i.gren, 100);
+  if (!gren) throw new HttpError(400, "Skriv hvilken idrett eller gren det er.");
+  const utovere = Math.max(0, Math.round(num(i.utovere)));
+  if (utovere < 1) throw new HttpError(400, "Oppgi antall utøvere eller deltakere.");
+  const niva = NIVAER.includes(i.niva) ? i.niva : "";
+  if (!niva) throw new HttpError(400, "Velg nivå.");
+  const inn = i.ekstra && typeof i.ekstra === "object" ? i.ekstra : {};
+  // Ekstra felter lagres med navn, så rapporten kan vise dem uten å kjenne undertypen.
+  const ekstra = u.felter.map((f) => ({ id: f.id, navn: f.navn, verdi: str(inn[f.id], 200) })).filter((f) => f.verdi);
+  return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra };
+}
+
 function cleanGrunnlag(g: any) {
   if (!g || typeof g !== "object") throw new HttpError(400, "Mangler informasjon om arrangementet.");
-  const arrtype = g.arrtype === "Musikkarrangement" ? "Musikkarrangement" : "Annet";
+  const arrtype = ["Musikkarrangement", "Idrettsarrangement"].includes(g.arrtype) ? g.arrtype : "Annet";
   const a = g.adresse ?? {};
   const out = {
     navn: str(g.navn, 150),
@@ -334,6 +363,7 @@ function cleanGrunnlag(g: any) {
     dato_fra: str(g.dato_fra, 10),
     dato_til: str(g.dato_til, 10) || str(g.dato_fra, 10),
     tidspunkt: str(g.tidspunkt, 120),
+    idrett: arrtype === "Idrettsarrangement" ? cleanIdrett(g.idrett) : undefined,
   };
   if (!out.navn) throw new HttpError(400, "Gi arrangementet et navn.");
   if (arrtype === "Annet" && !out.annen_type) throw new HttpError(400, "Beskriv hva slags arrangement det er.");
@@ -363,7 +393,8 @@ function cleanDetaljer(d: any) {
 
 function eventContext(row: any) {
   const e = row.event;
-  const type = e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : `Annet: ${e.annen_type}`;
+  const type = e.arrtype === "Musikkarrangement" ? "Musikkarrangement"
+    : e.arrtype === "Idrettsarrangement" ? `Idrettsarrangement: ${e.idrett?.undertype_navn} (${e.idrett?.gren})` : `Annet: ${e.annen_type}`;
   const lines: (string | false | undefined)[] = [
     "## Arrangementet som skal analyseres",
     `Navn: ${e.navn}`,
@@ -384,8 +415,9 @@ function eventContext(row: any) {
     e.beskrivelse && "\nBeskrivelse fra arrangøren:\n" + e.beskrivelse,
   ];
   const out = lines.filter(Boolean) as string[];
+  if (e.arrtype === "Idrettsarrangement") out.push(...idrettKontekst(e.idrett));
   const r = row.research ?? {};
-  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
+  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
   if (deler.some(([k]) => r[k]?.tekst)) {
     out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
     for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
@@ -398,6 +430,12 @@ function eventContext(row: any) {
   for (const a of row.profiler?.artistprofiler ?? []) {
     out.push("", `## Artistprofil: ${a.artist} (DSB vedlegg 4)`);
     for (const [k, v] of Object.entries(a)) if (k !== "artist" && v) out.push(`- ${k.replace(/_/g, " ")}: ${v}`);
+  }
+  for (const [nokkel, tittel] of [["lagprofiler", "Lag- og supporterprofil"], ["deltakerprofiler", "Deltakerprofil"]]) {
+    for (const a of row.profiler?.[nokkel] ?? []) {
+      out.push("", `## ${tittel}: ${a.navn}`);
+      for (const [k, v] of Object.entries(a)) if (k !== "navn" && v) out.push(`- ${k.replace(/_/g, " ")}: ${v}`);
+    }
   }
   const san = row.sanitet;
   if (san?.total !== undefined) {
@@ -506,7 +544,13 @@ async function researchSteg(userId: string, body: any) {
     `historiske rekorder eller langsiktige trender som ikke sier noe konkret om forholdene på arrangementsdagen.`;
 
   const prompts: Record<string, string> = {
-    arrangement: e.arrtype === "Musikkarrangement"
+    arrangement: e.arrtype === "Idrettsarrangement"
+      ? `Arrangementet er et idrettsarrangement: ${e.idrett.undertype_navn}, ${e.idrett.gren}, nivå ${e.idrett.niva.toLowerCase()}, ` +
+        `${e.idrett.utovere} utøvere eller deltakere.${e.idrett.ekstra.length ? " " + e.idrett.ekstra.map((f: any) => `${f.navn}: ${f.verdi}`).join(". ") + "." : ""} ` +
+        `${undertype(e.idrett.undertype)?.research ?? ""} Søk også etter kjente risikoer og hendelser ved denne idretten generelt, gjerne norske eller nordiske. ` +
+        `Avslutt med de viktigste risikomomentene samlet. Lag også et begrunnet ANSLAG på publikumsdemografi (alder, kjønnsfordeling, typisk publikum, ` +
+        `forventet rusbruk) for dette arrangementet, merket «Anslag». Ikke skriv at demografi ikke er dokumentert. ${felles}`
+      : e.arrtype === "Musikkarrangement"
       ? `Vurder risiko knyttet til artistene som skal opptre: ${e.artister.join(", ")}. For hver artist: sjanger og publikumsdemografi ` +
         `(alder, typisk publikum), typisk publikumsatferd (moshpit, crowdsurfing, trengsel foran scenen, rus), popularitet og forventet ` +
         `pågang, kjente hendelser ved artistens konserter (skader, trengsel, avbrudd, vold, trusler), og forhold ved showet som påvirker ` +
@@ -555,11 +599,11 @@ async function researchSteg(userId: string, body: any) {
 
   const keys = Object.keys(prompts);
   const tema: Record<string, string> = {
-    arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : "arrangementstypen",
+    arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : e.arrtype === "Idrettsarrangement" ? "idretten, deltakerne og publikum" : "arrangementstypen",
     lokasjon: "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
   };
   const kjor = async (k: string) => {
-    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : (k === "arrangement" && e.artister.length > 3) ? 6 : 4 });
+    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement")) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     return { ...r, tekst: v.tekst, usages: v.usage ? [...r.usages, v.usage] : r.usages };
   };
@@ -605,6 +649,7 @@ async function detaljer(userId: string, body: any) {
   row.event = { ...row.event, ...cleanDetaljer(body.detaljer) };
   await save(row.id, { event: row.event, error: null });
   const ctx = eventContext(row);
+  const idrett = row.event.arrtype === "Idrettsarrangement" ? undertype(row.event.idrett?.undertype) : null;
 
   const [q, p] = await Promise.all([
     claude({
@@ -613,7 +658,8 @@ async function detaljer(userId: string, body: any) {
         "Bruk researchen (artister, stedet, datoen og samtidige hendelser) til å stille målrettede spørsmål. Prioriter det viktigste.\n" +
         "REGLER:\n- Ikke spør om noe arrangøren allerede har oppgitt over: type, artister, sted, innendørs/utendørs, dato, " +
         "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
-        "sikkerhetsorganisasjon eller beskrivelsen. Spør bare om detaljer som faktisk mangler.\n" +
+        "sikkerhetsorganisasjon eller beskrivelsen. For idrettsarrangement gjelder det også undertype, idrett, antall utøvere, nivå, " +
+        "program og de ekstra feltene under «Mal for idrettsarrangement». Spør bare om detaljer som faktisk mangler.\n" +
         "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
         "- Tyder researchen på at adressen hører til et bygg eller et annet sted enn der arrangementet foregår (f.eks. en hall når arrangementet er utendørs), " +
         "eller er det uklart hvor på stedet arrangementet er, skal første spørsmål avklare nøyaktig hvor arrangementet foregår.\n" +
@@ -628,15 +674,22 @@ async function detaljer(userId: string, body: any) {
     }),
     claude({
       context: ctx,
-      prompt: "Lag publikumsprofil etter DSB vedlegg 3 og artistprofil etter DSB vedlegg 4 (én per artist, tom liste hvis ikke " +
-        "musikkarrangement), basert på arrangøren og researchen. Velg også faktorene for sanitetsberegningen i DSB vedlegg 2, " +
+      prompt: (idrett
+        ? "Lag publikumsprofil etter DSB vedlegg 3" +
+          (idrett.profil.includes("lag") ? ", lag- og supporterprofil (én per lag, leir eller fanmiljø som deltar; tom liste hvis ingen er kjent)" : "") +
+          (idrett.profil.includes("deltaker") ? ", deltakerprofil (én per gruppe utøvere, ofte bare én)" : "") +
+          ", basert på arrangøren og researchen. Velg også"
+        : "Lag publikumsprofil etter DSB vedlegg 3 og artistprofil etter DSB vedlegg 4 (én per artist, tom liste hvis ikke " +
+          "musikkarrangement), basert på arrangøren og researchen. Velg også") +
+        " faktorene for sanitetsberegningen i DSB vedlegg 2, " +
         "bilag B (A, B, C, D, E, G, I, J og K). Publikumstall og årstid regnes ut automatisk. " +
         "Publikumsprofilen skal ALLTID være et begrunnet anslag: alder, kjønnsfordeling, gruppestørrelse, fysikk, oppførsel, " +
         "rusmidler og berusningsgrad skal fylles ut med et konkret anslag (f.eks. «Anslag: 30–55 år, tyngdepunkt rundt 40») ut fra " +
-        "sjanger, artistenes fanbase, målgruppen arrangøren oppga og lignende arrangementer. Skriv aldri at demografien er ukjent " +
-        "eller ikke dokumentert. «ukjent» kan bare brukes på nivåfelt i artistprofilen der det ikke finnes noe grunnlag. " +
+        "sjanger eller idrett, artistenes eller lagenes fanbase, målgruppen arrangøren oppga og lignende arrangementer. Skriv aldri at demografien er ukjent " +
+        "eller ikke dokumentert. «ukjent» kan bare brukes på nivåfelt i artist-, lag- og deltakerprofilen der det ikke finnes noe grunnlag. " +
+        (idrett ? `For faktor A gjelder: ${idrett.faktorA}. ` : "") +
         "Hold alle tekstfelt korte (maks 1–2 setninger).",
-      tool: TOOL_PROFILER,
+      tool: profilVerktoy(idrett ? idrett.profil : null),
       maxTokens: 12000,
     }),
   ]);
@@ -655,6 +708,10 @@ async function detaljer(userId: string, body: any) {
   const profiler = {
     publikumsprofil: p.input.publikumsprofil ?? {},
     artistprofiler: Array.isArray(p.input.artistprofiler) ? p.input.artistprofiler.slice(0, 40) : [],
+    ...(idrett ? {
+      lagprofiler: Array.isArray(p.input.lagprofiler) ? p.input.lagprofiler.slice(0, 10) : [],
+      deltakerprofiler: Array.isArray(p.input.deltakerprofiler) ? p.input.deltakerprofiler.slice(0, 10) : [],
+    } : {}),
   };
   const sanitet = beregn(p.input.sanitetsfaktorer, row.event.publikum, row.event.dato_fra);
   let usage = addUsage(row.usage, q.usage);
@@ -693,7 +750,7 @@ async function analyser(userId: string, body: any) {
   await save(row.id, { answers, sanitet: row.sanitet ?? {}, status: "analyserer", error: null });
 
   const ctx = eventContext(row);
-  const svar = await Promise.all(KATEGORI_GRUPPER.map((gruppe) => claude({
+  const svar = await Promise.all(kategoriGrupper(row.event).map((gruppe) => claude({
     context: ctx,
     prompt: "Steg 1 av 3: Svartmal og identifiser uønskede hendelser for dette arrangementet (DSB 2.1.5–2.1.7), " +
       `men BARE innenfor disse kategoriene: ${gruppe.join(", ")}.\n` +
@@ -1055,15 +1112,19 @@ async function redigerTekst(userId: string, body: any) {
     await save(row.id, { research });
     return { research };
   }
-  if (felt === "publikumsprofil" || felt === "artistprofil") {
+  const PROFILLISTER: Record<string, [string, string]> = {
+    artistprofil: ["artistprofiler", "artist"], lagprofil: ["lagprofiler", "navn"], deltakerprofil: ["deltakerprofiler", "navn"],
+  };
+  if (felt === "publikumsprofil" || PROFILLISTER[felt]) {
     const profiler = { ...(row.profiler ?? {}) };
     if (felt === "publikumsprofil") profiler.publikumsprofil = rensObj(v, profiler.publikumsprofil);
     else {
+      const [nokkel, tittelfelt] = PROFILLISTER[felt];
       const i = Math.round(num(body.indeks));
-      const liste = [...(profiler.artistprofiler ?? [])];
-      if (!liste[i]) throw new HttpError(404, "Fant ikke artistprofilen.");
-      liste[i] = rensObj(v, liste[i], ["artist"]);
-      profiler.artistprofiler = liste;
+      const liste = [...(profiler[nokkel] ?? [])];
+      if (!liste[i]) throw new HttpError(404, "Fant ikke profilen.");
+      liste[i] = rensObj(v, liste[i], [tittelfelt]);
+      profiler[nokkel] = liste;
     }
     await save(row.id, { profiler });
     return { profiler };

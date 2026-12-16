@@ -16,6 +16,10 @@
     budskap: "Kunstnerisk / politisk budskap", radikalitet: "Radikalitet", ut_i_publikum: "Går ut i publikum",
     publikum_pa_scenen: "Publikum på scenen", spesialeffekter: "Spesialeffekter", pyroteknikk: "Pyroteknikk",
     samarbeidsvillighet: "Samarbeidsvillighet om sikkerhet", eget_sikkerhetspersonale: "Eget sikkerhetspersonale",
+    supportermiljo: "Supportermiljø", grupperinger: "Kjente grupperinger", pyro: "Bluss og pyro", rivalisering: "Rivalisering",
+    tidligere_hendelser: "Tidligere hendelser", sikkerhetsapparat: "Eget sikkerhetsapparat / supporterkontakt", voldsniva: "Voldsnivå",
+    antall: "Antall", alder_og_niva: "Alder og nivå", barn: "Barn blant utøverne", kjente_navn: "Kjente navn",
+    fysisk_belastning: "Fysisk belastning", egen_sanitet: "Egen sanitet for utøverne",
   };
 
   function dataUrlTilBytes(url) {
@@ -42,7 +46,7 @@
     const hs = r.hendelser || [];
     const dato = window.RosRender.dato;
     const periode = e.dato_til && e.dato_til !== e.dato_fra ? `${dato(e.dato_fra)} – ${dato(e.dato_til)}` : dato(e.dato_fra);
-    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.annen_type || "Arrangement") : e.type || "";
+    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.arrtype === "Idrettsarrangement" ? `Idrett: ${e.idrett?.undertype_navn || ""}` : e.annen_type || "Arrangement") : e.type || "";
     const idag = new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
 
     // ---------- små hjelpere ----------
@@ -104,6 +108,8 @@
       ["Publikum (maks samtidig)", e.publikum ? Number(e.publikum).toLocaleString("nb-NO") : ""], ["Miljø", e.miljo],
       ["Målgruppe", e.malgruppe], ["Alkohol", e.alkohol], ["Befaring", e.befaring],
       ["Artister", e.artister?.length ? e.artister.join(", ") : ""],
+      ...(e.idrett ? [["Idrett eller gren", e.idrett.gren], ["Utøvere / deltakere", Number(e.idrett.utovere || 0).toLocaleString("nb-NO")], ["Nivå", e.idrett.niva],
+        ["Program", e.idrett.program], ...(e.idrett.ekstra || []).map((f) => [f.navn, f.verdi])] : []),
     ].filter(([, v]) => v);
     inn.push(tabell(fakta.map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
 
@@ -129,7 +135,7 @@
     // Metode
     inn.push(h1("Metode og kilder"));
     inn.push(p("Analysen følger metodikken i DSBs Veileder for sikkerhet ved store arrangementer (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert."));
-    inn.push(p(`Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.`));
+    inn.push(p(`Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : e.arrtype === "Idrettsarrangement" ? "idretten og deltakerne" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.`));
     inn.push(tabell([hode(["", "Sannsynlighet (S)", "Konsekvens (K)"], [10, 45, 45]),
       ...[1, 2, 3, 4, 5].map((i) => new TableRow({ cantSplit: true, children: [celle(String(i), { midt: true, fet: true }), celle(S_NAVN[i]), celle(K_NAVN[i])] }))]));
     inn.push(liten("Risiko = S × K. Grønn 1–4: overvåkes. Gul 5–10: skal håndteres. Rød 12–25: skal elimineres eller reduseres, normalt ikke akseptabelt."));
@@ -139,7 +145,7 @@
 
     // Research
     const res = row.research || {};
-    const deler = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]]
+    const deler = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]]
       .filter(([k]) => res[k]?.tekst);
     if (deler.length) {
       inn.push(h1("Research fra nettsøk"));
@@ -158,12 +164,16 @@
     // Profiler
     const pp = row.profiler?.publikumsprofil;
     if (pp && Object.keys(pp).length) {
-      inn.push(h1("Publikums- og artistprofil"));
-      inn.push(liten("Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil)."));
+      const erIdrett = e.arrtype === "Idrettsarrangement";
+      inn.push(h1(erIdrett ? "Publikums- og deltakerprofil" : "Publikums- og artistprofil"));
+      inn.push(liten(erIdrett ? "Publikumsprofilen er etter DSB-veilederen, vedlegg 3. Lag- og deltakerprofilene er laget for idrettsarrangementet."
+        : "Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil)."));
       const kv = (obj, skip = []) => tabell(Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
         .map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(NAVN[k] || k, { fet: true, bredde: 32, fyll: "F4F6F8" }), celle(v, { bredde: 68 })] })));
       inn.push(h2("Publikumsprofil")); inn.push(kv(pp));
       for (const ap of row.profiler.artistprofiler || []) { inn.push(h2(`Artistprofil: ${ap.artist}`)); inn.push(kv(ap, ["artist"])); }
+      for (const lp of row.profiler.lagprofiler || []) { inn.push(h2(`Lag- og supporterprofil: ${lp.navn}`)); inn.push(kv(lp, ["navn"])); }
+      for (const dp of row.profiler.deltakerprofiler || []) { inn.push(h2(`Deltakerprofil: ${dp.navn}`)); inn.push(kv(dp, ["navn"])); }
     }
 
     // Risikomatrise

@@ -536,7 +536,7 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
 }
 
 /* Veiviser v2: typevalg, artister, stedsøk, research */
-.type-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.type-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
 .type-card { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.9rem; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; background: var(--panel); margin: 0; color: var(--text); }
 .type-card input { width: auto; margin-top: 0.25rem; accent-color: var(--accent); }
 .type-card strong { display: block; font-size: 0.95rem; }

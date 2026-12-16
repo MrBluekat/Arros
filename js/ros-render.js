@@ -47,6 +47,10 @@
     budskap: "Kunstnerisk / politisk budskap", radikalitet: "Radikalitet", ut_i_publikum: "Går ut i publikum",
     publikum_pa_scenen: "Publikum på scenen", spesialeffekter: "Spesialeffekter", pyroteknikk: "Pyroteknikk",
     samarbeidsvillighet: "Samarbeidsvillighet om sikkerhet", eget_sikkerhetspersonale: "Eget sikkerhetspersonale",
+    supportermiljo: "Supportermiljø", grupperinger: "Kjente grupperinger", pyro: "Bluss og pyro", rivalisering: "Rivalisering",
+    tidligere_hendelser: "Tidligere hendelser", sikkerhetsapparat: "Eget sikkerhetsapparat / supporterkontakt", voldsniva: "Voldsnivå",
+    antall: "Antall", alder_og_niva: "Alder og nivå", barn: "Barn blant utøverne", kjente_navn: "Kjente navn",
+    fysisk_belastning: "Fysisk belastning", egen_sanitet: "Egen sanitet for utøverne",
   };
   const kv = (obj, skip = []) => `<dl class="kv">${Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
     .map(([k, v]) => `<dt>${esc(NAVN[k] || k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
@@ -85,10 +89,10 @@
     const hs = r.hendelser || [];
     const before = counts(hs, false), after = counts(hs, true);
     const storste = (r.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
-    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.annen_type || "Arrangement") : e.type;
+    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.arrtype === "Idrettsarrangement" ? `Idrett: ${e.idrett?.undertype_navn || ""}` : e.annen_type || "Arrangement") : e.type;
     const stedTxt = e.adresse?.tekst || e.sted || "";
     const res = row.research || {};
-    const resDel = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]]
+    const resDel = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]]
       .filter(([k]) => res[k]?.tekst);
     const resText = (t) => esc(String(t || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "")).split(/\n+/).map((l) => l.trim()).filter(Boolean)
       .map((l) => l.startsWith("- ") ? `<li>${l.slice(2)}</li>` : `<p>${l}</p>`).join("")
@@ -150,6 +154,9 @@
         ${e.befaring ? `<div class="panel fact"><span class="small">Befaring</span><strong>${esc(e.befaring)}</strong></div>` : ""}
       </div>
       ${e.artister?.length ? `<p class="small" style="margin-top:0.7rem">Artister: ${e.artister.map(esc).join(" · ")}</p>` : ""}
+      ${e.idrett ? `<div class="facts" style="margin-top:0.6rem">${[["Idrett eller gren", e.idrett.gren], ["Utøvere / deltakere", Number(e.idrett.utovere || 0).toLocaleString("nb-NO")],
+        ["Nivå", e.idrett.niva], ["Program", e.idrett.program], ...(e.idrett.ekstra || []).map((f) => [f.navn, f.verdi])].filter(([, v]) => v)
+        .map(([k, v]) => `<div class="panel fact"><span class="small">${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}</div>` : ""}
       ${r.omrader?.length ? `<details class="klapp no-print" style="margin-top:0.7rem"><summary class="small">Områder i analysen (${r.omrader.length})</summary><p class="small">${r.omrader.map(esc).join(" · ")}</p></details>` : ""}
     </section>
 
@@ -174,7 +181,7 @@
       <h2><span class="mono">${nr()}</span>Metode og kilder</h2>
       <div class="panel"><div class="panel-body">
         <p>Analysen følger metodikken i DSBs <em>Veileder for sikkerhet ved store arrangementer</em> (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert.</p>
-        <p>Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.</p>
+        <p>Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : e.arrtype === "Idrettsarrangement" ? "idretten og deltakerne" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.</p>
         <div class="two-col">
           <div><h3>Sannsynlighet (S)</h3><ol style="padding-left:1.2rem">${S_NAVN.slice(1).map((n) => `<li>${n}</li>`).join("")}</ol></div>
           <div><h3>Konsekvens (K)</h3><ol style="padding-left:1.2rem">${K_NAVN.slice(1).map((n) => `<li>${n}</li>`).join("")}</ol></div>
@@ -198,11 +205,13 @@
     </section>` : ""}
 
     ${row.profiler?.publikumsprofil && Object.keys(row.profiler.publikumsprofil).length ? `<section>
-      <h2><span class="mono">${nr()}</span>Publikums- og artistprofil</h2>
-      <p class="small">Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil).</p>
+      <h2><span class="mono">${nr()}</span>${e.arrtype === "Idrettsarrangement" ? "Publikums- og deltakerprofil" : "Publikums- og artistprofil"}</h2>
+      <p class="small">${e.arrtype === "Idrettsarrangement" ? "Publikumsprofilen er etter DSB-veilederen, vedlegg 3. Lag- og deltakerprofilene er laget for idrettsarrangementet." : "Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil)."}</p>
       <div class="two-col">
         <div class="panel"><div class="panel-body">${tittel("Publikumsprofil", redKnapp(opts, "publikumsprofil"))}${kv(row.profiler.publikumsprofil)}</div></div>
         ${(row.profiler.artistprofiler || []).map((a, i) => `<div class="panel"><div class="panel-body">${tittel(`Artistprofil: ${esc(a.artist)}`, redKnapp(opts, "artistprofil", i))}${kv(a, ["artist"])}</div></div>`).join("")}
+        ${(row.profiler.lagprofiler || []).map((a, i) => `<div class="panel"><div class="panel-body">${tittel(`Lag- og supporterprofil: ${esc(a.navn)}`, redKnapp(opts, "lagprofil", i))}${kv(a, ["navn"])}</div></div>`).join("")}
+        ${(row.profiler.deltakerprofiler || []).map((a, i) => `<div class="panel"><div class="panel-body">${tittel(`Deltakerprofil: ${esc(a.navn)}`, redKnapp(opts, "deltakerprofil", i))}${kv(a, ["navn"])}</div></div>`).join("")}
       </div>
     </section>` : ""}
 

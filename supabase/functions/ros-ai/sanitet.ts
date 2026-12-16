@@ -183,6 +183,58 @@ const faktorValg = (key: string, hva = "") => ({
 const nivaa = { type: "string", enum: ["lav", "middels", "høy", "ukjent"] };
 const jaNei = { type: "string", enum: ["ja", "nei", "ukjent"] };
 
+// Lag- og supporterprofil og deltakerprofil for idrettsarrangement (i stedet for artistprofil).
+const LAGPROFIL = {
+  type: "array",
+  description: "Én per lag, leir eller fanmiljø som deltar (f.eks. hjemmelag og bortelag).",
+  items: {
+    type: "object",
+    properties: {
+      navn: { type: "string" },
+      supportermiljo: { type: "string", description: "Størrelse og atferd hos supportermiljøet" },
+      grupperinger: { type: "string", description: "Kjente grupperinger, f.eks. ultras eller risikosupportere" },
+      pyro: { type: "string", description: "Bruk av bluss og pyro" },
+      rivalisering: { type: "string", description: "Historikk og rivalisering mot motstanderen" },
+      tidligere_hendelser: { type: "string" },
+      sikkerhetsapparat: { type: "string", description: "Eget sikkerhetsapparat eller supporterkontakt" },
+      voldsniva: nivaa,
+    },
+    required: ["navn", "supportermiljo", "grupperinger", "pyro", "rivalisering", "tidligere_hendelser", "sikkerhetsapparat", "voldsniva"],
+  },
+};
+const DELTAKERPROFIL = {
+  type: "array",
+  description: "Én per gruppe utøvere eller deltakere (ofte bare én).",
+  items: {
+    type: "object",
+    properties: {
+      navn: { type: "string", description: "Gruppen, f.eks. «Spillerne» eller «Ryttere og hester»" },
+      antall: { type: "string" },
+      alder_og_niva: { type: "string" },
+      barn: jaNei,
+      kjente_navn: { type: "string", description: "Kjente utøvere som trekker publikum" },
+      fysisk_belastning: { type: "string", description: "Hvor fysisk krevende og skadeutsatt konkurransen er" },
+      tidligere_hendelser: { type: "string" },
+      egen_sanitet: { type: "string", description: "Lege, fysioterapeut eller annen sanitet for utøverne, hvis kjent" },
+    },
+    required: ["navn", "antall", "alder_og_niva", "barn", "kjente_navn", "fysisk_belastning", "tidligere_hendelser", "egen_sanitet"],
+  },
+};
+
+// Profilverktøyet tilpasset arrangementstypen. Idrett får lag- og/eller deltakerprofil i stedet for artistprofil.
+export function profilVerktoy(profiler: ("lag" | "deltaker")[] | null) {
+  if (!profiler) return TOOL_PROFILER;
+  const props: any = { ...TOOL_PROFILER.input_schema.properties };
+  delete props.artistprofiler;
+  if (profiler.includes("lag")) props.lagprofiler = LAGPROFIL;
+  if (profiler.includes("deltaker")) props.deltakerprofiler = DELTAKERPROFIL;
+  return {
+    ...TOOL_PROFILER,
+    description: "Publikumsprofil (DSB vedlegg 3), lag- og/eller deltakerprofil for idretten, og faktorer for sanitetsberegning (vedlegg 2, bilag B).",
+    input_schema: { ...TOOL_PROFILER.input_schema, properties: props, required: Object.keys(props) },
+  };
+}
+
 export const TOOL_PROFILER = {
   name: "profiler_og_sanitet",
   description: "Publikumsprofil (DSB vedlegg 3), artistprofil (vedlegg 4) og faktorer for sanitetsberegning (vedlegg 2, bilag B).",
