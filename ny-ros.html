@@ -55,7 +55,7 @@
             <select id="f-iu"><option value="">Velg …</option></select>
             <div class="hint" id="f-iu-info">Valget styrer hva Arros søker etter og hvilke risikoer som alltid vurderes.</div></div>
           <div class="form-grid">
-            <div class="field"><label for="f-igren">Idrett eller gren *</label><input id="f-igren" maxlength="100" placeholder="F.eks. håndball, bilcross, sprangridning"></div>
+            <div class="field"><label for="f-igren">Spesifiser *</label><input id="f-igren" maxlength="100" placeholder="Velg type over først"></div>
             <div class="field"><label for="f-iutov">Antall utøvere eller deltakere *</label><input id="f-iutov" type="number" min="1" step="1" inputmode="numeric" placeholder="Utøvere, ikke publikum"></div>
             <div class="field"><label for="f-iniva">Nivå *</label><select id="f-iniva"><option value="">Velg …</option></select></div>
             <div class="field"><label for="f-iprog">Program <span class="small">(valgfritt)</span></label><input id="f-iprog" maxlength="200" placeholder="F.eks. én kamp kl. 18, eller heat 09–17 begge dager"></div>
@@ -255,6 +255,7 @@
     $("f-iu").addEventListener("change", () => {
       const u = Idrett.finn($("f-iu").value);
       $("f-iu-info").textContent = u ? u.info + "." : "Valget styrer hva Arros søker etter og hvilke risikoer som alltid vurderes.";
+      $("f-igren").placeholder = u ? u.gren : "Velg type over først";
       $("idrett-ekstra").innerHTML = (u?.felter || []).map((f) => `<div class="field"><label for="fi-${f.id}">${esc(f.navn)} <span class="small">(valgfritt)</span></label>` +
         (f.type === "valg" ? `<select id="fi-${f.id}" data-ifelt="${f.id}"><option value="">Velg …</option>${f.valg.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`
           : `<input id="fi-${f.id}" data-ifelt="${f.id}" ${f.type === "tall" ? 'type="number" min="0" step="1" inputmode="numeric"' : 'maxlength="200"'} placeholder="${esc(f.ph || "")}">`) + "</div>").join("");
@@ -313,7 +314,7 @@
       if (arrtype === "Annet" && !g.annen_type) return (err.textContent = "Skriv hva slags arrangement det er.");
       if (arrtype === "Idrettsarrangement") {
         if (!g.idrett.undertype) return (err.textContent = "Velg hva slags idrettsarrangement det er.");
-        if (!g.idrett.gren) return (err.textContent = "Skriv hvilken idrett eller gren det er.");
+        if (!g.idrett.gren) return (err.textContent = "Spesifiser hvilken idrett, gren eller hvilket spill det er.");
         if (!(g.idrett.utovere > 0)) return (err.textContent = "Oppgi antall utøvere eller deltakere.");
         if (!g.idrett.niva) return (err.textContent = "Velg nivå.");
       }
