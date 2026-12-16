@@ -7,7 +7,7 @@
     { id: "kamp", navn: "Kamp i serie eller cup", gren: "F.eks. fotball, håndball, ishockey", info: "Fotball, håndball, ishockey, bandy, basket o.l. med voksne lag", felter: [
       { id: "lag", navn: "Lagene som møtes", type: "tekst", ph: "F.eks. Vålerenga – Lillestrøm" },
       { id: "kamptype", navn: "Hva står på spill", type: "valg", valg: ["Seriekamp", "Treningskamp", "Cupkamp", "Cupfinale", "Opprykk eller nedrykk", "Annet"] },
-      { id: "bortesupportere", navn: "Forventet antall bortesupportere", type: "tall", ph: "Totalt publikum oppgis i neste steg" },
+      { id: "bortesupportere", navn: "Forventet antall bortesupportere", type: "tall", ph: "Del av totalt publikum over" },
       { id: "bortefelt", navn: "Eget bortefelt", type: "valg", valg: JNV },
       { id: "bluss", navn: "Bluss tillatt etter avtale (Trygge rammer)", type: "valg", valg: JNV },
     ] },

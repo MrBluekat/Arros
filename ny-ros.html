@@ -45,6 +45,8 @@
           <label class="type-card"><input type="radio" name="arrtype" value="Idrettsarrangement"><div><strong>Idrettsarrangement</strong><span>Kamp, cup, stevne, galla, regatta, e-sport …</span></div></label>
           <label class="type-card"><input type="radio" name="arrtype" value="Annet"><div><strong>Annet arrangement</strong><span>Marked, byfest, tog, konferanse …</span></div></label>
         </div>
+        <div class="field" id="felt-pub" style="margin-top:0.8rem"><label for="f-pub">Forventet publikum totalt (maks samtidig) *</label><input id="f-pub" type="number" min="1" step="1" inputmode="numeric">
+          <div class="hint">Alle tilskuere samlet, også bortesupportere og andre grupper. Utøvere, artister og personell kommer i tillegg.</div></div>
         <div class="field hidden" id="box-artister" style="margin-top:0.8rem">
           <label for="f-artist">Artister som skal opptre *</label>
           <div class="tag-input" id="tags-artister"><input id="f-artist" placeholder="Skriv navn og trykk Enter"></div>
@@ -123,9 +125,7 @@
       <div class="panel">
         <div class="panel-head"><span>Detaljer om arrangementet</span></div>
         <div class="panel-body">
-          <div class="form-grid">
-            <div class="field"><label for="f-pub">Forventet publikum totalt (maks samtidig) *</label><input id="f-pub" type="number" min="1" step="1" inputmode="numeric">
-              <div class="hint">Alle tilskuere samlet, også bortesupportere og andre grupper. Utøvere, artister og personell kommer i tillegg.</div></div>
+          <div class="form-grid" id="detaljer-grid">
             <div class="field"><label for="f-mal">Målgruppe / alder</label><input id="f-mal" placeholder="F.eks. 18 år, ungdom, familier" maxlength="200"></div>
             <div class="field">
               <label for="f-alk">Alkohol</label>
@@ -313,11 +313,15 @@
       if (!arrtype) return (err.textContent = "Velg type arrangement.");
       if (arrtype === "Musikkarrangement" && !artister.length) return (err.textContent = "Legg inn minst én artist.");
       if (arrtype === "Annet" && !g.annen_type) return (err.textContent = "Skriv hva slags arrangement det er.");
+      if (!(Number($("f-pub").value) >= 1)) return (err.textContent = "Oppgi forventet publikum totalt.");
       if (arrtype === "Idrettsarrangement") {
         if (!g.idrett.undertype) return (err.textContent = "Velg hva slags idrettsarrangement det er.");
         if (!g.idrett.gren) return (err.textContent = "Spesifiser hvilken idrett, gren eller hvilket spill det er.");
         if (!(g.idrett.utovere > 0)) return (err.textContent = "Oppgi antall utøvere eller deltakere.");
         if (!g.idrett.niva) return (err.textContent = "Velg nivå.");
+        const borte = Number(g.idrett.ekstra.bortesupportere || 0);
+        if (borte && Number($("f-pub").value) && borte > Number($("f-pub").value))
+          return (err.textContent = "Bortesupporterne er en del av totalt publikum, så tallet kan ikke være større enn totalen.");
       }
       if (!sted) return (err.textContent = "Velg en adresse eller et sted fra listen.");
       if (!miljo) return (err.textContent = "Velg innendørs, utendørs eller under tak.");
@@ -590,6 +594,11 @@
         else {
           $("rl-arr").textContent = row.event?.arrtype === "Musikkarrangement" ? "Artistene" : row.event?.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : "Arrangementstypen";
           if (row.status === "ferdig") { location.replace("ros.html?id=" + row.id); return; }
+          // Fortsetter man en påbegynt analyse, er steg 1 lukket. Publikumsfeltet flyttes da til steg 2.
+          if (row.status === "research" || row.status === "detaljer") {
+            $("detaljer-grid").prepend($("felt-pub"));
+            if (row.event?.publikum) $("f-pub").value = row.event.publikum;
+          }
           if (row.status === "research") { show(2); startResearch(); }
           else if (row.status === "detaljer") { show(2); markResearch("done", row.research); researchPromise = Promise.resolve(true); }
           else if (row.status === "sporsmal") { renderSanitet(row.sanitet, row.sanitet?.kundevalg); renderQuestions(row.questions, row.answers || {}); show(3); }
