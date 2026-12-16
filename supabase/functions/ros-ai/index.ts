@@ -405,7 +405,7 @@ function eventContext(row: any) {
     `Innendørs/utendørs: ${e.miljo}`,
     `Dato: ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""}`,
     e.tidspunkt && `Tidspunkt / åpningstider: ${e.tidspunkt}`,
-    e.publikum && `Forventet publikum (maks samtidig): ${e.publikum}`,
+    e.publikum && `Forventet publikum totalt (maks samtidig, alle grupper): ${e.publikum}`,
     e.malgruppe && `Målgruppe / alder: ${e.malgruppe}`,
     e.alkohol && `Alkohol: ${e.alkohol}`,
     e.elementer?.length && `Elementer på arrangementet: ${e.elementer.join(", ")}`,

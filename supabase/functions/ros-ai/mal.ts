@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-16.1";
+export const TEMPLATE_VERSION = "2026-12-16.2";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -121,6 +121,10 @@ ${DSB_KAPITLER}
 
 ## Antall hendelser
 - Det er bedre med litt for mange hendelser enn for få. Arrangøren kan fjerne dem som ikke er relevante, men savner det som mangler.
+
+## Antall personer
+- Hendelser som rammer hele området eller krever evakuering eller tømming (f.eks. brann, uvær, bombetrussel, strømbrudd eller trengsel ved utgangene) skal alltid vurderes ut fra det totale antallet personer på området: hele publikum samtidig, pluss utøvere, artister, mannskap og frivillige.
+- Grupper i publikum (f.eks. bortesupportere, en fangruppe eller en skoleklasse) vurderes i tillegg for hendelser som gjelder dem, men aldri i stedet for totalen.
 
 ## Naturfarer
 - Alle naturfarer som researchen finner for stedet, skal vurderes som egne uønskede hendelser, også når de er sjeldne, så lenge de kan ventes minst én gang per 50 år (gjentaksintervall på 50 år eller kortere). Det gjelder blant annet flom i elv eller innsjø, overvann ved kraftig nedbør, snøsmelting og isgang, skred (kvikkleire, jord, stein og snø), stormflo, storm og ekstremvær, lyn og skogbrann.
