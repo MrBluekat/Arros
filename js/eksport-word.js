@@ -214,7 +214,7 @@
     if (san && san.total !== undefined) {
       const an = san.anbefaling || {};
       inn.push(h1("Sanitetsberedskap"));
-      inn.push(liten(`Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Totalt ${san.total} poeng.`));
+      inn.push(liten(`Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Totalt ${san.total} poeng. Beregningen gjelder bare publikum. Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg.`));
       inn.push(tabell([hode(["Førstehjelpere / sanitet", "Ambulanser", "Leger", "Sykepleiere"]),
         new TableRow({ cantSplit: true, children: [an.forstehjelpere, an.ambulanser, an.leger, an.sykepleiere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
       const v = san.kundevalg;

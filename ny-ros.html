@@ -446,13 +446,14 @@
         <div class="sanitet">
           <div class="sanitet-head">
             <div><div class="small mono">SANITETSBEREDSKAP · DSB VEILEDER, VEDLEGG 2</div>
-              <h3>Veilederen anbefaler for dette arrangementet</h3></div>
+              <h3>Veilederen anbefaler for publikum</h3></div>
             <div class="sanitet-score"><span class="mono" id="san-total">${sanitet.total}</span><span class="small">poeng</span></div>
           </div>
           <div class="sanitet-tall">
             ${tall("san-a-fh", a.forstehjelpere, "førstehjelpere / sanitet")}${tall("san-a-amb", a.ambulanser, "ambulanser")}
             ${tall("san-a-lege", a.leger, "leger")}${tall("san-a-spl", a.sykepleiere, "sykepleiere")}
           </div>
+          <p class="small sanitet-publikum"><strong>Beregningen gjelder bare publikum. Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg.</strong></p>
           <p class="small ${a.egen_enhet ? "" : "hidden"}" id="san-egen">Veilederen anbefaler egen sanitetsenhet og ekstra utstyr.</p>
           ${(SAN_M => SAN_M.length ? `<ul class="small sanitet-merk">${SAN_M.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "")(sanitet.merknader || [])}
           <details class="sanitet-detaljer"><summary>Se og juster utregningen</summary>

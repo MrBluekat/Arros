@@ -245,7 +245,7 @@
 
     ${row.sanitet?.total !== undefined ? `<section>
       <h2><span class="mono">${nr()}</span>Sanitetsberedskap</h2>
-      <p class="small">Beregnet etter DSB-veilederen, vedlegg 2, bilag B.</p>
+      <p class="small">Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Beregningen gjelder bare publikum. Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg.</p>
       ${sanitetHtml(row.sanitet)}
     </section>` : ""}
 
