@@ -91,28 +91,6 @@
     </div>
   </main>
 
-  <dialog id="terms-dialog" class="wide" aria-labelledby="terms-title">
-    <div class="panel-body">
-      <h2 id="terms-title">Før du lager en ROS-analyse</h2>
-      <p class="muted" style="margin:0 0 0.8rem">Arros er et verktøy som gjør grovarbeidet. Det er ikke en erstatning for faglig vurdering.</p>
-      <ul class="terms-list">
-        <li>Arros henter inn og strukturerer informasjon, foreslår uønskede hendelser og setter opp risikomatrise og tabeller over tiltak.</li>
-        <li>Forslagene kan være ufullstendige eller feil. Arros kjenner ikke stedet, publikummet eller lokale forhold slik du gjør. Det oppfordres alltid til befaring av ukjent arrangementssted.</li>
-        <li>Alle vurderinger av sannsynlighet, konsekvens og tiltak må gjennomgås og godkjennes av mennesker med kjennskap til arrangementet.</li>
-        <li>Arros kan ikke brukes ukritisk. Ansvaret for sikkerheten ligger alltid hos arrangøren.</li>
-      </ul>
-      <label class="samtykke">
-        <input type="checkbox" id="terms-angrerett">
-        <span>Jeg samtykker til at analysen leveres med en gang den startes. Kjøper jeg som privatperson, bekrefter jeg at angreretten faller bort når analysen er startet (<a href="vilkar.html#angrerett" target="_blank">vilkårene punkt 5</a>).</span>
-      </label>
-      <div class="row" style="justify-content:flex-end">
-        <button type="button" id="terms-cancel">Avbryt</button>
-        <button type="button" class="primary" id="terms-accept" disabled>Jeg forstår</button>
-      </div>
-      <div id="terms-error" class="error-text" style="text-align:right"></div>
-    </div>
-  </dialog>
-
   <dialog id="pw-dialog" aria-labelledby="pw-tittel">
     <form class="panel-body" id="pw-form" novalidate>
       <h2 id="pw-tittel">Endre passord</h2>
@@ -179,6 +157,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/ansvar.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -245,40 +224,16 @@
     $("logout-btn").onclick = () => Auth.logout();
 
     // Ny ROS: steg 1 er bekreftelse og samtykke, steg 2 er betaling hvis brukeren ikke har en analyse til gode.
-    const DISCLAIMER_VERSION = "2026-12-07.2";
-    // Samtykke til umiddelbar levering og bortfall av angrerett (angrerettloven § 22 n). Lagres sammen med bekreftelsen.
-    const ANGRERETT_VERSION = "2026-12-11.1";
-    const termsDlg = $("terms-dialog");
+    // Bekreftelsen ligger i js/ansvar.js (brukes også i steg 1 når bekreftelsen har gått ut på tid).
+    const DISCLAIMER_VERSION = Ansvar.DISCLAIMER_VERSION;
     const dlg = $("pay-dialog");
-    document.querySelectorAll("[data-new-ros]").forEach((b) => b.addEventListener("click", () => {
-      $("terms-error").textContent = "";
-      $("terms-angrerett").checked = false;
-      $("terms-accept").disabled = true;
-      termsDlg.showModal();
-    }));
-    $("terms-cancel").onclick = () => termsDlg.close();
-    $("terms-angrerett").onchange = (e) => { $("terms-accept").disabled = !e.target.checked; };
-    $("terms-accept").onclick = async () => {
-      const btn = $("terms-accept");
-      btn.disabled = true;
-      // Lagres som dokumentasjon på at brukeren har bekreftet (versjon + tidspunkt satt av serveren).
-      if (!$("terms-angrerett").checked) return;
-      const { error } = await sb.from("disclaimer_acceptances").insert([
-        { version: DISCLAIMER_VERSION, context: "ny_ros" },
-        { version: ANGRERETT_VERSION, context: "angrerett" },
-      ]);
-      btn.disabled = false;
-      if (error) {
-        console.warn("Kunne ikke lagre bekreftelse", error);
-        $("terms-error").textContent = "Kunne ikke lagre bekreftelsen. Prøv igjen.";
-        return;
-      }
-      termsDlg.close();
+    document.querySelectorAll("[data-new-ros]").forEach((b) => b.addEventListener("click", async () => {
+      if (!(await Ansvar.apne())) return;
       // Admin eller kjøpt kreditt -> rett til veiviseren. Ellers betaling.
       const prof = Auth.profile;
       if (prof && (prof.role === "admin" || prof.ros_credits > 0)) { location.href = "ny-ros.html"; return; }
       apneBetaling(true);
-    };
+    }));
     $("pay-close").onclick = () => dlg.close();
 
     // ---------- Betaling ----------
@@ -469,7 +424,7 @@
         btn.textContent = "Slett kontoen"; btn.disabled = false;
       }
     };
-    [termsDlg, dlg, slettDlg, pwDlg].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+    [dlg, slettDlg, pwDlg].forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
     // Logget ut i en annen fane? Send til innlogging.
     sb.auth.onAuthStateChange((event) => {

@@ -224,6 +224,7 @@
   <script src="js/sted-sok.js"></script>
   <script src="js/sanitet-skjema.js"></script>
   <script src="js/send-bekreft.js"></script>
+  <script src="js/ansvar.js"></script>
   <script src="js/idrett.js"></script>
   <script src="js/lop.js"></script>
   <script src="js/elementer.js"></script>
@@ -369,18 +370,26 @@
       if (!miljo) return (err.textContent = "Velg innendørs, utendørs eller under tak.");
       if (!g.dato_fra) return (err.textContent = "Velg dato.");
       if (g.dato_til < g.dato_fra) return (err.textContent = "Til-datoen kan ikke være før fra-datoen.");
+      // Har bekreftelsen gått ut på tid, fornyes den her uten å forlate siden. Det som er fylt inn, beholdes.
+      if (!(await Ansvar.sikre())) return (err.textContent = "Du må bekrefte ansvarsfraskrivelsen for å starte analysen.");
       if (!(await bekreftSending("Dataene du har fylt inn sendes til AI. Analysen startes da, og én analyse trekkes fra de du har til gode."))) return;
 
       const btn = $("btn-1"); btn.disabled = true; btn.textContent = "Starter …";
       try {
-        const res = await Auth.ros("opprett", { grunnlag: g });
+        let res;
+        try { res = await Auth.ros("opprett", { grunnlag: g }); }
+        catch (ex) {
+          // Gikk bekreftelsen ut akkurat nå: be om den på nytt og prøv én gang til.
+          if (ex.status !== 403 || !(await Ansvar.apne({ utlopt: true }))) throw ex;
+          res = await Auth.ros("opprett", { grunnlag: g });
+        }
         analysisId = res.id;
         history.replaceState(null, "", "?id=" + analysisId);
         $("rl-arr").textContent = arrTittel(arrtype);
         show(2);
         startResearch();
       } catch (ex) {
-        err.innerHTML = esc(ex.message) + (ex.status === 403 || ex.status === 402 ? ' <a href="panel.html">Til kontrollpanelet</a>' : "");
+        err.innerHTML = esc(ex.message) + (ex.status === 402 ? ' <a href="panel.html">Til kontrollpanelet</a>' : "");
       } finally { btn.disabled = false; btn.textContent = "Neste"; }
     });
 
