@@ -269,7 +269,18 @@ async function research(opts: { context: string; prompt: string; maxSearches: nu
   };
 }
 
-function addUsage(prev: any, u: Usage) {
+// Summerer forbruket for hele analysen, og per steg i usage.steg (så det går an å se hvor kostnaden ligger).
+function addUsage(prev: any, u: Usage & { _steg?: string }, steg?: string) {
+  const navn = u?._steg ?? steg;
+  const st = { ...(prev?.steg ?? {}) };
+  if (navn) {
+    const g = st[navn] ?? { kall: 0, inn: 0, ut: 0, cache_skriv: 0, cache_les: 0, sok: 0, usd: 0 };
+    const d = { inn: u.input_tokens ?? 0, ut: u.output_tokens ?? 0, cache_skriv: u.cache_creation_input_tokens ?? 0,
+      cache_les: u.cache_read_input_tokens ?? 0, sok: u.server_tool_use?.web_search_requests ?? 0 };
+    const usd = (d.inn * PRICE.in + d.ut * PRICE.out + d.cache_skriv * PRICE.cw + d.cache_les * PRICE.cr) / 1e6 + d.sok * PRICE.search;
+    st[navn] = { kall: g.kall + 1, inn: g.inn + d.inn, ut: g.ut + d.ut, cache_skriv: g.cache_skriv + d.cache_skriv,
+      cache_les: g.cache_les + d.cache_les, sok: g.sok + d.sok, usd: Math.round((g.usd + usd) * 10000) / 10000 };
+  }
   const p = {
     input_tokens: (prev?.input_tokens ?? 0) + (u.input_tokens ?? 0),
     output_tokens: (prev?.output_tokens ?? 0) + (u.output_tokens ?? 0),
@@ -280,7 +291,7 @@ function addUsage(prev: any, u: Usage) {
   };
   const usd = (p.input_tokens * PRICE.in + p.output_tokens * PRICE.out +
     p.cache_write_tokens * PRICE.cw + p.cache_read_tokens * PRICE.cr) / 1e6 + p.web_searches * PRICE.search;
-  return { ...p, cost_usd: Math.round(usd * 10000) / 10000 };
+  return { ...p, cost_usd: Math.round(usd * 10000) / 10000, ...(Object.keys(st).length ? { steg: st } : {}) };
 }
 
 // Dollarkurs fra Norges Bank (siste offisielle dagskurs), mellomlagret i 6 timer.
@@ -624,7 +635,8 @@ async function researchSteg(userId: string, body: any) {
   const kjor = async (k: string) => {
     const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement")) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
-    return { ...r, tekst: v.tekst, usages: v.usage ? [...r.usages, v.usage] : r.usages };
+    const merket = r.usages.map((u) => ({ ...u, _steg: `research_${k}` }));
+    return { ...r, tekst: v.tekst, usages: v.usage ? [...merket, { ...v.usage, _steg: "vask" }] : merket };
   };
   let usage = row.usage ?? {};
   const svar = await Promise.allSettled(keys.map(kjor));
@@ -634,7 +646,7 @@ async function researchSteg(userId: string, body: any) {
   for (const i of feilet) {
     const g: any = (svar[i] as PromiseRejectedResult).reason;
     console.error("Research feilet, prøver igjen", keys[i], melding(g));
-    (g?.usages ?? []).forEach((u: Usage) => (usage = addUsage(usage, u)));
+    (g?.usages ?? []).forEach((u: Usage) => (usage = addUsage(usage, u, "research")));
   }
   const nye = await Promise.allSettled(feilet.map((i) => kjor(keys[i])));
   nye.forEach((ny, j) => {
@@ -642,7 +654,7 @@ async function researchSteg(userId: string, body: any) {
     if (ny.status === "rejected") {
       const g: any = ny.reason;
       console.error("Research feilet igjen", keys[i], melding(g));
-      (g?.usages ?? []).forEach((u: Usage) => (usage = addUsage(usage, u)));
+      (g?.usages ?? []).forEach((u: Usage) => (usage = addUsage(usage, u, "research")));
     }
     svar[i] = ny;
   });
@@ -737,8 +749,8 @@ async function detaljer(userId: string, body: any) {
     } : {}),
   };
   const sanitet = beregn(p.input.sanitetsfaktorer, row.event.publikum, row.event.dato_fra);
-  let usage = addUsage(row.usage, q.usage);
-  usage = addUsage(usage, p.usage);
+  let usage = addUsage(row.usage, q.usage, "sporsmal");
+  usage = addUsage(usage, p.usage, "profiler");
   await save(row.id, { questions, profiler, sanitet, status: "sporsmal", usage });
   return { status: "sporsmal", questions, sanitet };
 }
@@ -796,11 +808,11 @@ async function analyser(userId: string, body: any) {
   })));
 
   let usage = row.usage;
-  if (forvarming) usage = addUsage(usage, forvarming);
+  if (forvarming) usage = addUsage(usage, forvarming, "hendelser_forvarming");
   const omrader = new Set<string>();
   const alle: any[] = [];
   svar.forEach((s, gi) => {
-    usage = addUsage(usage, s.usage);
+    usage = addUsage(usage, s.usage, "hendelser");
     (s.input.omrader ?? []).forEach((o: unknown) => str(o, 100) && omrader.add(str(o, 100)));
     for (const h of s.input.hendelser ?? []) alle.push({ ...h, _g: gi });
   });
@@ -831,7 +843,7 @@ async function analyser(userId: string, body: any) {
       maxTokens: 2000,
       cache: false,
     });
-    usage = addUsage(usage, d.usage);
+    usage = addUsage(usage, d.usage, "duplikater");
     const fjern = new Set<number>();
     for (const g of d.input.duplikater ?? []) {
       const behold = Math.round(num(g?.behold));
@@ -881,10 +893,10 @@ async function tiltak(userId: string, body: any) {
   })));
 
   let usage = row.usage;
-  if (forvarming) usage = addUsage(usage, forvarming);
+  if (forvarming) usage = addUsage(usage, forvarming, "tiltak_forvarming");
   const map = new Map<number, any>();
   for (const s of svar) {
-    usage = addUsage(usage, s.usage);
+    usage = addUsage(usage, s.usage, "tiltak");
     for (const v of s.input.vurderinger ?? []) map.set(Math.round(num(v.nr)), v);
   }
   const rens = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) }))
@@ -938,7 +950,7 @@ async function oppsummer(userId: string, body: any) {
     neste_steg: arr(input.neste_steg),
     generert: new Date().toISOString(),
   };
-  await save(row.id, { result: { ...row.result, ...oppsummering }, status: "ferdig", usage: addUsage(row.usage, usage) });
+  await save(row.id, { result: { ...row.result, ...oppsummering }, status: "ferdig", usage: addUsage(row.usage, usage, "oppsummering") });
   return { status: "ferdig" };
 }
 
@@ -1072,7 +1084,7 @@ async function aiHendelse(userId: string, body: any) {
   const { data: rest, error } = await admin.rpc("bruk_ai_kreditt", { p_id: row.id, p_ore: kost });
   if (error) console.error("Kunne ikke trekke kreditt", error);
   let usage = row.usage;
-  for (const u of usages) usage = addUsage(usage, u);
+  for (const u of usages) usage = addUsage(usage, u, "ny_hendelse");
   await save(row.id, { usage });
 
   const x = v.input;
