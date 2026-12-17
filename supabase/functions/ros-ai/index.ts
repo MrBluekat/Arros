@@ -220,6 +220,12 @@ async function vask(context: string, tema: string, tekst: string) {
   }
 }
 
+// Et svar som stoppet midt i et søk kan slutte med et søk uten resultat. Det kan ikke sendes tilbake, så det fjernes.
+function utenAapneSok(content: any[]) {
+  const ferdige = new Set((content ?? []).filter((c: any) => c.type === "web_search_tool_result").map((c: any) => c.tool_use_id));
+  return (content ?? []).filter((c: any) => c.type !== "server_tool_use" || ferdige.has(c.id));
+}
+
 // Research med nettsøk. Returnerer tekst + kilder.
 async function research(opts: { context: string; prompt: string; maxSearches: number }) {
   const messages: any[] = [{ role: "user", content: opts.prompt }];
@@ -227,12 +233,14 @@ async function research(opts: { context: string; prompt: string; maxSearches: nu
   const texts: string[] = [];
   const kilder = new Map<string, string>();
   let siste: any = null;
+  // Verktøylisten må være helt lik i alle kall i samme samtale, ellers avvises fortsettelsen (tenkeblokkene er knyttet til den).
+  const verktoy = [{ type: "web_search_20250305", name: "web_search", max_uses: opts.maxSearches, user_location: { type: "approximate", country: "NO", timezone: "Europe/Oslo" } }];
   for (let round = 0; round < 4; round++) {
     const data = await anthropic({
       model: MODEL,
-      max_tokens: 2500,
+      max_tokens: 6000,
       system: systemBlocks(opts.context),
-      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: opts.maxSearches, user_location: { type: "approximate", country: "NO", timezone: "Europe/Oslo" } }],
+      tools: verktoy,
       messages,
     });
     usages.push(data.usage);
@@ -252,10 +260,10 @@ async function research(opts: { context: string; prompt: string; maxSearches: nu
     console.warn("Nettsøk uten tekst, ber om oppsummering", JSON.stringify({ stop_reason: siste.stop_reason }));
     const data = await anthropic({
       model: MODEL,
-      max_tokens: 2500,
+      max_tokens: 4000,
       system: systemBlocks(opts.context),
-      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 1, user_location: { type: "approximate", country: "NO", timezone: "Europe/Oslo" } }],
-      messages: [...messages, { role: "assistant", content: siste.content },
+      tools: verktoy,
+      messages: [...messages, { role: "assistant", content: utenAapneSok(siste.content) },
         { role: "user", content: "Skriv nå oppsummeringen ut fra det du allerede har funnet. Ikke søk mer." }],
     });
     usages.push(data.usage);
