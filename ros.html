@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121707">
+<link rel="stylesheet" href="css/style.css?v=2026121708">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -81,7 +81,7 @@
   <dialog id="endre-svar" class="wide" aria-labelledby="es-tittel">
     <form method="dialog" class="panel-body" novalidate>
       <h2 id="es-tittel">Endre svar på oppfølgingsspørsmål</h2>
-      <p class="small muted" style="margin-top:0">Endre svarene som ikke stemmer lenger. AI-en oppdaterer bare hendelsene som påvirkes. Hendelser du har redigert selv, endres ikke.</p>
+      <p class="small muted" style="margin-top:0">Endre svarene som ikke stemmer lenger. AI-en oppdaterer bare hendelsene som påvirkes. Hendelser du har redigert selv, endres ikke. Sammendraget og saniteten oppdateres ikke, men kan redigeres for hånd.</p>
       <div id="es-liste"></div>
       <p class="small muted" id="es-kreditt" style="margin:0.6rem 0 0"></p>
       <p class="small" id="es-status" hidden></p>
@@ -249,6 +249,35 @@
           boks.innerHTML = `<div class="t-profil">${Object.keys(obj).filter((k) => k !== tittelfelt).map((k) =>
             `<div class="field"><label for="tp-${k}">${RosRender.NAVN[k] || k}</label><textarea id="tp-${k}" data-nokkel="${k}" maxlength="500" rows="2"></textarea></div>`).join("")}</div>`;
           boks.querySelectorAll("[data-nokkel]").forEach((el) => { el.value = obj[el.dataset.nokkel] || ""; });
+        } else if (felt === "deltakersanitet") {
+          // Saniteten for deltakerne (løp, ritt og renn) kan endres for hånd. AI-ens første versjon kan hentes tilbake.
+          const ds = row.profiler.deltakersanitet;
+          $t("t-tittel").textContent = "Rediger sanitet for deltakerne";
+          $t("t-hjelp").textContent = "Endringene lagres i analysen. Hendelsene og tiltakene regnes ikke ut på nytt.";
+          const tall = (k, n) => `<div class="field"><label for="td-${k}">${n}</label><input id="td-${k}" data-ds="${k}" type="number" min="0" max="500" inputmode="numeric"></div>`;
+          boks.innerHTML = `<div class="t-profil">
+            ${tall("forstehjelpere", "Førstehjelpere")}${tall("sykepleiere", "Sykepleiere")}${tall("leger", "Leger")}${tall("ambulanser", "Ambulanser")}${tall("hjertestartere", "Hjertestartere")}
+            <div class="field"><label for="td-mobile_enheter">Mobile enheter</label><input id="td-mobile_enheter" data-ds="mobile_enheter" maxlength="300"></div>
+            <div class="field"><label for="td-grunnlag">Grunnlag</label><textarea id="td-grunnlag" data-ds="grunnlag" maxlength="600" rows="3"></textarea></div>
+            <div class="field"><label for="td-begrunnelse">Begrunnelse</label><textarea id="td-begrunnelse" data-ds="begrunnelse" maxlength="1000" rows="3"></textarea></div>
+          </div>
+          <div class="field" style="margin-top:0.6rem"><span class="label">Sanitetsposter (sted, bemanning, utstyr)</span><ul class="tiltak-edit ds-poster" id="td-poster"></ul>
+            <button type="button" class="btn ghost" id="td-ny">+ Legg til post</button></div>`;
+          const postRad = (x = {}) => {
+            const li = document.createElement("li");
+            li.innerHTML = `<input data-p="sted" maxlength="120" placeholder="Sted" aria-label="Sted"><input data-p="bemanning" maxlength="200" placeholder="Bemanning" aria-label="Bemanning">` +
+              `<input data-p="utstyr" maxlength="200" placeholder="Utstyr" aria-label="Utstyr"><button type="button" class="fjern" title="Fjern posten" aria-label="Fjern posten">×</button>`;
+            li.querySelectorAll("[data-p]").forEach((el) => { el.value = x[el.dataset.p] || ""; });
+            li.querySelector(".fjern").addEventListener("click", () => li.remove());
+            $t("td-poster").appendChild(li); return li;
+          };
+          const fyll = (d) => {
+            boks.querySelectorAll("[data-ds]").forEach((el) => { el.value = d[el.dataset.ds] ?? ""; });
+            $t("td-poster").innerHTML = ""; (d.poster || []).forEach((x) => postRad(x));
+          };
+          fyll(ds);
+          $t("td-ny").addEventListener("click", () => postRad().querySelector("input").focus());
+          if (ds.ai_original) { $t("t-original").hidden = false; $t("t-original").onclick = () => fyll(ds.ai_original); }
         } else if (felt === "konklusjon") {
           $t("t-tittel").textContent = "Rediger konklusjon";
           $t("t-hjelp").textContent = "Konklusjonen kommer med i eksporten. Lar du feltet stå tomt, brukes standardteksten.";
@@ -302,6 +331,11 @@
         if (f.startsWith("research.")) verdi = $t("t-tekst").value.trim();
         else if (f === "publikumsprofil" || PROFILLISTER[f]) {
           verdi = {}; $t("t-innhold").querySelectorAll("[data-nokkel]").forEach((el) => { verdi[el.dataset.nokkel] = el.value.trim(); });
+        } else if (f === "deltakersanitet") {
+          verdi = {}; $t("t-innhold").querySelectorAll("[data-ds]").forEach((el) => { verdi[el.dataset.ds] = el.type === "number" ? Number(el.value || 0) : el.value.trim(); });
+          verdi.poster = [...$t("td-poster").querySelectorAll("li")].map((li) => Object.fromEntries([...li.querySelectorAll("[data-p]")].map((el) => [el.dataset.p, el.value.trim()])))
+            .filter((x) => x.sted);
+          if (!verdi.poster.length) return ($t("t-feil").textContent = "Legg inn minst én sanitetspost.");
         } else if (f === "konklusjon") {
           verdi = { konklusjon: $t("tk-tekst").value.trim() };
         } else if (f === "sammendrag") {
@@ -487,7 +521,8 @@
           row.answers = res.answers; row.result = res.result;
           row.ai_brukt_ore = (row.ai_kreditt_ore ?? 0) - res.igjen_ore;
           $("endre-svar").close(); tegn();
-          const tekst = res.endret.length ? `Hendelse ${res.endret.join(", ")} er oppdatert.` : "Ingen hendelser ble påvirket av endringene.";
+          const tekst = (res.endret.length ? `Hendelse ${res.endret.join(", ")} er oppdatert.` : "Ingen hendelser ble påvirket av endringene.") +
+            ` Sammendraget${row.profiler?.deltakersanitet ? " og saniteten for deltakerne" : ""} oppdateres ikke automatisk. Sjekk ${row.profiler?.deltakersanitet ? "dem" : "det"} og rediger ved behov.`;
           main.insertAdjacentHTML("afterbegin", `<div class="notice no-print">${esc(tekst)} Brukte ${pst(res.kostnad_ore)} av AI-kapasiteten, ${pst(res.igjen_ore)} igjen.</div>`);
           main.scrollIntoView({ block: "start" });
         } catch (e) { $("es-feil").textContent = e.message || "Oppdateringen feilet."; }

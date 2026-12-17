@@ -824,3 +824,5 @@ button.lenke-knapp[hidden] { display: none; }
   body.eks-uten-rammer table.rt td, body.eks-uten-rammer table.rt th { border-left: none !important; border-right: none !important; }
 }
 .el-opt[hidden] { display: none; }
+.ds-poster input { flex: 1 1 0; }
+@media (max-width: 700px) { .ds-poster li { flex-wrap: wrap; } .ds-poster input { flex: 1 1 100%; } }

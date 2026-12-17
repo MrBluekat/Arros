@@ -188,6 +188,9 @@ export function lopKontekst(l: any): string[] {
     "- Arrangementet foregår langs en trasé. Vurder hendelser både i startområdet, langs løypa, ved matestasjonene og i målområdet, og bruk dem som områder.",
     "- Bruk kategorien «Deltakere og løype» for skade, kollaps og sykdom hos deltakere (også varme, kulde og drukning), deltakere som blir borte eller går feil, " +
       "kollisjoner mellom deltakere, feil i løypemerkingen og deltakere som må tas ut av løypa.",
+    "- Barn som DELTAR i et løp (f.eks. barneløp): alle hendelser for dem, også barn som blir borte i løypa eller ved målgang, hører under «Deltakere og løype». " +
+      "Kategorien «Barn og sårbare grupper» brukes bare for barn og sårbare i PUBLIKUM, f.eks. barn som kommer bort fra foreldrene langs løypa eller i trengselen ved start og mål. " +
+      "Samme scenario skal ikke stå i begge kategoriene.",
     "- Bruk kategorien «Trafikk, adkomst og transport» for veistenging, kryssinger, kjøretøy inn i løypa, publikum som krysser løypa, " +
       "nødetatenes framkommelighet når veier er stengt, og transport av deltakere til og fra start.",
     "- Kategoriene «Utøvere og konkurranse» og «Supportere og rivalisering» brukes ikke.",

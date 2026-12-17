@@ -92,9 +92,9 @@
 
   // Egen sanitetsvurdering for deltakerne (løp, ritt og renn). Ikke en DSB-beregning.
   const DS_MERKNAD = "Dette er en faglig vurdering, ikke en beregning. Den endelige saniteten for deltakerne må ta hensyn til terreng, vær, bebyggelse og avstand til vei langs hele traseen, og den skal samordnes med politiet og helsetjenesten (AMK og kommunen) før arrangementet.";
-  function deltakerSanitetHtml(ds) {
+  function deltakerSanitetHtml(ds, opts = {}) {
     if (!ds) return "";
-    return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Sanitet for deltakerne</span><span class="small">Egen vurdering</span></div>
+    return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Sanitet for deltakerne</span><span class="small">${ds.endret ? "Endret av arrangøren" : "Egen vurdering"} ${redKnapp(opts, "deltakersanitet")}</span></div>
       <div class="panel-body">
         ${ds.grunnlag ? `<p class="small" style="margin-top:0">${esc(ds.grunnlag)}</p>` : ""}
         <div class="sanitet-tall fem">
@@ -286,7 +286,7 @@
         ? "Sanitet for deltakerne er vurdert for seg under. Sanitet for mannskap og frivillige kommer i tillegg."
         : "Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg."}</p>
       ${sanitetHtml(row.sanitet, row.event?.arrtype)}
-      ${deltakerSanitetHtml(row.profiler?.deltakersanitet)}
+      ${deltakerSanitetHtml(row.profiler?.deltakersanitet, opts)}
     </section>` : ""}
 
 

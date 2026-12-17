@@ -1341,6 +1341,20 @@ async function redigerTekst(userId: string, body: any) {
     await save(row.id, { profiler });
     return { profiler };
   }
+  // Sanitet for deltakerne (løp, ritt og renn), redigert for hånd. AI-ens første versjon lagres i ai_original.
+  if (felt === "deltakersanitet") {
+    const gml = row.profiler?.deltakersanitet;
+    if (!gml) throw new HttpError(400, "Analysen har ikke egen sanitet for deltakerne.");
+    const ny = rensDeltakersanitet(v);
+    if (!ny?.poster.length) throw new HttpError(400, "Legg inn minst én sanitetspost.");
+    const { kundevalg, ai_original, endret: _e, ...aiDel } = gml;
+    const original = ai_original ?? aiDel;
+    const likAi = JSON.stringify(rensDeltakersanitet(original)) === JSON.stringify(ny);
+    const ds = { ...ny, ...(kundevalg ? { kundevalg } : {}), ai_original: original, ...(likAi ? {} : { endret: new Date().toISOString() }) };
+    const profiler = { ...row.profiler, deltakersanitet: ds };
+    await save(row.id, { profiler });
+    return { profiler };
+  }
   if (felt === "arrangement") {
     const e = { ...row.event };
     const inn = v ?? {};
