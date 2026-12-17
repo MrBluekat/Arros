@@ -665,6 +665,8 @@ async function detaljer(userId: string, body: any) {
         "eller er det uklart hvor på stedet arrangementet er, skal første spørsmål avklare nøyaktig hvor arrangementet foregår.\n" +
         "- Spør om arrangøren kjenner til hendelser, avlysninger eller avbrudd ved tidligere arrangementer på stedet (f.eks. på grunn av vær), " +
         "med mindre det allerede er oppgitt. Lokal kunnskap finnes ofte ikke på nettet.\n" +
+        "- Hvert spørsmål skal være kort (helst under 20 ord), skrevet i enkelt og naturlig språk, og spørre om ÉN ting. " +
+        "Ikke slå sammen flere steder, tiltak eller forhold i samme spørsmål; still heller to spørsmål. Bruk bare fagord som passer arrangementstypen.\n" +
         "- Bruk ja_nei BARE for rene ja/nei-spørsmål («Er det …», «Finnes det …», «Skal det …»). Spør du om hva, hvilke, " +
         "hvordan eller hvor mye, bruk tekst (eller tall). Ikke kombiner et åpent spørsmål og et ja/nei-spørsmål i samme spørsmål.\n" +
         "- Bruk ja_nei eller valg der det passer. Ikke ta med alternativer som «Vet ikke», «Ukjent», «Ikke avklart» eller " +
