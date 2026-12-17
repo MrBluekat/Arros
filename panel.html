@@ -205,7 +205,7 @@
 
     const STATUS = {
       research: ["Pågår", "accent"], detaljer: ["Venter på deg", "warn"], sporsmal: ["Venter på svar", "warn"], analyserer: ["Pågår", "accent"], tiltak: ["Pågår", "accent"],
-      oppsummerer: ["Pågår", "accent"], ferdig: ["Ferdig", "success"], feil: ["Feil", ""],
+      oppsummerer: ["Pågår", "accent"], kontroll: ["Pågår", "accent"], ferdig: ["Ferdig", "success"], feil: ["Feil", ""],
     };
     const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     async function loadAnalyses() {

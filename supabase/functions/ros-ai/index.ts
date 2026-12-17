@@ -6,6 +6,7 @@
 //   analyser   -> lagrer svar, finner uønskede hendelser UTEN tiltak
 //   tiltak     -> risikoreduserende og konsekvensreduserende tiltak + restrisiko (parallelle bolker)
 //   oppsummer  -> sammendrag, akseptert risikonivå, beredskap
+//   kontroll   -> leser hele analysen opp mot arrangørens opplysninger og retter motsigelser før levering
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -531,6 +532,9 @@ function eventContext(row: any) {
     out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
     for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
   }
+  const mangler = deler.filter(([k]) => r.mangler?.includes(k)).map(([, t]) => t.toLowerCase());
+  if (mangler.length) out.push("", `Researchen om ${mangler.join(", ")} kunne ikke fullføres. Det skal stå under forutsetninger at dette ikke er undersøkt på nettet ` +
+    "og bør sjekkes av arrangøren. Ikke fyll hullet med antakelser.");
   const pp = row.profiler?.publikumsprofil;
   if (pp) {
     out.push("", "## Publikumsprofil (DSB vedlegg 3)");
@@ -657,7 +661,9 @@ async function opprett(userId: string, body: any) {
 
 async function researchSteg(userId: string, body: any) {
   const row = await getRow(str(body.id, 60), userId);
-  if (row.status !== "research") return { status: row.status, research: row.research };
+  // Deler som manglet etter to forsøk, kan kjøres én gang til med et enklere søk (body.mangler), så lenge kunden er i steg 2.
+  const bareMangler = body.mangler === true && row.status === "detaljer" && Array.isArray(row.research?.mangler) && row.research.mangler.length > 0;
+  if (row.status !== "research" && !bareMangler) return { status: row.status, research: row.research };
   const e = row.event;
   const ctx = eventContext(row);
   const idag = new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Oslo" });
@@ -739,13 +745,15 @@ async function researchSteg(userId: string, body: any) {
   const met = await varsel(e);
   if (met) prompts.dato += `\n\n${met}\nTa med varselet i oppsummeringen.`;
 
-  const keys = Object.keys(prompts);
+  const keys = bareMangler ? (row.research.mangler as string[]).filter((k) => k in prompts) : Object.keys(prompts);
   const tema: Record<string, string> = {
     arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : e.arrtype === "Idrettsarrangement" ? "idretten, deltakerne og publikum" : e.arrtype === LOP_TYPE ? "løpet, traseen, deltakerne og publikum" : "arrangementstypen",
     lokasjon: e.arrtype === LOP_TYPE ? "traseen og stedene langs den" : "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
   };
   const kjor = async (k: string) => {
-    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : k === "dato" ? 2 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE)) ? 6 : 4 });
+    const r = await research(bareMangler
+      ? { context: ctx, prompt: prompts[k] + " VIKTIG: Gjør høyst 3 enkle søk på det viktigste, og skriv oppsummeringen kort.", maxSearches: 3 }
+      : { context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : k === "dato" ? 2 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE)) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     const merket = r.usages.map((u) => ({ ...u, _steg: `research_${k}` }));
     return { ...r, tekst: v.tekst, usages: v.usage ? [...merket, { ...v.usage, _steg: "vask" }] : merket };
@@ -753,7 +761,7 @@ async function researchSteg(userId: string, body: any) {
   let usage = row.usage ?? {};
   const svar = await Promise.allSettled(keys.map(kjor));
   // Deler som feilet, logges og prøves én gang til samtidig. Forbruket fra mislykkede forsøk telles med.
-  const feilet = keys.map((_, i) => i).filter((i) => svar[i].status === "rejected");
+  const feilet = bareMangler ? [] : keys.map((_, i) => i).filter((i) => svar[i].status === "rejected");
   const melding = (g: any) => (g instanceof Error ? g.message : String(g));
   for (const i of feilet) {
     const g: any = (svar[i] as PromiseRejectedResult).reason;
@@ -771,7 +779,8 @@ async function researchSteg(userId: string, body: any) {
     svar[i] = ny;
   });
 
-  const resultat: Record<string, unknown> = { tidspunkt: new Date().toISOString() };
+  const resultat: Record<string, unknown> = bareMangler ? { ...row.research } : { tidspunkt: new Date().toISOString() };
+  delete resultat.mangler;
   const feil: string[] = [];
   svar.forEach((s, i) => {
     if (s.status === "fulfilled") {
@@ -779,9 +788,14 @@ async function researchSteg(userId: string, body: any) {
       resultat[keys[i]] = { tekst: s.value.tekst, kilder: s.value.kilder };
     } else feil.push(keys[i]);
   });
-  if (feil.length === keys.length) throw new HttpError(502, "Nettsøket feilet. Prøv igjen om litt.");
-  // Del-feil: fortsett med det vi har, og noter hva som mangler.
+  // Del-feil: fortsett med det vi har, og noter hva som mangler. Nettsiden prøver da én gang til med enklere søk (bareMangler),
+  // og viser kunden en tydelig beskjed hvis noe fortsatt mangler.
   if (feil.length) resultat.mangler = feil;
+  if (bareMangler) {
+    await save(row.id, { research: resultat, usage });
+    return { status: "detaljer", research: resultat, enkel: true };
+  }
+  if (feil.length === keys.length) { await save(row.id, { usage }); throw new HttpError(502, "Nettsøket feilet. Prøv igjen om litt."); }
   await save(row.id, { research: resultat, status: "detaljer", usage });
   return { status: "detaljer", research: resultat };
 }
@@ -915,8 +929,11 @@ async function analyser(userId: string, body: any) {
   await save(row.id, { answers, sanitet: row.sanitet ?? {}, profiler: row.profiler ?? {}, status: "analyserer", error: null });
 
   const ctx = eventContext(row);
+  // Grupper som allerede er ferdige fra et tidligere forsøk (lagret i result._delvis), kjøres ikke på nytt.
+  const delvis: any = row.result?._delvis ?? {};
+  const lagret: Record<string, any> = delvis.grupper ?? {};
   // Deltakersaniteten ble laget før oppfølgingsspørsmålene var besvart. Den oppdateres med svarene, parallelt med hendelsene.
-  const dsOppdatering = erLop ? claude({
+  const dsOppdatering = erLop && !delvis.ds ? claude({
     context: ctx,
     prompt: "Oppdater sanitetsvurderingen for deltakerne (deltakersanitet) ut fra svarene på oppfølgingsspørsmålene, f.eks. nøyaktig start- og målområde, " +
       "tilleggsløp og barneløp, hjertestartere og samband. Behold det som fortsatt stemmer. Bruk stedsnavnene fra svarene. Alle løp skal dekkes, også tilleggsløp " +
@@ -930,7 +947,8 @@ async function analyser(userId: string, body: any) {
   }) : Promise.resolve(null);
   // Hver gruppe får et svarformat som bare tillater gruppens kategorier. Det hindrer at hendelser havner i
   // feil kategori (og at kategorier faller ut), men gjør at gruppene ikke kan dele cache.
-  const svar = await Promise.all(kategoriGrupper(row.event).map((gruppe) => claude({
+  const grupper = kategoriGrupper(row.event);
+  const svar = await Promise.allSettled(grupper.map((gruppe, gi) => lagret[gi] ? Promise.resolve({ input: lagret[gi], usage: null as any }) : claude({
     context: ctx,
     prompt: "Steg 1 av 3: Svartmal og identifiser uønskede hendelser for dette arrangementet (DSB 2.1.5–2.1.7), " +
       `men BARE innenfor disse kategoriene: ${gruppe.join(", ")}.\n` +
@@ -965,12 +983,33 @@ async function analyser(userId: string, body: any) {
       await save(row.id, { profiler: row.profiler });
     }
   }
+  // En gruppe som feiler eller ikke gir noen hendelser, betyr at hele kategorier ville manglet i analysen.
+  // De ferdige gruppene lagres, og steget feiler slik at nettsiden kjører det på nytt. Da kjøres bare gruppene som mangler.
+  const ferdige: Record<string, any> = { ...lagret };
+  const mangler: string[] = [];
+  svar.forEach((s, gi) => {
+    if (s.status === "fulfilled") {
+      if (s.value.usage) usage = addUsage(usage, s.value.usage, "hendelser");
+      if ((s.value.input?.hendelser ?? []).length) ferdige[gi] = s.value.input;
+      else mangler.push(grupper[gi].join(", "));
+    } else {
+      const u = (s.reason as any)?.usages;
+      if (u?.length) usage = addUsage(usage, sumUsage(u), "hendelser");
+      console.error("Hendelsesgruppe feilet", grupper[gi].join(", "), s.reason instanceof Error ? s.reason.message : s.reason);
+      mangler.push(grupper[gi].join(", "));
+    }
+  });
+  if (mangler.length) {
+    console.warn("Grupper mangler, lagrer de ferdige", mangler);
+    await save(row.id, { result: { _delvis: { grupper: ferdige, ds: delvis.ds || !!dsSvar } }, usage });
+    throw new HttpError(502, "Noen deler av analysen ble ikke ferdige. Trykk «Prøv igjen» for å fullføre dem.");
+  }
   const omrader = new Set<string>();
   const alle: any[] = [];
-  svar.forEach((s, gi) => {
-    usage = addUsage(usage, s.usage, "hendelser");
-    (s.input.omrader ?? []).forEach((o: unknown) => str(o, 100) && omrader.add(str(o, 100)));
-    for (const h of s.input.hendelser ?? []) alle.push({ ...h, _g: gi });
+  grupper.forEach((_, gi) => {
+    const input = ferdige[gi];
+    (input.omrader ?? []).forEach((o: unknown) => str(o, 100) && omrader.add(str(o, 100)));
+    for (const h of input.hendelser ?? []) alle.push({ ...h, _g: gi });
   });
   // Sorter etter kategori-rekkefølgen i malen og nummerer på nytt
   const rang = (k: string) => { const i = (KATEGORIER as readonly string[]).indexOf(k); return i < 0 ? 99 : i; };
@@ -1139,9 +1178,127 @@ async function oppsummer(userId: string, body: any) {
     neste_steg: arr(input.neste_steg),
     generert: new Date().toISOString(),
   };
-  const ferdig = kvalitetssjekk({ ...row.result, ...oppsummering }, row.event, { fr, et });
-  await save(row.id, { result: ferdig, status: "ferdig", usage: addUsage(row.usage, usage, "oppsummering") });
-  return { status: "ferdig" };
+  await save(row.id, { result: { ...row.result, ...oppsummering }, status: "kontroll", usage: addUsage(row.usage, usage, "oppsummering") });
+  return { status: "kontroll" };
+}
+
+// ---------------------------------------------------------------------------
+// Kontroll av sammenheng: ett AI-kall leser hele analysen opp mot det arrangøren har oppgitt og retter motsigelser
+// (tider, steder, antall, navn) og tekst som strider mot andre deler av analysen. S, K og tallene endres ikke.
+// Feiler kontrollen, blir analysen likevel ferdig, og feilen noteres for admin.
+// ---------------------------------------------------------------------------
+const KONTROLL_DELER = ["sammendrag", "akseptert_risikoniva", "forutsetninger", "avgrensninger", "neste_steg", "hendelse"];
+const KONTROLL_FELT = ["tekst", "hendelse", "arsak", "begrunnelse", "kommentar", "risikoreduserende", "konsekvensreduserende"];
+const TOOL_KONTROLL = {
+  name: "kontroll",
+  input_schema: {
+    type: "object",
+    properties: {
+      rettelser: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            del: { type: "string", enum: KONTROLL_DELER },
+            nr: { type: "integer", description: "Hendelsens nr, punktets nr i listen (fra 1), eller 0 for sammendrag og akseptert risikonivå" },
+            felt: { type: "string", enum: KONTROLL_FELT, description: "«tekst» for alt utenom hendelser" },
+            tiltak_nr: { type: "integer", description: "Tiltakets nr i listen (fra 1) når feltet er et tiltak, ellers 0" },
+            ny_tekst: { type: "string", description: "Hele den rettede teksten for feltet, med samme stil og lengde som før" },
+            grunn: { type: "string", description: "Kort: hva var feil, og hva i arrangørens opplysninger eller analysen viser det" },
+          },
+          required: ["del", "nr", "felt", "tiltak_nr", "ny_tekst", "grunn"],
+        },
+      },
+      dubletter: {
+        type: "array",
+        items: { type: "object", properties: { nr: { type: "array", items: { type: "integer" } }, grunn: { type: "string" } }, required: ["nr", "grunn"] },
+      },
+    },
+    required: ["rettelser", "dubletter"],
+  },
+};
+
+async function kontroll(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  if (row.status === "ferdig") return { status: "ferdig" };
+  expectStatus(row, "kontroll");
+  const r = { ...row.result };
+  let hs = [...(r.hendelser ?? [])] as any[];
+  const tl = (xs: any[]) => (xs ?? []).map((t: any, i: number) => `    ${i + 1}. ${t.tiltak}`).join("\n");
+  const analyse = [
+    `Sammendrag: ${r.sammendrag}`, `Akseptert risikonivå: ${r.akseptert_risikoniva}`,
+    ...(["forutsetninger", "avgrensninger", "neste_steg"] as const).map((k) => `${k}:\n${(r[k] ?? []).map((x: string, i: number) => `  ${i + 1}. ${x}`).join("\n")}`),
+    "Hendelser:",
+    ...hs.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}\n  Årsak: ${h.arsak}\n  Begrunnelse: ${h.begrunnelse}\n` +
+      `  Risikoreduserende:\n${tl(h.risikoreduserende)}\n  Konsekvensreduserende:\n${tl(h.konsekvensreduserende)}\n  Kommentar: ${h.kommentar}`),
+  ].join("\n");
+  const logg: any[] = [];
+  const funnEkstra: string[] = [];
+  let usage = row.usage;
+  try {
+    const v = await claude({
+      context: eventContext(row),
+      prompt: "Her er den ferdige ROS-analysen:\n\n" + analyse + "\n\n" +
+        "Kontroller analysen før den leveres til arrangøren. Finn og rett:\n" +
+        "1) Tekst som strider mot det arrangøren har oppgitt: tidspunkter og åpningstider, datoer, steder og navn på steder, antall publikum og deltakere, distanser, og det arrangøren har svart på oppfølgingsspørsmålene.\n" +
+        "2) Tekst som strider mot andre deler av analysen, f.eks. et antall hjertestartere, ambulanser eller sanitetspersonell som ikke stemmer med sanitetsvurderingen, eller et tiltak som motsier et annet.\n" +
+        "3) Tidslogikk som ikke går opp, f.eks. at publikum skal være borte før noe starter når arrangementet varer lenger.\n" +
+        "Skriv hele den rettede teksten for feltet, med samme stil, lengde og regler som før (upersonlig, besluttede tiltak i presens passiv). " +
+        "Ikke endre noe som er riktig, ikke forbedre stil eller ordvalg, ikke legg til nye fakta, og ikke endre tall for sannsynlighet, konsekvens eller antall hendelser i hver sone. " +
+        "Hendelser som beskriver samme scenario, skal ikke rettes, men listes under dubletter. Er alt i orden, svar med tomme lister.",
+      tool: TOOL_KONTROLL,
+      maxTokens: 8000,
+      cache: false,
+    });
+    usage = addUsage(usage, v.usage, "kontroll");
+    for (const x of (v.input.rettelser ?? []).slice(0, 40)) {
+      const del = str(x?.del, 30), felt = str(x?.felt, 30), nr = Math.round(num(x?.nr)), tn = Math.round(num(x?.tiltak_nr));
+      const grunn = str(x?.grunn, 300);
+      if (del === "sammendrag" || del === "akseptert_risikoniva") {
+        const ny = str(x?.ny_tekst, del === "sammendrag" ? 3000 : 1000);
+        if (ny.length < 20 || ny === r[del]) continue;
+        logg.push({ del, grunn, for: r[del] }); r[del] = ny;
+      } else if (["forutsetninger", "avgrensninger", "neste_steg"].includes(del)) {
+        const liste = [...(r[del] ?? [])]; const ny = str(x?.ny_tekst, 800);
+        if (!liste[nr - 1] || ny.length < 5 || ny === liste[nr - 1]) continue;
+        logg.push({ del, nr, grunn, for: liste[nr - 1] }); liste[nr - 1] = ny; r[del] = liste;
+      } else if (del === "hendelse") {
+        const i = hs.findIndex((h) => h.nr === nr);
+        if (i < 0) continue;
+        const h = { ...hs[i] };
+        if (felt === "risikoreduserende" || felt === "konsekvensreduserende") {
+          const liste = [...(h[felt] ?? [])]; const ny = str(x?.ny_tekst, 400);
+          if (!liste[tn - 1] || ny.length < 5 || ny === liste[tn - 1].tiltak) continue;
+          logg.push({ del, nr, felt, tiltak_nr: tn, grunn, for: liste[tn - 1].tiltak });
+          liste[tn - 1] = { ...liste[tn - 1], tiltak: ny }; h[felt] = liste;
+        } else if (["hendelse", "arsak", "begrunnelse", "kommentar"].includes(felt)) {
+          const ny = str(x?.ny_tekst, felt === "hendelse" ? 200 : 600);
+          if (ny.length < 3 || ny === h[felt]) continue;
+          logg.push({ del, nr, felt, grunn, for: h[felt] });
+          h[felt] = felt === "kommentar" ? rettSone(ny, h.sone, h.sone_etter) : ny;
+        } else continue;
+        hs[i] = h;
+      }
+    }
+    for (const d of v.input.dubletter ?? []) {
+      const nrs = (d?.nr ?? []).map((n: unknown) => Math.round(num(n))).filter((n: number) => hs.some((h) => h.nr === n));
+      if (nrs.length > 1) funnEkstra.push(`Kontrollen mener hendelse ${nrs.join(" og ")} kan være samme scenario: ${str(d?.grunn, 200)}`);
+    }
+  } catch (e) {
+    console.warn("Kontroll av sammenheng feilet, leverer uten", e instanceof Error ? e.message : e);
+    const u = (e as any)?.usages;
+    if (u?.length) usage = addUsage(usage, sumUsage(u), "kontroll");
+    funnEkstra.push("Kontrollen av sammenheng feilet, så analysen er levert uten den.");
+  }
+  if (logg.length) console.log("Kontroll rettet", logg.length, "felt");
+  r.hendelser = hs;
+  r.kontroll = { rettelser: logg, tidspunkt: new Date().toISOString() };
+  const tell = (felt: string) => ({ rod: hs.filter((h) => h[felt] === "rød").length, gul: hs.filter((h) => h[felt] === "gul").length, gronn: hs.filter((h) => h[felt] === "grønn").length });
+  const ferdig = kvalitetssjekk(r, row.event, { fr: tell("sone"), et: tell("sone_etter") });
+  if (logg.length) ferdig.kvalitet.funn.push(`Kontrollen rettet ${logg.length} motsigelse${logg.length === 1 ? "" : "r"} før levering.`);
+  ferdig.kvalitet.funn.push(...funnEkstra);
+  await save(row.id, { result: ferdig, status: "ferdig", usage });
+  return { status: "ferdig", rettet: logg.length };
 }
 
 // Manuell redigering av én hendelse i en ferdig analyse (eller tilbakestilling).
@@ -1642,7 +1799,7 @@ Deno.serve(async (req) => {
 
     body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
-      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport,
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, kontroll, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport,
         oppdater_svar: oppdaterSvar, admin_kvalitet: adminKvalitet };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");

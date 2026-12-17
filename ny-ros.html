@@ -211,6 +211,7 @@
           <li><span class="dot"></span><div><strong>Uønskede hendelser uten tiltak</strong><div class="sub">Svartmaling og vurdering av sannsynlighet og konsekvens</div></div></li>
           <li><span class="dot"></span><div><strong>Tiltak og restrisiko</strong><div class="sub">Risikoreduserende og konsekvensreduserende tiltak</div></div></li>
           <li><span class="dot"></span><div><strong>Sammendrag og beredskap</strong><div class="sub">Akseptert risikonivå, beredskap etter DSB kap. 20</div></div></li>
+          <li><span class="dot"></span><div><strong>Kontroll</strong><div class="sub">Analysen sjekkes mot opplysningene dine før den leveres</div></div></li>
         </ul>
         <p class="small" style="margin:1rem 0 0">Du kan la siden stå åpen. Lukker du den, kan du fortsette fra kontrollpanelet.</p>
         <div id="err-4" class="error-text"></div>
@@ -426,11 +427,26 @@
         else if (state === "failed") li.classList.add("failed");
       });
     }
+    // Deler som ikke ble ferdige etter to forsøk, prøves én gang til med enklere søk. Mangler noe fortsatt, får kunden beskjed.
+    function visMangler(research) {
+      const m = research?.mangler ?? [];
+      if (!m.length) return;
+      const navn = m.map((k) => document.querySelector(`#research-list li[data-k="${k}"] strong`)?.textContent.toLowerCase()).filter(Boolean);
+      $("err-research").textContent = `Researchen om ${navn.join(" og ")} ble ikke fullført. Du kan prøve igjen, eller fortsette uten. ` +
+        "Fortsetter du, står det i analysen at dette ikke er undersøkt på nettet.";
+      $("research-retry").classList.remove("hidden");
+    }
     function startResearch() {
       $("err-research").textContent = ""; $("research-retry").classList.add("hidden");
       markResearch("running");
-      researchPromise = Auth.ros("research", { id: analysisId })
-        .then((r) => { markResearch("done", r.research); return true; })
+      researchPromise = Auth.ros("research", { id: analysisId, mangler: true })
+        .then(async (r) => {
+          let res = r.research;
+          if (res?.mangler?.length && !r.enkel) {
+            try { res = (await Auth.ros("research", { id: analysisId, mangler: true })).research; } catch { /* beskjeden under dekker det */ }
+          }
+          markResearch("done", res); visMangler(res); return true;
+        })
         .catch((ex) => {
           markResearch("failed");
           $("err-research").textContent = ex.message;
@@ -709,8 +725,8 @@
     });
 
     // ---------- Steg 4: analyse ----------
-    const STEPS = ["analyser", "tiltak", "oppsummer"];
-    const STATUS_TO_STEP = { analyserer: 0, tiltak: 1, oppsummerer: 2 };
+    const STEPS = ["analyser", "tiltak", "oppsummer", "kontroll"];
+    const STATUS_TO_STEP = { analyserer: 0, tiltak: 1, oppsummerer: 2, kontroll: 3 };
     function mark(i, state) {
       document.querySelectorAll("#analysis-list li").forEach((li, j) => {
         li.classList.remove("running", "done", "failed");
@@ -721,11 +737,15 @@
     async function run(answers, startAt = 0) {
       show(4);
       $("err-4").textContent = ""; $("retry-row").classList.add("hidden");
+      let nyttForsok = false;
       for (let i = startAt; i < STEPS.length; i++) {
         mark(i, "running");
         try {
           await Auth.ros(STEPS[i], i === 0 ? { id: analysisId, answers, sanitet_valg: sanitetValg, sanitet_faktorer: sanitetFaktorer, deltaker_valg: deltakerValg } : { id: analysisId });
+          nyttForsok = false;
         } catch (ex) {
+          // Feil fra AI-en eller serveren prøves én gang til automatisk. Det som ble ferdig første gang, gjenbrukes.
+          if (!nyttForsok && (!ex.status || ex.status >= 500)) { nyttForsok = true; i--; continue; }
           mark(i, "failed");
           $("err-4").textContent = ex.message;
           $("retry-row").classList.remove("hidden");
@@ -733,7 +753,7 @@
           return;
         }
       }
-      mark(3);
+      mark(STEPS.length);
       location.replace("ros.html?id=" + encodeURIComponent(analysisId));
     }
 
@@ -756,7 +776,7 @@
             if (row.event?.publikum) $("f-pub").value = row.event.publikum;
           }
           if (row.status === "research") { show(2); startResearch(); }
-          else if (row.status === "detaljer") { show(2); markResearch("done", row.research); researchPromise = Promise.resolve(true); }
+          else if (row.status === "detaljer") { show(2); markResearch("done", row.research); visMangler(row.research); researchPromise = Promise.resolve(true); }
           else if (row.status === "sporsmal") { renderSanitet(row.sanitet, row.sanitet?.kundevalg); renderDeltaker(row.profiler?.deltakersanitet); renderQuestions(row.questions, row.answers || {}); show(3); }
           else run(row.answers || {}, STATUS_TO_STEP[row.status] ?? 0);
         }
