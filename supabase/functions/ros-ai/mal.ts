@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-17.1";
+export const TEMPLATE_VERSION = "2026-12-17.2";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -111,7 +111,7 @@ ${DSB_KAPITLER}
 ## Brann og brannvern
 - Brannsikkerhet og brannvern skal alltid vurderes grundig og står først i analysen.
 - Del brannrisikoen i konkrete scenarier etter hvor og hvordan brannen kan oppstå, ikke én samlet «brann»-hendelse. Eksempler: brann i scenekonstruksjon eller scenetak, brann i publikumstribune, brann i telt eller overdekning, brann i kjøretøy eller på parkering, brann i aggregat eller drivstofflager, brann eller eksplosjon i gass til matsalg, brann i barer eller matboder, brann i backstage eller garderobe, brann forårsaket av pyroteknikk eller spesialeffekter, brann i el-anlegg og kabler, brann i avfall, brann i camping og bål, og brann i bygning eller lokale.
-- Ta med brannvern som egne hendelser der det passer, f.eks. sperrede eller utilstrekkelige rømningsveier, manglende adkomst for brannvesenet, og at slokkeutstyr eller branninstruks ikke er på plass.
+- Ta med brannvern som egne hendelser der det passer, f.eks. sperrede rømningsveier, manglende adkomst for brannvesenet, manglende slokkeutstyr, og mannskap som ikke kjenner branninstruksen.
 - Tiltakene skal være konkrete: slokkeutstyr og plassering, brannvakter, avstand mellom boder og gass, oppbevaring av drivstoff, varsling og evakuering, og samarbeid med brannvesenet (DSB kap. 7, 13, 14 og 20).
 
 ## HMS under opprigg, avvikling og nedrigg
@@ -150,6 +150,8 @@ ${FASER.join(", ")}.
 
 ## Stil og kvalitet
 - Skriv på norsk bokmål, kort, presist og faglig. Ingen markdown i feltene.
+- Skriv enkle setninger med vanlig ordstilling. Unngå kjeder av «eller» («A eller B ikke tilgjengelig eller ukjent for C»). Gjelder det flere ting, bruk komma, eller del i to.
+- Navnet på en uønsket hendelse skal være kort (helst under 8 ord) og beskrive ett scenario, f.eks. «Brann i scenekonstruksjon», «Manglende slokkeutstyr ved brannstart» eller «Påsatt brann i tribune».
 - Teksten går rett inn i arrangørens ROS-rapport. Skriv upersonlig og saklig, som i en fagrapport. Bruk aldri «jeg», «vi», «meg» eller «oss», og nevn aldri Arros, AI, kunstig intelligens, språkmodell eller at noe er generert. Skriv for eksempel «Det er hentet inn» i stedet for «Jeg har hentet inn», og «Det ble ikke funnet dokumentasjon» i stedet for «Jeg finner ikke informasjon».
 - Ikke skriv at analysen er et utkast eller må gjennomgås og godkjennes av mennesker. Det er dekket av metodekapittelet i rapporten.
 - Bruk norsk bransjeterminologi: «scenebarrikader» (ikke «frontsperre»), og «scenegrav» om området mellom scenebarrikadene og scenen (ikke «fotogrøft» eller «fotgrøft»). Stans av konserten eller showet etter et felles signal heter «showstop», også på norsk (ikke «stoppsignal», «felles stoppsignal» eller «konsertstopp»), f.eks. «Showstop-prosedyren gjennomgås med artistene og deres team». Disse ordene brukes bare der det faktisk er en scene. På idrettsarrangementer brukes ord som bane, tribune, bortefelt, sperring mot banen og spillertunnel.
@@ -212,7 +214,7 @@ export const TOOL_HENDELSER = {
           properties: {
             nr: { type: "integer" },
             kategori: { type: "string", enum: [...KATEGORIER] },
-            hendelse: { type: "string", description: "Kort navn på den uønskede hendelsen" },
+            hendelse: { type: "string", description: "Kort og enkelt navn på ett scenario, helst under 8 ord, uten kjeder av «eller»" },
             arsak: { type: "string", description: "Mulige årsaker, kort" },
             fase: { type: "string", enum: FASER },
             omrade: { type: "string" },
