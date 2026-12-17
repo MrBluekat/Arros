@@ -681,6 +681,7 @@ async function detaljer(userId: string, body: any) {
   await save(row.id, { event: row.event, error: null });
   const ctx = eventContext(row);
   const idrett = row.event.arrtype === "Idrettsarrangement" ? undertype(row.event.idrett?.undertype) : null;
+  const besvart = (row.event.idrett?.ekstra ?? []).map((f: any) => `«${f.navn}» (svar: ${f.verdi})`);
 
   const [q, p] = await Promise.all([
     claude({
@@ -691,6 +692,7 @@ async function detaljer(userId: string, body: any) {
         "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
         "sikkerhetsorganisasjon eller beskrivelsen. For idrettsarrangement gjelder det også undertype, idrett, antall utøvere, nivå, " +
         "program og de ekstra feltene under «Mal for idrettsarrangement». Spør bare om detaljer som faktisk mangler.\n" +
+        (besvart.length ? `- Disse er allerede besvart, og det skal ikke spørres om dem igjen, heller ikke med andre ord: ${besvart.join("; ")}.\n` : "") +
         "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
         "- Tyder researchen på at adressen hører til et bygg eller et annet sted enn der arrangementet foregår (f.eks. en hall når arrangementet er utendørs), " +
         "eller er det uklart hvor på stedet arrangementet er, skal første spørsmål avklare nøyaktig hvor arrangementet foregår.\n" +
@@ -721,7 +723,7 @@ async function detaljer(userId: string, body: any) {
         "rusmidler og berusningsgrad skal fylles ut med et konkret anslag (f.eks. «Anslag: 30–55 år, tyngdepunkt rundt 40») ut fra " +
         "sjanger eller idrett, artistenes eller lagenes fanbase, målgruppen arrangøren oppga og lignende arrangementer. Skriv aldri at demografien er ukjent " +
         "eller ikke dokumentert. «ukjent» kan bare brukes på nivåfelt i artist-, lag- og deltakerprofilen der det ikke finnes noe grunnlag. " +
-        (idrett ? `For faktor A gjelder: ${idrett.faktorA}. ` : "") +
+        (idrett ? `For faktor A gjelder: ${idrett.faktorA}. Lege eller sanitet for utøverne (f.eks. ringside-lege) regnes ikke med i faktor K eller noen annen faktor. ` : "") +
         "Hold alle tekstfelt korte (maks 1–2 setninger).",
       tool: profilVerktoy(idrett ? idrett.profil : null),
       maxTokens: 12000,
@@ -785,8 +787,8 @@ async function analyser(userId: string, body: any) {
   await save(row.id, { answers, sanitet: row.sanitet ?? {}, status: "analyserer", error: null });
 
   const ctx = eventContext(row);
-  // Alle gruppene bruker samme svarformat (alle kategorier), så de kan dele én cache. Prompten avgrenser kategoriene.
-  const forvarming = await forvarm(ctx, TOOL_HENDELSER);
+  // Hver gruppe får et svarformat som bare tillater gruppens kategorier. Det hindrer at hendelser havner i
+  // feil kategori (og at kategorier faller ut), men gjør at gruppene ikke kan dele cache.
   const svar = await Promise.all(kategoriGrupper(row.event).map((gruppe) => claude({
     context: ctx,
     prompt: "Steg 1 av 3: Svartmal og identifiser uønskede hendelser for dette arrangementet (DSB 2.1.5–2.1.7), " +
@@ -802,13 +804,13 @@ async function analyser(userId: string, body: any) {
       (gruppe.includes("Vær og klima") ? "Hver naturfare som researchen om stedet nevner (flom, overvann, snøsmelting, skred o.l.) skal være en egen hendelse, " +
         "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 6–12. " : "") +
       "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i. " +
-      `Kategori skal alltid være én av disse: ${gruppe.join(", ")}.`,
-    tool: TOOL_HENDELSER,
+      "Dekk alle kategoriene i gruppen som er relevante for arrangementet.",
+    tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe) },
     maxTokens: 12000,
+    cache: false,
   })));
 
   let usage = row.usage;
-  if (forvarming) usage = addUsage(usage, forvarming, "hendelser_forvarming");
   const omrader = new Set<string>();
   const alle: any[] = [];
   svar.forEach((s, gi) => {
@@ -861,6 +863,13 @@ async function analyser(userId: string, body: any) {
   const result = { omrader: [...omrader].slice(0, 15), hendelser: unike };
   await save(row.id, { result, status: "tiltak", usage });
   return { status: "tiltak", antall: unike.length };
+}
+
+// Kopi av hendelsesskjemaet der kategori bare kan være én av gruppens kategorier
+function medKategorier(schema: any, kategorier: string[]) {
+  const c = JSON.parse(JSON.stringify(schema));
+  c.properties.hendelser.items.properties.kategori.enum = kategorier;
+  return c;
 }
 
 async function tiltak(userId: string, body: any) {
@@ -940,7 +949,7 @@ async function oppsummer(userId: string, body: any) {
     maxTokens: 12000,
     cache: false,
   });
-  const arr = (xs: any, max = 400) => (Array.isArray(xs) ? xs : []).map((x: unknown) => str(x, max)).filter(Boolean).slice(0, 15);
+  const arr = (xs: any, max = 800) => (Array.isArray(xs) ? xs : []).map((x: unknown) => str(x, max)).filter(Boolean).slice(0, 15);
   const oppsummering = {
     sammendrag: str(input.sammendrag, 3000),
     akseptert_risikoniva: str(input.akseptert_risikoniva, 1000),

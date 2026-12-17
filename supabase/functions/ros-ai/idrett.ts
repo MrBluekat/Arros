@@ -183,7 +183,8 @@ export function idrettKontekst(i: any): string[] {
       : "- Kategorien «Supportere og rivalisering» brukes ikke.",
     "- Særforbundets regler for arrangement og sikkerhet gjelder i tillegg; nevn dem som forutsetning, uten å gjengi detaljene.",
     "- Tiltak viser til samarbeid med særforbund, politi og eventuelle supporterkontakter der det passer, og til kampverter og verter.",
-    "- Sanitet for utøverne vurderes for seg. Lege eller fysioterapeut for utøverne regnes ikke som sanitet for publikum, og utøverne telles ikke med i publikumstallet.",
+    "- Sanitet for utøverne vurderes for seg. Lege eller fysioterapeut for utøverne (f.eks. ringside-lege) regnes ikke som sanitet for publikum, verken i sanitetsberegningen eller i tiltak for publikum, og utøverne telles ikke med i publikumstallet.",
+    "- Kategorien «Scene og artister» brukes bare når det er scene, konsert eller underholdning med artister. Angrep på utøvere og uvedkommende ved utøvernes garderober hører under «Utøvere og konkurranse».",
     `- Sanitetsberegningen, faktor A (DSB-tabellen har ingen idrettsvalg): ${u.faktorA}.`,
   );
   return linjer;

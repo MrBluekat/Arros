@@ -245,7 +245,8 @@ export const TOOL_PROFILER = {
         type: "object",
         properties: {
           A: { ...faktorValg("A"), description: "Velg nærmeste type. For arrangementer som ikke er musikk: velg den som ligner mest i publikumsatferd, og forklar." },
-          B: faktorValg("B"), C: faktorValg("C"), D: faktorValg("D"), E: faktorValg("E"),
+          B: faktorValg("B"), C: faktorValg("C"), D: faktorValg("D"),
+          E: faktorValg("E", "«God dokumentasjon» krever kjente tall på skader eller pasienter fra tidligere tilsvarende arrangementer. Finnes ikke slike tall, velges «ingen»"),
           G: faktorValg("G", "Den lengste tiden publikum forventes å stå i KØ, f.eks. ved innslipp. Dette er IKKE åpningstid eller varighet " +
             "på arrangementet. Normalt «under4». «over4» eller «over12» bare når det er grunn til å vente kø i mange timer, f.eks. folk som " +
             "står i kø over natten for gode plasser eller ved camping-innsjekk."),
@@ -254,7 +255,7 @@ export const TOOL_PROFILER = {
           K: {
             type: "object",
             properties: {
-              valg: { type: "array", items: { type: "string", enum: RESSURSER_K.map((r) => r.id) }, description: "Behandlingsressurser på stedet. Ta med det som følger av planlagt helsepersonell: lege gir normalt sying, og lege eller sykepleier gir psykologisk førstehjelp. Lett kirurgi, røntgen og gipsing bare hvis arrangøren uttrykkelig har oppgitt det; pasienter som trenger slik behandling, sendes i praksis videre. Tom liste hvis det ikke er planlagt helsepersonell eller slike ressurser." },
+              valg: { type: "array", items: { type: "string", enum: RESSURSER_K.map((r) => r.id) }, description: "Behandlingsressurser på stedet. Bare helsepersonell for publikum teller; lege eller sanitet for utøvere eller artister (f.eks. ringside-lege) regnes ikke med. Ta med det som følger av planlagt helsepersonell for publikum: lege gir normalt sying, og lege eller sykepleier gir psykologisk førstehjelp. Lett kirurgi, røntgen og gipsing bare hvis arrangøren uttrykkelig har oppgitt det; pasienter som trenger slik behandling, sendes i praksis videre. Tom liste hvis det ikke er planlagt helsepersonell eller slike ressurser." },
               begrunnelse: { type: "string" },
             },
             required: ["valg", "begrunnelse"],
