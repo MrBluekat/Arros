@@ -92,11 +92,13 @@ async function anthropic(body: unknown) {
   throw new HttpError(502, "AI-tjenesten svarte ikke som forventet. Prøv igjen om litt.");
 }
 
-const systemBlocks = (context: string) => [
-  // Fast instruks først, så arrangementet – begge caches, så gjentatte steg blir billigere.
+// Fast instruks først, så arrangementet. Caching lønner seg bare når flere kall deler nøyaktig samme
+// start (samme svarformat, instruks og kontekst). Svarformatet er en del av starten, så kall med eget
+// svarformat som bare kjøres én gang, sendes uten cache (skriving til cache koster 1,25 × vanlig input).
+const systemBlocks = (context: string, cache = true) => cache ? [
   { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
   { type: "text", text: context, cache_control: { type: "ephemeral" } },
-];
+] : [{ type: "text", text: SYSTEM }, { type: "text", text: context }];
 
 // JSON-skjema for strukturerte svar: alle objekter lukkes, og tallgrenser fjernes
 // (de håndheves i koden etterpå med clamp15 o.l.).
@@ -118,14 +120,14 @@ function toSchema(node: any): any {
 
 // Strukturert svar via output_config.format (json_schema).
 // Blir svaret for langt, prøves det én gang til med beskjed om å korte ned.
-async function claude(opts: { context: string; prompt: string; tool: any; maxTokens: number }) {
+async function claude(opts: { context: string; prompt: string; tool: any; maxTokens: number; cache?: boolean }) {
   let prompt = opts.prompt;
   const usages: Usage[] = [];
   for (let forsok = 0; forsok < 2; forsok++) {
     const data = await anthropic({
       model: MODEL,
       max_tokens: opts.maxTokens,
-      system: systemBlocks(opts.context),
+      system: systemBlocks(opts.context, opts.cache !== false),
       output_config: { format: { type: "json_schema", schema: toSchema(opts.tool.input_schema) } },
       messages: [{ role: "user", content: prompt }],
     });
@@ -144,6 +146,23 @@ async function claude(opts: { context: string; prompt: string; tool: any; maxTok
     }
   }
   throw new HttpError(502, "AI-en klarte ikke å fullføre dette steget. Trykk «Prøv igjen».");
+}
+
+// Parallelle kall med samme start kan ikke bruke hverandres cache før ett av svarene har startet.
+// Et lite forvarmingskall (1 token svar) skriver cachen én gang, så resten av bolken leser den til 5 % av prisen.
+// Selve kallene er uendret, så kvaliteten påvirkes ikke. Feiler forvarmingen, går bolken som før.
+async function forvarm(context: string, tool: any): Promise<Usage | null> {
+  try {
+    const data = await anthropic({
+      model: MODEL, max_tokens: 1, system: systemBlocks(context),
+      output_config: { format: { type: "json_schema", schema: toSchema(tool.input_schema) } },
+      messages: [{ role: "user", content: "Klargjør." }],
+    });
+    return data.usage ?? null;
+  } catch (e) {
+    console.warn("Forvarming av cache feilet, fortsetter uten", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 function sumUsage(us: Usage[]): Usage {
@@ -673,6 +692,7 @@ async function detaljer(userId: string, body: any) {
         "lignende – «Ukjent» legges til automatisk.",
       tool: TOOL_SPORSMAL,
       maxTokens: 8000,
+      cache: false,
     }),
     claude({
       context: ctx,
@@ -693,6 +713,7 @@ async function detaljer(userId: string, body: any) {
         "Hold alle tekstfelt korte (maks 1–2 setninger).",
       tool: profilVerktoy(idrett ? idrett.profil : null),
       maxTokens: 12000,
+      cache: false,
     }),
   ]);
 
@@ -752,6 +773,8 @@ async function analyser(userId: string, body: any) {
   await save(row.id, { answers, sanitet: row.sanitet ?? {}, status: "analyserer", error: null });
 
   const ctx = eventContext(row);
+  // Alle gruppene bruker samme svarformat (alle kategorier), så de kan dele én cache. Prompten avgrenser kategoriene.
+  const forvarming = await forvarm(ctx, TOOL_HENDELSER);
   const svar = await Promise.all(kategoriGrupper(row.event).map((gruppe) => claude({
     context: ctx,
     prompt: "Steg 1 av 3: Svartmal og identifiser uønskede hendelser for dette arrangementet (DSB 2.1.5–2.1.7), " +
@@ -766,12 +789,14 @@ async function analyser(userId: string, body: any) {
         : "Ta med alle hendelser som er relevante for nettopp dette arrangementet: 6–12 hendelser for disse kategoriene. Det er bedre med litt for mange enn for få. ") +
       (gruppe.includes("Vær og klima") ? "Hver naturfare som researchen om stedet nevner (flom, overvann, snøsmelting, skred o.l.) skal være en egen hendelse, " +
         "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 6–12. " : "") +
-      "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i.",
-    tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe) },
+      "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i. " +
+      `Kategori skal alltid være én av disse: ${gruppe.join(", ")}.`,
+    tool: TOOL_HENDELSER,
     maxTokens: 12000,
   })));
 
   let usage = row.usage;
+  if (forvarming) usage = addUsage(usage, forvarming);
   const omrader = new Set<string>();
   const alle: any[] = [];
   svar.forEach((s, gi) => {
@@ -804,6 +829,7 @@ async function analyser(userId: string, body: any) {
         "er IKKE duplikater, og heller ikke HMS-hendelser i ulike faser. Er det ingen duplikater, svar med tom liste.",
       tool: TOOL_DUPLIKATER,
       maxTokens: 2000,
+      cache: false,
     });
     usage = addUsage(usage, d.usage);
     const fjern = new Set<number>();
@@ -825,13 +851,6 @@ async function analyser(userId: string, body: any) {
   return { status: "tiltak", antall: unike.length };
 }
 
-// Kopi av hendelsesskjemaet der kategori bare kan være én av gruppens kategorier
-function medKategorier(schema: any, kategorier: string[]) {
-  const c = JSON.parse(JSON.stringify(schema));
-  c.properties.hendelser.items.properties.kategori.enum = kategorier;
-  return c;
-}
-
 async function tiltak(userId: string, body: any) {
   const row = await getRow(str(body.id, 60), userId);
   expectStatus(row, "tiltak");
@@ -844,9 +863,11 @@ async function tiltak(userId: string, body: any) {
   const bolker: any[][] = [];
   for (let i = 0; i < hendelser.length; i += storrelse) bolker.push(hendelser.slice(i, i + storrelse));
   const alle = `Alle hendelsene i analysen (for helhet):\n${liste(hendelser)}`;
+  const ctxTiltak = eventContext(row) + "\n\n" + alle;
+  const forvarming = bolker.length > 1 ? await forvarm(ctxTiltak, TOOL_TILTAK) : null;
 
   const svar = await Promise.all(bolker.map((b) => claude({
-    context: eventContext(row) + "\n\n" + alle,
+    context: ctxTiltak,
     prompt: "Steg 2 av 3: Foreslå tiltak og vurder restrisiko for disse hendelsene:\n\n" + liste(b) + "\n\n" +
       "For hver hendelse: 2–4 risikoreduserende tiltak (forebyggende, senker sannsynlighet) og 2–4 konsekvensreduserende " +
       "tiltak (skadebegrensende og beredskap, senker konsekvens). Vis til DSB-kapittel der det passer. " +
@@ -860,6 +881,7 @@ async function tiltak(userId: string, body: any) {
   })));
 
   let usage = row.usage;
+  if (forvarming) usage = addUsage(usage, forvarming);
   const map = new Map<number, any>();
   for (const s of svar) {
     usage = addUsage(usage, s.usage);
@@ -904,6 +926,7 @@ async function oppsummer(userId: string, body: any) {
       "Avslutt med konkrete neste steg for arrangøren.",
     tool: TOOL_OPPSUMMERING,
     maxTokens: 12000,
+    cache: false,
   });
   const arr = (xs: any, max = 400) => (Array.isArray(xs) ? xs : []).map((x: unknown) => str(x, max)).filter(Boolean).slice(0, 15);
   const oppsummering = {
@@ -1039,6 +1062,7 @@ async function aiHendelse(userId: string, body: any) {
       "Velg passende kategori, fase og område. Hold tekstene korte.",
     tool: TOOL_NY_HENDELSE,
     maxTokens: 4000,
+    cache: false,
   });
   usages.push(v.usage);
 
