@@ -411,7 +411,7 @@
       $("n-ai").addEventListener("click", async () => {
         const navn = $("n-hendelse").value.trim();
         if (!navn) return ($("n-feil").textContent = "Skriv hvilken hendelse du vil legge til.");
-        if (!(await bekreftSending("Hendelsen og årsaken du har skrevet sendes til AI sammen med analysen, for vurdering av risiko og tiltak. Kostnaden trekkes fra AI-kreditten for analysen."))) return;
+        if (!(await bekreftSending("Dataene du har fylt inn sendes til AI. Kostnaden trekkes fra AI-kreditten for analysen."))) return;
         const knapper = document.querySelectorAll("#ny-hendelse button"); knapper.forEach((b) => (b.disabled = true));
         $("n-feil").textContent = ""; $("n-status").hidden = false;
         $("n-status").textContent = "AI vurderer hendelsen og søker på nettet ved behov. Dette tar vanligvis 15–40 sekunder …";
