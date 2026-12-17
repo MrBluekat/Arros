@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121702">
+<link rel="stylesheet" href="css/style.css?v=2026121704">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -41,20 +41,17 @@
       <span class="label small muted" style="display:block;margin-bottom:0.3rem">Utseende</span>
       <div class="eksport-valg">
         <div class="field" style="margin:0">
-          <label for="e-font" class="small">Skrifttype</label>
-          <select id="e-font">
-            <option value="Calibri">Calibri</option>
-            <option value="Arial">Arial</option>
-            <option value="Verdana">Verdana</option>
-            <option value="Cambria">Cambria</option>
-            <option value="Georgia">Georgia</option>
-            <option value="Times New Roman">Times New Roman</option>
-          </select>
+          <span class="small" id="e-font-etikett">Skrifttype</span>
+          <!-- Egen nedtrekksmeny, så hvert navn kan vises i sin egen skrift -->
+          <div class="fontvelger">
+            <input type="hidden" id="e-font" value="Calibri">
+            <button type="button" class="fontvelger-knapp" id="e-font-knapp" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="e-font-etikett e-font-knapp"></button>
+            <ul class="fontvelger-liste" id="e-font-liste" role="listbox" aria-labelledby="e-font-etikett" tabindex="-1" hidden></ul>
+          </div>
         </div>
         <label class="eksport-avkryss"><input type="checkbox" id="e-rammer" checked> Rammer rundt bolkene og tabellene</label>
         <label class="eksport-avkryss"><input type="checkbox" id="e-dsb"> Henvisninger til DSB-veilederen ved tiltakene</label>
       </div>
-      <p class="small muted" id="e-font-merk" style="margin:0 0 0.6rem">Skrifttypen vises slik den er installert på maskinen. Mangler den, brukes en lignende skrift.</p>
       <p class="small muted" id="e-versjon" style="margin:0"></p>
       <p class="small" id="e-status" hidden></p>
       <p class="error" id="e-feil" role="alert"></p>
@@ -465,9 +462,35 @@
         "Georgia": "Georgia, 'DejaVu Serif', serif",
         "Times New Roman": "'Times New Roman', Times, 'Liberation Serif', serif",
       };
+      const fontKnapp = $("e-font-knapp"), fontListe = $("e-font-liste");
+      fontListe.innerHTML = Object.entries(FONTER).map(([navn, stakk]) =>
+        `<li role="option" data-font="${navn}" style="font-family:${stakk.replace(/"/g, "&quot;")}">${navn}</li>`).join("");
+      const settFont = (navn) => {
+        $("e-font").value = navn;
+        fontKnapp.textContent = navn; fontKnapp.style.fontFamily = FONTER[navn];
+        fontListe.querySelectorAll("li").forEach((li) => li.setAttribute("aria-selected", String(li.dataset.font === navn)));
+      };
+      const lukkFonter = () => { fontListe.hidden = true; fontKnapp.setAttribute("aria-expanded", "false"); };
+      const apneFonter = () => {
+        fontListe.hidden = false; fontKnapp.setAttribute("aria-expanded", "true");
+        (fontListe.querySelector('[aria-selected="true"]') || fontListe.firstElementChild).classList.add("aktiv");
+        fontListe.focus();
+      };
+      fontKnapp.addEventListener("click", () => (fontListe.hidden ? apneFonter() : lukkFonter()));
+      fontListe.addEventListener("click", (ev) => { const li = ev.target.closest("li"); if (li) { settFont(li.dataset.font); lukkFonter(); fontKnapp.focus(); } });
+      fontListe.addEventListener("keydown", (ev) => {
+        const alle = [...fontListe.children], i = alle.findIndex((li) => li.classList.contains("aktiv"));
+        const flytt = (n) => { alle.forEach((li) => li.classList.remove("aktiv")); alle[(n + alle.length) % alle.length].classList.add("aktiv"); };
+        if (ev.key === "ArrowDown") { ev.preventDefault(); flytt(i + 1); }
+        else if (ev.key === "ArrowUp") { ev.preventDefault(); flytt(i - 1); }
+        else if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); if (alle[i]) settFont(alle[i].dataset.font); lukkFonter(); fontKnapp.focus(); }
+        else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); lukkFonter(); fontKnapp.focus(); }
+      });
+      document.addEventListener("click", (ev) => { if (!ev.target.closest(".fontvelger")) lukkFonter(); });
+      settFont("Calibri");
       try {
         const lagret = JSON.parse(localStorage.getItem("arros-eksportvalg") || "{}");
-        if (FONTER[lagret.font]) $("e-font").value = lagret.font;
+        if (FONTER[lagret.font]) settFont(lagret.font);
         if (typeof lagret.rammer === "boolean") $("e-rammer").checked = lagret.rammer;
       } catch {}
       const eksportValg = () => ({ font: $("e-font").value, rammer: $("e-rammer").checked, dsb: $("e-dsb").checked });
