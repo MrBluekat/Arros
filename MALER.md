@@ -14,8 +14,9 @@ også når svaret er «trenger ingen endring».
 - [ ] Validering i steg 1 for påkrevde felter.
 
 ## Steg 2 – detaljer (`ny-ros.html`)
-- [ ] **Avkrysningslisten for elementer (`#f-elementer`)**. Den er i dag laget for konserter
-      (scene, scenebarrikader, 2nd barricade, sceneshow). Lag en egen liste, eller egne kort, for typen.
+- [ ] **Avkrysningslisten for elementer** (`js/elementer.js`). Felles kort vises for alle typer. Legg til et eget
+      kort for typen med `typer: ["<Typen>"]` (som «Bane og konkurranse» for idrett), og flytt valg som bare
+      passer typen inn i det. Kort for andre typer skjules, men kan hentes fram med «Vis alle valg».
 - [ ] «Er arrangementet gjennomført før?»: teksten i `settErfaringValg()` (andre artister / lag / aktører).
 - [ ] Målgruppe, alkohol og befaring: sjekk at eksempeltekstene passer.
 
