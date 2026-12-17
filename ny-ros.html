@@ -162,7 +162,7 @@
             </div>
             <div class="field">
               <label for="f-erf">Er arrangementet gjennomført før?</label>
-              <select id="f-erf"><option value="">Velg …</option><option>Ja, på samme sted</option><option>Ja, men med annen artist</option><option>Ja, men på et annet sted</option><option>Nei, første gang</option></select>
+              <select id="f-erf"><option value="">Velg …</option><option>Ja, på samme sted</option><option id="erf-andre">Ja, men med andre aktører</option><option>Ja, men på et annet sted</option><option>Nei, første gang</option></select>
             </div>
             <div class="field full">
               <label>Hva finnes på arrangementet? <span class="small">Kryss av alt som passer</span></label>
@@ -242,8 +242,14 @@
     function globalError(msg) { const n = $("global-notice"); n.textContent = msg; n.classList.remove("hidden"); }
 
     // ---------- Steg 1: type ----------
+    // Valget «gjennomført før» tilpasses typen: artister for musikk, lag og utøvere for idrett.
+    function settErfaringValg(type) {
+      $("erf-andre").textContent = type === "Musikkarrangement" ? "Ja, men med andre artister"
+        : type === "Idrettsarrangement" ? "Ja, men med andre lag eller utøvere" : "Ja, men med andre aktører";
+    }
     document.querySelectorAll('input[name="arrtype"]').forEach((r) => r.addEventListener("change", () => {
       if (!r.checked) return;
+      settErfaringValg(r.value);
       $("box-artister").classList.toggle("hidden", r.value !== "Musikkarrangement");
       $("box-idrett").classList.toggle("hidden", r.value !== "Idrettsarrangement");
       $("box-annen").classList.toggle("hidden", r.value !== "Annet");
@@ -598,6 +604,7 @@
           if (row.status === "ferdig") { location.replace("ros.html?id=" + row.id); return; }
           // Fortsetter man en påbegynt analyse, er steg 1 lukket. Publikumsfeltet flyttes da til steg 2.
           arrtypeNaa = row.event?.arrtype || "";
+          settErfaringValg(arrtypeNaa);
           if (row.status === "research" || row.status === "detaljer") {
             $("detaljer-grid").prepend($("felt-pub"));
             if (row.event?.publikum) $("f-pub").value = row.event.publikum;
