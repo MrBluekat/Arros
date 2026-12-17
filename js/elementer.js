@@ -9,7 +9,7 @@
       "Sceneshow med folk i publikum", "Scenebarrikader", "2nd barricade / bølgebryter", "Delaytårn",
       "Ståplass foran scenen", "Golden circle / avsperret front"] },
     { ikon: "🏟", navn: "Bane og konkurranse", typer: ["Idrettsarrangement"], valg: [
-      "Bortefelt", "Sperring mot banen", "Spillertunnel", "Storskjerm", "Kampverter / stewards", "Bluss eller pyro på tribunen",
+      "Bortefelt", "Sperring mot banen", "Spillertunnel", "Storskjerm", "Kampverter / verter", "Bluss eller pyro på tribunen",
       "Ståplasstribune", "Underholdning i pausen", "VIP / lounge"] },
     { ikon: "🏗", navn: "Konstruksjoner", valg: ["Telt", "Tribuner", "Midlertidige gjerder og sperringer", "Takoverbygg / overdekning"] },
     { ikon: "👥", navn: "Publikum og område", valg: ["Sitteplasser", "VIP / backstage", "Garderobe (publikum)", "Køområde ute"] },

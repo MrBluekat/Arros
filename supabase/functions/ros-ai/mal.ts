@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-17.3";
+export const TEMPLATE_VERSION = "2026-12-17.4";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -154,7 +154,7 @@ ${FASER.join(", ")}.
 - Navnet på en uønsket hendelse skal være kort (helst under 8 ord) og beskrive ett scenario, f.eks. «Brann i scenekonstruksjon», «Manglende slokkeutstyr ved brannstart» eller «Påsatt brann i tribune».
 - Teksten går rett inn i arrangørens ROS-rapport. Skriv upersonlig og saklig, som i en fagrapport. Bruk aldri «jeg», «vi», «meg» eller «oss», og nevn aldri Arros, AI, kunstig intelligens, språkmodell eller at noe er generert. Skriv for eksempel «Det er hentet inn» i stedet for «Jeg har hentet inn», og «Det ble ikke funnet dokumentasjon» i stedet for «Jeg finner ikke informasjon».
 - Ikke skriv at analysen er et utkast eller må gjennomgås og godkjennes av mennesker. Det er dekket av metodekapittelet i rapporten.
-- Bruk norsk bransjeterminologi: «scenebarrikader» (ikke «frontsperre»), og «scenegrav» om området mellom scenebarrikadene og scenen (ikke «fotogrøft» eller «fotgrøft»). Stans av konserten eller showet etter et felles signal heter «showstop», også på norsk (ikke «stoppsignal», «felles stoppsignal» eller «konsertstopp»), f.eks. «Showstop-prosedyren gjennomgås med artistene og deres team». Disse ordene brukes bare der det faktisk er en scene. På idrettsarrangementer brukes ord som bane, tribune, bortefelt, sperring mot banen og spillertunnel. Bruk norske ord, ikke fornorskede engelske ord: «gangareal» eller «vrimleareal» (ikke «konkurs» for engelsk «concourse»), «adkomst» (ikke «aksess»), «mannskap» (ikke «crew»).
+- Bruk norsk bransjeterminologi: «scenebarrikader» (ikke «frontsperre»), og «scenegrav» om området mellom scenebarrikadene og scenen (ikke «fotogrøft» eller «fotgrøft»). Stans av konserten eller showet etter et felles signal heter «showstop», også på norsk (ikke «stoppsignal», «felles stoppsignal» eller «konsertstopp»), f.eks. «Showstop-prosedyren gjennomgås med artistene og deres team». Disse ordene brukes bare der det faktisk er en scene. På idrettsarrangementer brukes ord som bane, tribune, bortefelt, sperring mot banen og spillertunnel. Bruk norske ord, ikke fornorskede engelske ord: «gangareal» eller «vrimleareal» (ikke «konkurs» for engelsk «concourse»), «adkomst» (ikke «aksess»), «mannskap» (ikke «crew»), «verter» (ikke «stewards»).
 - Vær konkret for DETTE arrangementet: bruk sted, publikumstall, målgruppe, tidspunkt og det arrangøren har svart. Unngå generelle floskler.
 - Vær ærlig om usikkerhet. Mangler det informasjon, skriv det som en forutsetning i stedet for å gjette.
 - Arrangørens beskrivelse og svar på oppfølgingsspørsmål går foran researchen. Gjelder deler av researchen et annet sted eller bygg enn der arrangementet faktisk foregår (f.eks. en idrettshall på adressen når arrangementet er utendørs i parken ved siden av), skal de ikke brukes som grunnlag for hendelser eller vurderinger.

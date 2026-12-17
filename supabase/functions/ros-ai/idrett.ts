@@ -182,7 +182,7 @@ export function idrettKontekst(i: any): string[] {
     u.supportere ? "- Bruk kategorien «Supportere og rivalisering» for konflikter mellom supportere, leirer eller fanmiljøer."
       : "- Kategorien «Supportere og rivalisering» brukes ikke.",
     "- Særforbundets regler for arrangement og sikkerhet gjelder i tillegg; nevn dem som forutsetning, uten å gjengi detaljene.",
-    "- Tiltak viser til samarbeid med særforbund, politi og eventuelle supporterkontakter der det passer, og til kampverter eller stewards.",
+    "- Tiltak viser til samarbeid med særforbund, politi og eventuelle supporterkontakter der det passer, og til kampverter og verter.",
     "- Sanitet for utøverne vurderes for seg. Lege eller fysioterapeut for utøverne regnes ikke som sanitet for publikum, og utøverne telles ikke med i publikumstallet.",
     `- Sanitetsberegningen, faktor A (DSB-tabellen har ingen idrettsvalg): ${u.faktorA}.`,
   );
