@@ -536,7 +536,7 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
 }
 
 /* Veiviser v2: typevalg, artister, stedsøk, research */
-.type-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.type-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .type-card { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.9rem; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; background: var(--panel); margin: 0; color: var(--text); }
 .type-card input { width: auto; margin-top: 0.25rem; accent-color: var(--accent); }
 .type-card strong { display: block; font-size: 0.95rem; }
@@ -586,12 +586,13 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
 .sanitet-score { text-align: center; line-height: 1.1; }
 .sanitet-score .mono { display: block; font-size: 1.6rem; font-weight: 700; color: var(--accent); }
 .sanitet-tall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 0.9rem 0 0.5rem; }
+.sanitet-tall.fem { grid-template-columns: repeat(5, 1fr); }
 .sanitet-tall div { border: 1px solid var(--border); border-radius: 4px; padding: 0.6rem; background: var(--panel); }
 .sanitet-tall .num { display: block; font-family: 'JetBrains Mono', monospace; font-size: 1.4rem; font-weight: 700; }
 .sanitet-tall span:last-child { font-size: 0.75rem; color: var(--text-muted); }
 .sanitet-detaljer { margin-top: 0.6rem; }
 .sanitet-detaljer summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); margin-bottom: 0.5rem; }
-@media (max-width: 560px) { .sanitet-tall { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .sanitet-tall, .sanitet-tall.fem { grid-template-columns: 1fr 1fr; } }
 .el-count[hidden] { display: none; }
 .sanitet-merk { margin: 0.6rem 0 0; padding-left: 1.1rem; color: var(--text-muted); } .sanitet-merk li { margin-bottom: 0.25rem; }
 

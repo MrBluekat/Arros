@@ -11,6 +11,10 @@
     { ikon: "🏟", navn: "Bane og konkurranse", typer: ["Idrettsarrangement"], valg: [
       "Bortefelt", "Sperring mot banen", "Spillertunnel", "Storskjerm", "Kampverter / verter", "Bluss eller pyro på tribunen",
       "Ståplasstribune", "Underholdning i pausen", "VIP / lounge"] },
+    { ikon: "🏃", navn: "Løype og trasé", typer: ["Løp, ritt og renn"], valg: [
+      "Startområde med fellesstart", "Målområde med målgang", "Matestasjoner / drikkestasjoner", "Løypevakter / funksjonærer",
+      "Veisperringer / stengte veier", "Kryssinger med trafikk", "Elektronisk tidtaking / brikker", "Sporing av deltakere (GPS)",
+      "Følgekjøretøy", "Skifteområde", "Svømming i åpent vann", "Varmetelt eller kjølestasjon", "Speaker og musikk ved start og mål"] },
     { ikon: "🏗", navn: "Konstruksjoner", valg: ["Telt", "Tribuner", "Midlertidige gjerder og sperringer", "Takoverbygg / overdekning"] },
     { ikon: "👥", navn: "Publikum og område", valg: ["Sitteplasser", "VIP / backstage", "Garderobe (publikum)", "Køområde ute"] },
     { ikon: "🎟", navn: "Adgang og kontroll", valg: ["Billettkontroll / inngangssluser", "Visitasjon / sikkerhetskontroll",

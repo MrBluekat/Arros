@@ -14,6 +14,8 @@ import {
 } from "./mal.ts";
 import { beregn, omregn, profilVerktoy } from "./sanitet.ts";
 import { NIVAER, undertype, idrettKontekst } from "./idrett.ts";
+import * as Lop from "./lop.ts";
+const { LOP_TYPE } = Lop;
 
 // Hendelser lages i tre parallelle grupper, så hvert svar holder seg kort.
 const KATEGORI_GRUPPER_STANDARD: string[][] = [
@@ -26,6 +28,15 @@ const KATEGORI_GRUPPER_STANDARD: string[][] = [
 ];
 // Idrett: egen gruppe for utøvere (og supportere der det passer), scene flyttes til publikumsgruppen.
 function kategoriGrupper(e: any): string[][] {
+  // Løp, ritt og renn: egen gruppe for deltakere og løype; trafikk flyttes til publikumsgruppen fordi traseen går på vei.
+  if (e?.arrtype === LOP_TYPE) return [
+    ["Brann og eksplosjon"],
+    ["HMS under opprigg, avvikling og nedrigg"],
+    ["Deltakere og løype"],
+    ["Trafikk, adkomst og transport", "Publikum og folkemengde", "Innganger, utganger og kø", "Barn og sårbare grupper", "Scene og artister"],
+    KATEGORI_GRUPPER_STANDARD[3],
+    KATEGORI_GRUPPER_STANDARD[4].filter((k) => k !== "Trafikk, adkomst og transport"),
+  ];
   if (e?.arrtype !== "Idrettsarrangement") return KATEGORI_GRUPPER_STANDARD;
   const u = undertype(e.idrett?.undertype);
   return [
@@ -372,9 +383,36 @@ function cleanIdrett(i: any) {
   return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra };
 }
 
+// Løp, ritt og renn: samme form som idrett (utovere = antall deltakere). Felles felter + undertypens felter i «ekstra».
+function cleanLop(i: any) {
+  const u = Lop.undertype(str(i?.undertype, 30));
+  if (!u) throw new HttpError(400, "Velg hva slags løp, ritt eller renn det er.");
+  const gren = str(i.gren, 100);
+  if (!gren) throw new HttpError(400, "Spesifiser løpet, rittet eller rennet.");
+  const utovere = Math.max(0, Math.round(num(i.utovere)));
+  if (utovere < 1) throw new HttpError(400, "Oppgi antall deltakere.");
+  const niva = Lop.NIVAER.includes(i.niva) ? i.niva : "";
+  if (!niva) throw new HttpError(400, "Velg nivå.");
+  const inn = i.ekstra && typeof i.ekstra === "object" ? i.ekstra : {};
+  const ekstra = Lop.alleFelter(u).map((f) => ({ id: f.id, navn: f.navn, verdi: str(inn[f.id], 200) })).filter((f) => f.verdi);
+  return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra };
+}
+
+function rensDeltakersanitet(d: any) {
+  if (!d || typeof d !== "object") return undefined;
+  const n = (x: unknown) => Math.max(0, Math.min(500, Math.round(num(x))));
+  return {
+    grunnlag: str(d.grunnlag, 600),
+    poster: (Array.isArray(d.poster) ? d.poster : []).slice(0, 20).map((x: any) => ({ sted: str(x?.sted, 120), bemanning: str(x?.bemanning, 200), utstyr: str(x?.utstyr, 200) }))
+      .filter((x: any) => x.sted),
+    forstehjelpere: n(d.forstehjelpere), sykepleiere: n(d.sykepleiere), leger: n(d.leger), ambulanser: n(d.ambulanser), hjertestartere: n(d.hjertestartere),
+    mobile_enheter: str(d.mobile_enheter, 300), begrunnelse: str(d.begrunnelse, 1000),
+  };
+}
+
 function cleanGrunnlag(g: any) {
   if (!g || typeof g !== "object") throw new HttpError(400, "Mangler informasjon om arrangementet.");
-  const arrtype = ["Musikkarrangement", "Idrettsarrangement"].includes(g.arrtype) ? g.arrtype : "Annet";
+  const arrtype = ["Musikkarrangement", "Idrettsarrangement", LOP_TYPE].includes(g.arrtype) ? g.arrtype : "Annet";
   const a = g.adresse ?? {};
   const out = {
     navn: str(g.navn, 150),
@@ -394,6 +432,7 @@ function cleanGrunnlag(g: any) {
     dato_til: str(g.dato_til, 10) || str(g.dato_fra, 10),
     tidspunkt: str(g.tidspunkt, 120),
     idrett: arrtype === "Idrettsarrangement" ? cleanIdrett(g.idrett) : undefined,
+    lop: arrtype === LOP_TYPE ? cleanLop(g.lop) : undefined,
   };
   if (!out.navn) throw new HttpError(400, "Gi arrangementet et navn.");
   if (arrtype === "Annet" && !out.annen_type) throw new HttpError(400, "Beskriv hva slags arrangement det er.");
@@ -424,7 +463,8 @@ function cleanDetaljer(d: any) {
 function eventContext(row: any) {
   const e = row.event;
   const type = e.arrtype === "Musikkarrangement" ? "Musikkarrangement"
-    : e.arrtype === "Idrettsarrangement" ? `Idrettsarrangement: ${e.idrett?.undertype_navn} (${e.idrett?.gren})` : `Annet: ${e.annen_type}`;
+    : e.arrtype === "Idrettsarrangement" ? `Idrettsarrangement: ${e.idrett?.undertype_navn} (${e.idrett?.gren})`
+    : e.arrtype === LOP_TYPE ? `${LOP_TYPE}: ${e.lop?.undertype_navn} (${e.lop?.gren})` : `Annet: ${e.annen_type}`;
   const lines: (string | false | undefined)[] = [
     "## Arrangementet som skal analyseres",
     `Navn: ${e.navn}`,
@@ -446,8 +486,9 @@ function eventContext(row: any) {
   ];
   const out = lines.filter(Boolean) as string[];
   if (e.arrtype === "Idrettsarrangement") out.push(...idrettKontekst(e.idrett));
+  if (e.arrtype === LOP_TYPE) out.push(...Lop.lopKontekst(e.lop));
   const r = row.research ?? {};
-  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
+  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : e.arrtype === LOP_TYPE ? "Løpet og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
   if (deler.some(([k]) => r[k]?.tekst)) {
     out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
     for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
@@ -478,6 +519,14 @@ function eventContext(row: any) {
       : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt: ` + (kv.ambulanser !== undefined
         ? `${kv.ambulanser} ambulanser, ${kv.forstehjelpere} førstehjelpere, ${kv.leger} leger og ${kv.sykepleiere} sykepleiere.`
         : `${kv.antall} sanitetspersonell.`) + ` Begrunnelse: ${kv.begrunnelse}`);
+  }
+  const ds = row.profiler?.deltakersanitet;
+  if (ds) {
+    out.push("", "## Sanitet for deltakerne (egen vurdering, i tillegg til sanitet for publikum)",
+      `Anbefalt: ${ds.leger} leger, ${ds.sykepleiere} sykepleiere, ${ds.forstehjelpere} førstehjelpere, ${ds.ambulanser} ambulanser, ` +
+        `${ds.hjertestartere} hjertestartere. Mobile enheter: ${ds.mobile_enheter}.`,
+      ...(ds.poster ?? []).map((x: any) => `- ${x.sted}: ${x.bemanning}${x.utstyr ? ` (${x.utstyr})` : ""}`),
+      `Begrunnelse: ${ds.begrunnelse}`);
   }
   const qs = row.questions ?? [];
   const as = row.answers ?? {};
@@ -574,7 +623,14 @@ async function researchSteg(userId: string, body: any) {
     `historiske rekorder eller langsiktige trender som ikke sier noe konkret om forholdene på arrangementsdagen.`;
 
   const prompts: Record<string, string> = {
-    arrangement: e.arrtype === "Idrettsarrangement"
+    arrangement: e.arrtype === LOP_TYPE
+      ? `Arrangementet er ${LOP_TYPE.toLowerCase()}: ${e.lop.undertype_navn}, ${e.lop.gren}, nivå ${e.lop.niva.toLowerCase()}, ` +
+        `${e.lop.utovere} deltakere.${e.lop.ekstra.length ? " " + e.lop.ekstra.map((f: any) => `${f.navn}: ${f.verdi}`).join(". ") + "." : ""} ` +
+        `${Lop.undertype(e.lop.undertype)?.research ?? ""} Søk også etter kjente risikoer ved denne typen løp, ritt eller renn generelt, gjerne norske ` +
+        `eller nordiske erfaringer (f.eks. antall deltakere som får behandling per tusen, hjertestans og heteslag). Ta med det som finnes om traseen. ` +
+        `Avslutt med de viktigste risikomomentene samlet. Lag også et begrunnet ANSLAG på publikumsdemografi (alder, kjønnsfordeling, typisk publikum, ` +
+        `forventet rusbruk) for publikum langs løypa og i start og mål, merket «Anslag». Ikke skriv at demografi ikke er dokumentert. ${felles}`
+      : e.arrtype === "Idrettsarrangement"
       ? `Arrangementet er et idrettsarrangement: ${e.idrett.undertype_navn}, ${e.idrett.gren}, nivå ${e.idrett.niva.toLowerCase()}, ` +
         `${e.idrett.utovere} utøvere eller deltakere.${e.idrett.ekstra.length ? " " + e.idrett.ekstra.map((f: any) => `${f.navn}: ${f.verdi}`).join(". ") + "." : ""} ` +
         `${undertype(e.idrett.undertype)?.research ?? ""} Søk også etter kjente risikoer og hendelser ved denne idretten generelt, gjerne norske eller nordiske. ` +
@@ -629,11 +685,11 @@ async function researchSteg(userId: string, body: any) {
 
   const keys = Object.keys(prompts);
   const tema: Record<string, string> = {
-    arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : e.arrtype === "Idrettsarrangement" ? "idretten, deltakerne og publikum" : "arrangementstypen",
+    arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : e.arrtype === "Idrettsarrangement" ? "idretten, deltakerne og publikum" : e.arrtype === LOP_TYPE ? "løpet, traseen, deltakerne og publikum" : "arrangementstypen",
     lokasjon: "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
   };
   const kjor = async (k: string) => {
-    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement")) ? 6 : 4 });
+    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE)) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     const merket = r.usages.map((u) => ({ ...u, _steg: `research_${k}` }));
     return { ...r, tekst: v.tekst, usages: v.usage ? [...merket, { ...v.usage, _steg: "vask" }] : merket };
@@ -681,7 +737,8 @@ async function detaljer(userId: string, body: any) {
   await save(row.id, { event: row.event, error: null });
   const ctx = eventContext(row);
   const idrett = row.event.arrtype === "Idrettsarrangement" ? undertype(row.event.idrett?.undertype) : null;
-  const besvart = (row.event.idrett?.ekstra ?? []).map((f: any) => `«${f.navn}» (svar: ${f.verdi})`);
+  const lop = row.event.arrtype === LOP_TYPE ? Lop.undertype(row.event.lop?.undertype) : null;
+  const besvart = (row.event.idrett?.ekstra ?? row.event.lop?.ekstra ?? []).map((f: any) => `«${f.navn}» (svar: ${f.verdi})`);
 
   const [q, p] = await Promise.all([
     claude({
@@ -691,7 +748,8 @@ async function detaljer(userId: string, body: any) {
         "REGLER:\n- Ikke spør om noe arrangøren allerede har oppgitt over: type, artister, sted, innendørs/utendørs, dato, " +
         "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
         "sikkerhetsorganisasjon eller beskrivelsen. For idrettsarrangement gjelder det også undertype, idrett, antall utøvere, nivå, " +
-        "program og de ekstra feltene under «Mal for idrettsarrangement». Spør bare om detaljer som faktisk mangler.\n" +
+        "program og de ekstra feltene under «Mal for idrettsarrangement». For løp, ritt og renn gjelder det også undertype, antall deltakere, nivå, " +
+        "program og feltene under «Mal for løp, ritt og renn». Spør bare om detaljer som faktisk mangler.\n" +
         (besvart.length ? `- Disse er allerede besvart, og det skal ikke spørres om dem igjen, heller ikke med andre ord: ${besvart.join("; ")}.\n` : "") +
         "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
         "- Tyder researchen på at adressen hører til et bygg eller et annet sted enn der arrangementet foregår (f.eks. en hall når arrangementet er utendørs), " +
@@ -710,7 +768,13 @@ async function detaljer(userId: string, body: any) {
     }),
     claude({
       context: ctx,
-      prompt: (idrett
+      prompt: (lop
+        ? "Lag publikumsprofil etter DSB vedlegg 3 (for publikum langs løypa og i start og mål), deltakerprofil (én per gruppe deltakere, " +
+          "f.eks. én per distanse når de er svært ulike) og en egen sanitetsvurdering for deltakerne (deltakersanitet), basert på arrangøren og researchen. " +
+          "Deltakersaniteten er en faglig vurdering ut fra antall deltakere, distanse, terreng, vær og nivå; den skal dekke start, mål og løypa, " +
+          "med hjertestartere plassert slik at en deltaker med hjertestans kan nås raskt, og mobile enheter der løypa går langt fra vei. " +
+          "Har arrangøren oppgitt egen sanitet for deltakerne, skal den vurderes og tas med. Velg også"
+        : idrett
         ? "Lag publikumsprofil etter DSB vedlegg 3" +
           (idrett.profil.includes("lag") ? ", lag- og supporterprofil (én per lag, leir eller fanmiljø som deltar; tom liste hvis ingen er kjent)" : "") +
           (idrett.profil.includes("deltaker") ? ", deltakerprofil (én per gruppe utøvere, ofte bare én)" : "") +
@@ -723,9 +787,10 @@ async function detaljer(userId: string, body: any) {
         "rusmidler og berusningsgrad skal fylles ut med et konkret anslag (f.eks. «Anslag: 30–55 år, tyngdepunkt rundt 40») ut fra " +
         "sjanger eller idrett, artistenes eller lagenes fanbase, målgruppen arrangøren oppga og lignende arrangementer. Skriv aldri at demografien er ukjent " +
         "eller ikke dokumentert. «ukjent» kan bare brukes på nivåfelt i artist-, lag- og deltakerprofilen der det ikke finnes noe grunnlag. " +
+        (lop ? `For faktor A og B gjelder: ${lop.faktorA}. Faktorene gjelder bare publikum; sanitet for deltakerne regnes ikke med i faktor K eller noen annen faktor. ` : "") +
         (idrett ? `For faktor A gjelder: ${idrett.faktorA}. Lege eller sanitet for utøverne (f.eks. ringside-lege) regnes ikke med i faktor K eller noen annen faktor. ` : "") +
         "Hold alle tekstfelt korte (maks 1–2 setninger).",
-      tool: profilVerktoy(idrett ? idrett.profil : null),
+      tool: lop ? profilVerktoy(["deltaker"], true) : profilVerktoy(idrett ? idrett.profil : null),
       maxTokens: 12000,
       cache: false,
     }),
@@ -745,6 +810,10 @@ async function detaljer(userId: string, body: any) {
   const profiler = {
     publikumsprofil: p.input.publikumsprofil ?? {},
     artistprofiler: Array.isArray(p.input.artistprofiler) ? p.input.artistprofiler.slice(0, 40) : [],
+    ...(lop ? {
+      deltakerprofiler: Array.isArray(p.input.deltakerprofiler) ? p.input.deltakerprofiler.slice(0, 10) : [],
+      deltakersanitet: rensDeltakersanitet(p.input.deltakersanitet),
+    } : {}),
     ...(idrett ? {
       lagprofiler: Array.isArray(p.input.lagprofiler) ? p.input.lagprofiler.slice(0, 10) : [],
       deltakerprofiler: Array.isArray(p.input.deltakerprofiler) ? p.input.deltakerprofiler.slice(0, 10) : [],
@@ -796,7 +865,11 @@ async function analyser(userId: string, body: any) {
       "Vurder hver hendelse UTEN tiltak. Bruk researchen, publikums- og artistprofilen og svarene aktivt. " +
       "Følg reglene for S og K i instruksen: S og K skal gjelde samme utfall, del hendelser med svært ulike utfall i to, og la " +
       "publikums- og artistprofilen veie tungt i S. Begrunnelsen skal vise hva i profil, research eller svar som ligger bak S. " +
-      (gruppe.includes("Brann og eksplosjon")
+      (gruppe.includes("Brann og eksplosjon") && row.event.arrtype === LOP_TYPE
+        ? "Lag 3–8 konkrete brannhendelser etter reglene for brann og brannvern: én hendelse per sted eller kilde (startområde, målområde, telt, matestasjoner, kjøretøy, aggregat, gass, boder, el-anlegg osv.), og bare de som faktisk kan forekomme på dette arrangementet. "
+        : gruppe.includes("Deltakere og løype")
+        ? "Lag 8–14 konkrete hendelser for deltakerne langs hele traseen (start, løypa, matestasjoner og mål), med de faste scenariene i malen. "
+        : gruppe.includes("Brann og eksplosjon")
         ? "Lag 8–14 konkrete brannhendelser etter reglene for brann og brannvern: én hendelse per sted eller kilde (scene, tribune, telt, kjøretøy, aggregat, gass, boder, pyro, el-anlegg, avfall, camping osv.), og bare de som kan forekomme på dette arrangementet. "
         : gruppe.includes("HMS under opprigg, avvikling og nedrigg")
         ? "Lag 8–14 konkrete HMS-hendelser for mannskap, frivillige og innleide etter reglene for HMS, fordelt på opprigg, avvikling og nedrigg. "

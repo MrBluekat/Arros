@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-17.5";
+export const TEMPLATE_VERSION = "2026-12-17.6";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -34,6 +34,7 @@ export const KATEGORIER = [
   "HMS under opprigg, avvikling og nedrigg",
   "Utøvere og konkurranse",
   "Supportere og rivalisering",
+  "Deltakere og løype",
   "Publikum og folkemengde",
   "Innganger, utganger og kø",
   "Scene og artister",

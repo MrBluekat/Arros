@@ -1,7 +1,8 @@
 # Sjekkliste: ny arrangementstype (mal)
 
 Bruk denne når en ny hovedkategori legges til (f.eks. løp, motorsport, byfest, messe, marked).
-Idrettsarrangement (desember 2026) er mønsteret å kopiere. Gå gjennom hvert punkt og ta stilling til det,
+Idrettsarrangement (desember 2026) er mønsteret å kopiere. Løp, ritt og renn (desember 2026) bruker samme skjemaboks som idrett
+(`js/lop.js`, `lop.ts`, data i `event.lop`), med felles felter for alle undertyper og egen sanitet for deltakerne (`profiler.deltakersanitet`). Gå gjennom hvert punkt og ta stilling til det,
 også når svaret er «trenger ingen endring».
 
 ## Steg 1 – grunnlag (`ny-ros.html`)

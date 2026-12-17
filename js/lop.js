@@ -1,0 +1,45 @@
+// Løp, ritt og renn: undertyper og felter i steg 1. Ny arrangementstype? Se MALER.md.
+// Id-ene må stemme med supabase/functions/ros-ai/lop.ts. Bruker samme skjemaboks som idrett i ny-ros.html.
+(function () {
+  const JNV = ["Ja", "Nei", "Vet ikke"];
+  const FELLES = [
+    { id: "distanser", navn: "Distanser", type: "tekst", ph: "F.eks. 42 km, 21 km og 5 km" },
+    { id: "lengste", navn: "Lengste distanse (km)", type: "tall" },
+    { id: "start", navn: "Start", type: "valg", valg: ["Fellesstart", "Puljer eller bølger", "Intervallstart", "Blandet"] },
+    { id: "trase", navn: "Hvor traseen går", type: "tekst", ph: "Start, mål og hovedtrekk, f.eks. rundløype gjennom sentrum" },
+    { id: "vei", navn: "Offentlig vei i traseen", type: "valg", valg: ["Ikke på offentlig vei", "Helt stengt for trafikk", "Delvis stengt", "Åpen for trafikk", "Blandet"] },
+    { id: "tidsgrense", navn: "Tidsgrense", type: "tekst", ph: "F.eks. 6 timer, eller tidsgrense ved 30 km" },
+    { id: "matestasjoner", navn: "Antall matestasjoner", type: "tall" },
+  ];
+  const UNDERTYPER = [
+    { id: "gatelop", navn: "Gateløp og maraton", gren: "F.eks. maraton, halvmaraton og 10 km", info: "Løp på vei og gate, fra 5 km til maraton", felter: [
+      { id: "barnelop", navn: "Barneløp samme dag", type: "valg", valg: JNV },
+      { id: "kjente", navn: "Kjente løpere som trekker publikum", type: "tekst", ph: "Navn, eller «ingen spesielle»" },
+    ] },
+    { id: "terreng", navn: "Terreng-, ultra- og fjelløp", gren: "F.eks. ultraløp 100 km, fjelløp 25 km", info: "Lange løyper i terreng eller fjell, ofte langt fra vei", felter: [
+      { id: "hoydemeter", navn: "Høydemeter og høyeste punkt", type: "tekst", ph: "F.eks. 2500 høydemeter, høyeste punkt 1400 moh." },
+      { id: "bilvei", navn: "Lengste avstand fra bilvei", type: "tekst", ph: "F.eks. 8 km" },
+      { id: "utstyr", navn: "Obligatorisk utstyr", type: "tekst", ph: "F.eks. vindjakke, hodelykt, førstehjelpspakke" },
+      { id: "morke", navn: "Løp i mørket", type: "valg", valg: JNV },
+    ] },
+    { id: "sykkel", navn: "Sykkelritt", gren: "F.eks. landeveisritt 150 km, terrengsykkelritt", info: "Landevei og terreng (MTB)", felter: [
+      { id: "underlag", navn: "Underlag", type: "valg", valg: ["Landevei", "Terreng (MTB)", "Begge"] },
+      { id: "folgekjoretoy", navn: "Følgekjøretøy (biler, motorsykler)", type: "tekst", ph: "F.eks. 4 motorsykler og 2 biler" },
+      { id: "utfor", navn: "Bratte utforkjøringer eller tekniske partier", type: "tekst", ph: "Hvor, og hvor bratt" },
+    ] },
+    { id: "ski", navn: "Skirenn og turrenn", gren: "F.eks. turrenn 54 km klassisk", info: "Langrenn, turrenn og skirenn i løype", felter: [
+      { id: "fjell", navn: "Løypa går over snaufjell", type: "valg", valg: JNV },
+      { id: "scooter", navn: "Scooter eller løypemaskin i løypa", type: "valg", valg: JNV },
+      { id: "temperatur", navn: "Forventet laveste temperatur", type: "tekst", ph: "F.eks. −15 °C" },
+    ] },
+    { id: "triatlon", navn: "Triatlon og multisport", gren: "F.eks. olympisk triatlon, swimrun", info: "Triatlon, swimrun og multisport med svømming", felter: [
+      { id: "svom", navn: "Svømmeetappe (lengde og hvor)", type: "tekst", ph: "F.eks. 1500 m i havnebassenget" },
+      { id: "vanntemp", navn: "Forventet vanntemperatur", type: "tekst", ph: "F.eks. 16 °C" },
+      { id: "redning", navn: "Redningsressurser på vannet", type: "tekst", ph: "F.eks. 3 RIB-er og 10 kajakker" },
+      { id: "skifte", navn: "Skifteområde", type: "tekst", ph: "Hvor, og hvor stort" },
+    ] },
+    { id: "annen", navn: "Annet løp, ritt eller renn", gren: "F.eks. orientering, hinderløp, turmarsj", info: "Typer som ikke passer over", felter: [] },
+  ];
+  const NIVAER = ["Mosjon", "Mosjon og konkurranse", "Konkurranse", "Elite eller internasjonalt"];
+  window.Lop = { TYPE: "Løp, ritt og renn", FELLES, UNDERTYPER, NIVAER, finn: (id) => UNDERTYPER.find((u) => u.id === id) };
+})();

@@ -221,16 +221,52 @@ const DELTAKERPROFIL = {
   },
 };
 
+// Egen sanitetsvurdering for deltakerne i løp, ritt og renn. DSB-tabellen gjelder publikum, så dette er en faglig vurdering
+// ut fra antall deltakere, distanse, terreng, vær og nivå – ikke en beregning.
+const heltall = (d: string) => ({ type: "integer", minimum: 0, description: d });
+export const DELTAKERSANITET = {
+  type: "object",
+  description: "Anbefalt sanitet for deltakerne (kommer i tillegg til sanitet for publikum).",
+  properties: {
+    grunnlag: { type: "string", description: "Kort om det vurderingen bygger på: antall deltakere, distanse, terreng, vær, nivå og eventuelle kjente tall fra tidligere år" },
+    poster: {
+      type: "array",
+      description: "Sanitetsposter: start, mål og langs løypa. Plasser dem der det er flest skader eller lengst til vei, og ved matestasjoner der det passer.",
+      items: {
+        type: "object",
+        properties: {
+          sted: { type: "string", description: "F.eks. «Målområdet» eller «Matestasjon ved 25 km»" },
+          bemanning: { type: "string", description: "F.eks. «1 lege, 2 sykepleiere, 4 førstehjelpere»" },
+          utstyr: { type: "string", description: "F.eks. hjertestarter, varmetelt, kjøling, båre" },
+        },
+        required: ["sted", "bemanning", "utstyr"],
+      },
+    },
+    forstehjelpere: heltall("Totalt antall førstehjelpere for deltakerne"),
+    sykepleiere: heltall("Totalt antall sykepleiere for deltakerne"),
+    leger: heltall("Totalt antall leger for deltakerne"),
+    ambulanser: heltall("Ambulanser som er satt av til deltakerne (egne eller avtalt med AMK)"),
+    hjertestartere: heltall("Antall hjertestartere langs løypa og i start og mål"),
+    mobile_enheter: { type: "string", description: "Mobile enheter som når fram i løypa, f.eks. sykkel, ATV, scooter eller båt. «Ingen» hvis det ikke trengs" },
+    begrunnelse: { type: "string", description: "Hvorfor dette er nok, med vekt på hvor lang tid det tar før hjelp når fram til en deltaker med hjertestans eller alvorlig skade" },
+  },
+  required: ["grunnlag", "poster", "forstehjelpere", "sykepleiere", "leger", "ambulanser", "hjertestartere", "mobile_enheter", "begrunnelse"],
+};
+
 // Profilverktøyet tilpasset arrangementstypen. Idrett får lag- og/eller deltakerprofil i stedet for artistprofil.
-export function profilVerktoy(profiler: ("lag" | "deltaker")[] | null) {
+// Løp, ritt og renn får deltakerprofil og deltakersanitet.
+export function profilVerktoy(profiler: ("lag" | "deltaker")[] | null, medDeltakersanitet = false) {
   if (!profiler) return TOOL_PROFILER;
   const props: any = { ...TOOL_PROFILER.input_schema.properties };
   delete props.artistprofiler;
   if (profiler.includes("lag")) props.lagprofiler = LAGPROFIL;
   if (profiler.includes("deltaker")) props.deltakerprofiler = DELTAKERPROFIL;
+  if (medDeltakersanitet) props.deltakersanitet = DELTAKERSANITET;
   return {
     ...TOOL_PROFILER,
-    description: "Publikumsprofil (DSB vedlegg 3), lag- og/eller deltakerprofil for idretten, og faktorer for sanitetsberegning (vedlegg 2, bilag B).",
+    description: medDeltakersanitet
+      ? "Publikumsprofil (DSB vedlegg 3), deltakerprofil, faktorer for sanitetsberegning for publikum (vedlegg 2, bilag B) og egen sanitet for deltakerne."
+      : "Publikumsprofil (DSB vedlegg 3), lag- og/eller deltakerprofil for idretten, og faktorer for sanitetsberegning (vedlegg 2, bilag B).",
     input_schema: { ...TOOL_PROFILER.input_schema, properties: props, required: Object.keys(props) },
   };
 }

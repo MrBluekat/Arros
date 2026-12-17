@@ -50,7 +50,7 @@
     const hs = r.hendelser || [];
     const dato = window.RosRender.dato;
     const periode = e.dato_til && e.dato_til !== e.dato_fra ? `${dato(e.dato_fra)} – ${dato(e.dato_til)}` : dato(e.dato_fra);
-    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.arrtype === "Idrettsarrangement" ? `Idrett: ${e.idrett?.undertype_navn || ""}` : e.annen_type || "Arrangement") : e.type || "";
+    const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.arrtype === "Idrettsarrangement" ? `Idrett: ${e.idrett?.undertype_navn || ""}` : e.arrtype === "Løp, ritt og renn" ? `Løp: ${e.lop?.undertype_navn || ""}` : e.annen_type || "Arrangement") : e.type || "";
     const idag = new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
 
     // ---------- små hjelpere ----------
@@ -115,8 +115,8 @@
       ["Publikum (maks samtidig)", e.publikum ? Number(e.publikum).toLocaleString("nb-NO") : ""], ["Miljø", e.miljo],
       ["Målgruppe", e.malgruppe], ["Alkohol", e.alkohol], ["Befaring", e.befaring],
       ["Artister", e.artister?.length ? e.artister.join(", ") : ""],
-      ...(e.idrett ? [["Idrett eller gren", e.idrett.gren], ["Utøvere / deltakere", Number(e.idrett.utovere || 0).toLocaleString("nb-NO")], ["Nivå", e.idrett.niva],
-        ["Program", e.idrett.program], ...(e.idrett.ekstra || []).map((f) => [f.navn, f.verdi])] : []),
+      ...((sp) => sp ? [[e.lop ? "Løpet" : "Idrett eller gren", sp.gren], [e.lop ? "Deltakere" : "Utøvere / deltakere", Number(sp.utovere || 0).toLocaleString("nb-NO")], ["Nivå", sp.niva],
+        ["Program", sp.program], ...(sp.ekstra || []).map((f) => [f.navn, f.verdi])] : [])(e.idrett || e.lop),
     ].filter(([, v]) => v);
     inn.push(tabell(fakta.map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
 
@@ -142,7 +142,7 @@
     // Metode
     inn.push(h1("Metode og kilder"));
     inn.push(p("Analysen følger metodikken i DSBs Veileder for sikkerhet ved store arrangementer (Direktoratet for samfunnssikkerhet og beredskap, 2017), kap. 2 «Risikovurdering og sikkerhetsplanlegging». Hendelsene er først vurdert uten tiltak. Deretter er tiltak delt i risikoreduserende og konsekvensreduserende, og restrisiko er vurdert."));
-    inn.push(p(`Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : e.arrtype === "Idrettsarrangement" ? "idretten og deltakerne" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.`));
+    inn.push(p(`Kunstig intelligens (AI) er brukt til å hente inn data og gjøre research, blant annet om ${e.arrtype === "Musikkarrangement" ? "artistene" : e.arrtype === "Idrettsarrangement" ? "idretten og deltakerne" : e.arrtype === "Løp, ritt og renn" ? "løpet, traseen og deltakerne" : "arrangementstypen"}, arrangementsstedet og datoen, og til å sette opp forslag til uønskede hendelser, vurderinger og tiltak. Alle vurderinger av sannsynlighet, konsekvens, tiltak og restrisiko er gjennomlest og vedtatt av mennesker.`));
     inn.push(tabell([hode(["", "Sannsynlighet (S)", "Konsekvens (K)"], [10, 45, 45]),
       ...[1, 2, 3, 4, 5].map((i) => new TableRow({ cantSplit: true, children: [celle(String(i), { midt: true, fet: true }), celle(S_NAVN[i]), celle(K_NAVN[i])] }))]));
     inn.push(liten("Risiko = S × K. Grønn 1–4: overvåkes. Gul 5–10: skal håndteres. Rød 12–25: skal elimineres eller reduseres, normalt ikke akseptabelt."));
@@ -152,7 +152,7 @@
 
     // Research
     const res = row.research || {};
-    const deler = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]]
+    const deler = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : e.arrtype === "Løp, ritt og renn" ? "Løpet og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]]
       .filter(([k]) => res[k]?.tekst);
     if (deler.length) {
       inn.push(h1("Research fra nettsøk"));
@@ -171,9 +171,10 @@
     // Profiler
     const pp = row.profiler?.publikumsprofil;
     if (pp && Object.keys(pp).length) {
+      const erLop = e.arrtype === "Løp, ritt og renn";
       const erIdrett = e.arrtype === "Idrettsarrangement";
-      inn.push(h1(erIdrett ? "Publikums- og deltakerprofil" : "Publikums- og artistprofil"));
-      inn.push(liten(erIdrett ? "Publikumsprofilen er etter DSB-veilederen, vedlegg 3. Lag- og deltakerprofilene er laget for idrettsarrangementet."
+      inn.push(h1(erIdrett || erLop ? "Publikums- og deltakerprofil" : "Publikums- og artistprofil"));
+      inn.push(liten(erLop ? "Publikumsprofilen er etter DSB-veilederen, vedlegg 3. Deltakerprofilen er laget for løpet." : erIdrett ? "Publikumsprofilen er etter DSB-veilederen, vedlegg 3. Lag- og deltakerprofilene er laget for idrettsarrangementet."
         : "Etter DSB-veilederen, vedlegg 3 (publikumsprofil) og vedlegg 4 (artistprofil)."));
       const kv = (obj, skip = []) => tabell(Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
         .map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(NAVN[k] || k, { fet: true, bredde: 32, fyll: "F4F6F8" }), celle(v, { bredde: 68 })] })));
@@ -221,7 +222,7 @@
     if (san && san.total !== undefined) {
       const an = san.anbefaling || {};
       inn.push(h1("Sanitetsberedskap"));
-      inn.push(liten(`Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Totalt ${san.total} poeng. Beregningen gjelder bare publikum. Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg.`));
+      inn.push(liten(`Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Totalt ${san.total} poeng. Beregningen gjelder bare publikum. ${row.profiler?.deltakersanitet ? "Sanitet for deltakerne er vurdert for seg under. Sanitet for mannskap og frivillige kommer i tillegg." : "Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg."}`));
       inn.push(tabell([hode(["Førstehjelpere / sanitet", "Ambulanser", "Leger", "Sykepleiere"]),
         new TableRow({ cantSplit: true, children: [an.forstehjelpere, an.ambulanser, an.leger, an.sykepleiere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
       const v = san.kundevalg;
@@ -233,6 +234,18 @@
           celle([new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: l.valg, size: 18 })] }), new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: l.begrunnelse || "", size: 16, color: "666666" })] }),
             ...(l.faktor === "A" && e.arrtype && e.arrtype !== "Musikkarrangement" ? [new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: "DSB-tabellen har bare musikk- og festivaltyper under faktor A. For andre arrangementer velges typen som ligner mest i publikumsatferd og risiko, og det er den som gir poengsummen.", size: 16, italics: true, color: "666666" })] })] : [])]),
           celle(String(l.poeng), { midt: true })] }))]));
+    }
+    // Egen sanitetsvurdering for deltakerne (løp, ritt og renn)
+    const ds = row.profiler?.deltakersanitet;
+    if (ds) {
+      inn.push(h2("Sanitet for deltakerne"));
+      inn.push(liten(`Egen vurdering, i tillegg til sanitet for publikum.${ds.grunnlag ? " " + ds.grunnlag : ""}`));
+      inn.push(tabell([hode(["Førstehjelpere / sanitet", "Ambulanser", "Leger", "Sykepleiere", "Hjertestartere"]),
+        new TableRow({ cantSplit: true, children: [ds.forstehjelpere, ds.ambulanser, ds.leger, ds.sykepleiere, ds.hjertestartere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
+      if (ds.mobile_enheter) inn.push(p(`Mobile enheter: ${ds.mobile_enheter}`, { spacing: { before: 160, after: 120 } }));
+      if (ds.poster?.length) inn.push(tabell([hode(["Post", "Bemanning", "Utstyr"], [30, 35, 35]),
+        ...ds.poster.map((x) => new TableRow({ cantSplit: true, children: [celle(x.sted), celle(x.bemanning), celle(x.utstyr)] }))]));
+      if (ds.begrunnelse) inn.push(p(ds.begrunnelse, { spacing: { before: 160, after: 120 } }));
     }
 
     // Forutsetninger
