@@ -98,7 +98,7 @@
         <div class="form-grid">
           <div class="field"><label for="f-fra">Fra *</label><input id="f-fra" type="date"></div>
           <div class="field"><label for="f-til">Til</label><input id="f-til" type="date"></div>
-          <div class="field full"><label for="f-tid">Åpningstider / tidspunkt</label><input id="f-tid" placeholder="F.eks. dørene åpner 17:00, siste artist slutter 23:30" maxlength="120"></div>
+          <div class="field full"><label for="f-tid">Åpningstider / tidspunkt</label><input id="f-tid" placeholder="F.eks. åpent 10:00–18:00" maxlength="120"></div>
         </div>
         <div class="hint" style="margin-top:-0.3rem">Arros sjekker vær og klima for årstiden, og henter værvarsel hvis arrangementet er under ti dager unna.</div>
 
@@ -252,6 +252,19 @@
     // Arrangementstypen for analysen som er åpen (fra steg 1, eller fra den lagrede analysen ved fortsettelse).
     let arrtypeNaa = "";
     // Valget «gjennomført før» tilpasses typen: artister for musikk, lag og utøvere for idrett.
+    // Eksempel i feltet for tidspunkt: per undertype når den har et eget, ellers per type, ellers et nøytralt eksempel.
+    // Ny type: legg inn eksempel i TID_EKSEMPEL, og «tid» per undertype i js-filen for typen.
+    const TID_EKSEMPEL = {
+      Musikkarrangement: "F.eks. dørene åpner 17:00, siste artist slutter 23:30",
+      Idrettsarrangement: "F.eks. portene åpner 17:00, start 18:00",
+      [Lop.TYPE]: "F.eks. startområdet åpner 08:00, start 10:00, målgang stenger 15:00",
+    };
+    function settTidEksempel() {
+      const type = document.querySelector('input[name="arrtype"]:checked')?.value;
+      const sport = type === "Idrettsarrangement" || type === Lop.TYPE;
+      const u = sport ? (type === Lop.TYPE ? Lop : Idrett).finn($("f-iu").value) : null;
+      $("f-tid").placeholder = u?.tid || TID_EKSEMPEL[type] || "F.eks. åpent 10:00–18:00";
+    }
     function settErfaringValg(type) {
       $("erf-andre").textContent = type === "Musikkarrangement" ? "Ja, men med andre artister"
         : type === "Idrettsarrangement" ? "Ja, men med andre lag eller utøvere"
@@ -266,6 +279,7 @@
       $("box-idrett").classList.toggle("hidden", !sport);
       $("box-annen").classList.toggle("hidden", r.value !== "Annet");
       if (sport) oppsettSport(r.value);
+      settTidEksempel();
       ({ Musikkarrangement: $("f-artist"), Idrettsarrangement: $("f-iu"), [Lop.TYPE]: $("f-iu"), Annet: $("f-annen") })[r.value].focus();
     }));
 
@@ -291,6 +305,7 @@
       const u = reg.finn($("f-iu").value);
       $("f-iu-info").textContent = u ? u.info + "." : "Valget styrer hva Arros søker etter og hvilke risikoer som alltid vurderes.";
       $("f-igren").placeholder = u ? u.gren : "Velg type over først";
+      settTidEksempel();
       const felter = u ? (reg === Lop ? [...Lop.FELLES, ...u.felter] : u.felter) : [];
       $("idrett-ekstra").innerHTML = felter.map((f) => `<div class="field"><label for="fi-${f.id}">${esc(f.navn)} <span class="small">(valgfritt)</span></label>` +
         (f.type === "valg" ? `<select id="fi-${f.id}" data-ifelt="${f.id}"><option value="">Velg …</option>${f.valg.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`

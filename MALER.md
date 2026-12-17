@@ -11,6 +11,8 @@ også når svaret er «trenger ingen endring».
 - [ ] Egen boks med felter for typen (som `#box-idrett`), skjult for andre typer.
 - [ ] Undertyper og ekstra felter i egen fil i `js/` (som `js/idrett.js`), med eksempeltekst per undertype.
 - [ ] «Spesifiser»-feltet: eksempeltekst som passer undertypen.
+- [ ] «Åpningstider / tidspunkt»: eksempel for typen i `TID_EKSEMPEL` (ny-ros.html) og `tid` per undertype i js-filen.
+      Uten eksempel vises et nøytralt «åpent 10:00–18:00», aldri musikkeksempelet.
 - [ ] Totalt publikum (`#felt-pub`) er felles og står etter de typespesifikke feltene. Felter for grupper
       (bortesupportere o.l.) skal være en del av totalen, og kontrolleres mot den.
 - [ ] Validering i steg 1 for påkrevde felter.
