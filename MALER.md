@@ -10,7 +10,7 @@ også når svaret er «trenger ingen endring».
 - [ ] Egen boks med felter for typen (som `#box-idrett`), skjult for andre typer.
 - [ ] Undertyper og ekstra felter i egen fil i `js/` (som `js/idrett.js`), med eksempeltekst per undertype.
 - [ ] «Spesifiser»-feltet: eksempeltekst som passer undertypen.
-- [ ] Totalt publikum (`#felt-pub`) er felles og står før de typespesifikke feltene. Felter for grupper
+- [ ] Totalt publikum (`#felt-pub`) er felles og står etter de typespesifikke feltene. Felter for grupper
       (bortesupportere o.l.) skal være en del av totalen, og kontrolleres mot den.
 - [ ] Validering i steg 1 for påkrevde felter.
 

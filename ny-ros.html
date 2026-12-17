@@ -46,8 +46,6 @@
           <label class="type-card"><input type="radio" name="arrtype" value="Løp, ritt og renn"><div><strong>Løp, ritt og renn</strong><span>Maraton, ultraløp, sykkelritt, turrenn, triatlon …</span></div></label>
           <label class="type-card"><input type="radio" name="arrtype" value="Annet"><div><strong>Annet arrangement</strong></div></label>
         </div>
-        <div class="field" id="felt-pub" style="margin-top:0.8rem"><label for="f-pub">Forventet publikum totalt (maks samtidig) *</label><input id="f-pub" type="number" min="1" step="1" inputmode="numeric">
-          <div class="hint">Alle tilskuere samlet, også bortesupportere og andre grupper. Utøvere, deltakere, artister og personell kommer i tillegg.</div></div>
         <div class="field hidden" id="box-artister" style="margin-top:0.8rem">
           <label for="f-artist">Artister som skal opptre *</label>
           <div class="tag-input" id="tags-artister"><input id="f-artist" placeholder="Skriv navn og trykk Enter"></div>
@@ -70,6 +68,9 @@
           <input id="f-annen" maxlength="150" placeholder="F.eks. julemarked, fakkeltog, konferanse">
           <div class="hint">Arros søker etter kjente risikoer ved denne typen arrangement.</div>
         </div>
+
+        <div class="field" id="felt-pub" style="margin-top:0.8rem"><label for="f-pub">Forventet publikum totalt (maks samtidig) *</label><input id="f-pub" type="number" min="1" step="1" inputmode="numeric">
+          <div class="hint">Alle tilskuere samlet, også bortesupportere og andre grupper. Utøvere, deltakere, artister og personell kommer i tillegg.</div></div>
 
         <div class="section-label">2 · Lokasjon</div>
         <div class="field autocomplete">
@@ -348,7 +349,6 @@
       if (!arrtype) return (err.textContent = "Velg type arrangement.");
       if (arrtype === "Musikkarrangement" && !artister.length) return (err.textContent = "Legg inn minst én artist.");
       if (arrtype === "Annet" && !g.annen_type) return (err.textContent = "Skriv hva slags arrangement det er.");
-      if (!(Number($("f-pub").value) >= 1)) return (err.textContent = "Oppgi forventet publikum totalt.");
       if (arrtype === Lop.TYPE) {
         if (!g.lop.undertype) return (err.textContent = "Velg hva slags løp, ritt eller renn det er.");
         if (!g.lop.gren) return (err.textContent = "Spesifiser løpet, rittet eller rennet, f.eks. distansene.");
@@ -364,6 +364,7 @@
         if (borte && Number($("f-pub").value) && borte > Number($("f-pub").value))
           return (err.textContent = "Bortesupporterne er en del av totalt publikum, så tallet kan ikke være større enn totalen.");
       }
+      if (!(Number($("f-pub").value) >= 1)) return (err.textContent = "Oppgi forventet publikum totalt.");
       if (!sted) return (err.textContent = "Velg en adresse eller et sted fra listen.");
       if (!miljo) return (err.textContent = "Velg innendørs, utendørs eller under tak.");
       if (!g.dato_fra) return (err.textContent = "Velg dato.");
