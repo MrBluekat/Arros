@@ -271,6 +271,7 @@
 
     // Idrett og løp bruker samme skjemaboks. Undertype styrer de ekstra feltene; løp har i tillegg felles felter.
     let sportType = "";
+    let punkter = {}; // stedsfelter med koordinater (løp)
     const sportReg = () => (sportType === Lop.TYPE ? Lop : Idrett);
     function oppsettSport(type) {
       if (type === sportType) return;
@@ -293,7 +294,13 @@
       const felter = u ? (reg === Lop ? [...Lop.FELLES, ...u.felter] : u.felter) : [];
       $("idrett-ekstra").innerHTML = felter.map((f) => `<div class="field"><label for="fi-${f.id}">${esc(f.navn)} <span class="small">(valgfritt)</span></label>` +
         (f.type === "valg" ? `<select id="fi-${f.id}" data-ifelt="${f.id}"><option value="">Velg …</option>${f.valg.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`
+          : f.type === "sted" ? `<div class="autocomplete"><input id="fi-${f.id}" data-ifelt="${f.id}" data-sted="1" maxlength="200" placeholder="${esc(f.ph || "")}" role="combobox" aria-autocomplete="list" aria-controls="fl-${f.id}"><ul id="fl-${f.id}" class="ac-list hidden" role="listbox"></ul></div>`
           : `<input id="fi-${f.id}" data-ifelt="${f.id}" ${f.type === "tall" ? 'type="number" min="0" step="1" inputmode="numeric"' : 'maxlength="200"'} placeholder="${esc(f.ph || "")}">`) + "</div>").join("");
+      // Stedsfelter (start, mål, høyeste punkt) får stedsøk, så koordinatene kan brukes til vær og søk langs traseen.
+      punkter = {};
+      felter.filter((f) => f.type === "sted").forEach((f) => StedSok.attach($("fi-" + f.id), $("fl-" + f.id), (s) => {
+        if (s) punkter[f.id] = { navn: f.navn, tekst: s.tekst, kommune: s.kommune, lat: s.lat, lon: s.lon }; else delete punkter[f.id];
+      }));
     });
 
     // Artister som merkelapper
@@ -332,7 +339,8 @@
 
     const sportData = () => ({ undertype: $("f-iu").value, gren: $("f-igren").value.trim(), utovere: Number($("f-iutov").value) || 0,
       niva: $("f-iniva").value, program: $("f-iprog").value.trim(),
-      ekstra: Object.fromEntries([...document.querySelectorAll("[data-ifelt]")].map((el) => [el.dataset.ifelt, el.value.trim()])) });
+      ekstra: Object.fromEntries([...document.querySelectorAll("[data-ifelt]")].map((el) => [el.dataset.ifelt, el.value.trim()])),
+      punkter: Object.entries(punkter).map(([id, p]) => ({ id, ...p })) });
     const arrTittel = (t) => t === "Musikkarrangement" ? "Artistene" : t === "Idrettsarrangement" ? "Idretten og deltakerne" : t === Lop.TYPE ? "Løpet og deltakerne" : "Arrangementstypen";
     $("step-1").addEventListener("submit", async (e) => {
       e.preventDefault();

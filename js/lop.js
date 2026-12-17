@@ -6,8 +6,8 @@
     { id: "distanser", navn: "Distanser", type: "tekst", ph: "F.eks. 42 km, 21 km og 5 km" },
     { id: "lengste", navn: "Lengste distanse (km)", type: "tall" },
     { id: "start", navn: "Start", type: "valg", valg: ["Fellesstart", "Puljer eller bølger", "Intervallstart", "Blandet"] },
-    { id: "startsted", navn: "Startområde", type: "tekst", ph: "F.eks. Rådhusplassen" },
-    { id: "malsted", navn: "Målområde", type: "tekst", ph: "F.eks. samme sted som start" },
+    { id: "startsted", navn: "Startområde", type: "sted", ph: "Søk etter stedet, f.eks. Rådhusplassen" },
+    { id: "malsted", navn: "Målområde", type: "sted", ph: "Søk etter stedet, eller la stå tomt hvis likt start" },
     { id: "trase", navn: "Hvor traseen går", type: "tekst", ph: "Hovedtrekk, f.eks. langs fjorden og gjennom sentrum" },
     { id: "vei", navn: "Offentlig vei i traseen", type: "valg", valg: ["Ikke på offentlig vei", "Helt stengt for trafikk", "Delvis stengt", "Åpen for trafikk", "Blandet"] },
     { id: "tidsgrense", navn: "Tidsgrense", type: "tekst", ph: "F.eks. 6 timer, eller tidsgrense ved 30 km" },
@@ -19,7 +19,8 @@
       { id: "kjente", navn: "Kjente løpere som trekker publikum", type: "tekst", ph: "Navn, eller «ingen spesielle»" },
     ] },
     { id: "terreng", navn: "Terreng-, ultra- og fjelløp", gren: "F.eks. ultraløp 100 km, fjelløp 25 km", info: "Lange løyper i terreng eller fjell, ofte langt fra vei", felter: [
-      { id: "hoydemeter", navn: "Høydemeter og høyeste punkt", type: "tekst", ph: "F.eks. 2500 høydemeter, høyeste punkt 1400 moh." },
+      { id: "hoydemeter", navn: "Høydemeter", type: "tekst", ph: "F.eks. 2500 høydemeter" },
+      { id: "hoyeste", navn: "Høyeste punkt", type: "sted", ph: "Søk etter fjelltopp eller sted" },
       { id: "bilvei", navn: "Lengste avstand fra bilvei", type: "tekst", ph: "F.eks. 8 km" },
       { id: "utstyr", navn: "Obligatorisk utstyr", type: "tekst", ph: "F.eks. vindjakke, hodelykt, førstehjelpspakke" },
       { id: "morke", navn: "Løp i mørket", type: "valg", valg: JNV },
@@ -31,6 +32,7 @@
     ] },
     { id: "ski", navn: "Skirenn og turrenn", gren: "F.eks. turrenn 54 km klassisk", info: "Langrenn, turrenn og skirenn i løype", felter: [
       { id: "fjell", navn: "Løypa går over snaufjell", type: "valg", valg: JNV },
+      { id: "hoyeste", navn: "Høyeste punkt", type: "sted", ph: "Søk etter fjelltopp eller sted" },
       { id: "scooter", navn: "Scooter eller løypemaskin i løypa", type: "valg", valg: JNV },
       { id: "temperatur", navn: "Forventet laveste temperatur", type: "tekst", ph: "F.eks. −15 °C" },
     ] },

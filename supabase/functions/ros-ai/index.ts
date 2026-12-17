@@ -399,7 +399,12 @@ function cleanLop(i: any) {
   if (!niva) throw new HttpError(400, "Velg nivå.");
   const inn = i.ekstra && typeof i.ekstra === "object" ? i.ekstra : {};
   const ekstra = Lop.alleFelter(u).map((f) => ({ id: f.id, navn: f.navn, verdi: str(inn[f.id], 200) })).filter((f) => f.verdi);
-  return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra };
+  // Steder med koordinater (start, mål, høyeste punkt) fra stedsøket. Brukes til vær og søk langs traseen.
+  const tillatt = new Map(Lop.alleFelter(u).map((f) => [f.id, f.navn]));
+  const punkter = (Array.isArray(i.punkter) ? i.punkter : []).map((x: any) => ({
+    id: str(x?.id, 30), navn: tillatt.get(str(x?.id, 30)) ?? "", tekst: str(x?.tekst, 200), kommune: str(x?.kommune, 100), lat: num(x?.lat), lon: num(x?.lon),
+  })).filter((x: any) => x.navn && x.tekst && x.lat > 57 && x.lat < 72 && x.lon > 3 && x.lon < 32).slice(0, 5);
+  return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra, punkter };
 }
 
 // Arrangørens valg for deltakersanitet i steg 3 (som for DSB-beregningen: anbefalt, færre eller flere).
@@ -578,12 +583,22 @@ function expectStatus(row: any, ...ok: string[]) {
   if (!ok.includes(row.status)) throw new HttpError(409, `Analysen er i steget «${row.status}» og kan ikke gjøre dette nå.`);
 }
 
-// Værvarsel fra MET Norway hvis arrangementet er innen 9 dager
+// Værvarsel fra MET Norway hvis arrangementet er innen 9 dager. For løp hentes varsel også for start, mål og høyeste punkt.
 async function varsel(e: any): Promise<string> {
   const dager = (Date.parse(e.dato_fra) - Date.now()) / 864e5;
   if (dager > 9 || Date.parse(e.dato_til) < Date.now() - 864e5) return "";
+  const steder: { navn: string; lat: number; lon: number }[] = [{ navn: "Arrangementsstedet", lat: e.adresse.lat, lon: e.adresse.lon }];
+  for (const p of e.lop?.punkter ?? []) {
+    // Hopp over punkter som ligger nærmere enn ca. 2 km fra et punkt som allerede er med.
+    if (steder.some((x) => Math.abs(x.lat - p.lat) < 0.02 && Math.abs(x.lon - p.lon) < 0.04)) continue;
+    steder.push({ navn: `${p.navn} (${p.tekst})`, lat: p.lat, lon: p.lon });
+  }
+  const deler = (await Promise.all(steder.map((st) => varselPunkt(e, st.lat, st.lon).then((t) => t ? `${st.navn}:\n${t}` : "")))).filter(Boolean);
+  return deler.length ? "Værvarsel fra MET Norway (yr):\n" + deler.join("\n") : "";
+}
+async function varselPunkt(e: any, lat: number, lon: number): Promise<string> {
   try {
-    const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${e.adresse.lat.toFixed(4)}&lon=${e.adresse.lon.toFixed(4)}`;
+    const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
     const res = await fetch(url, { headers: { "User-Agent": "Arros/1.0 https://arros.events" } });
     if (!res.ok) return "";
     const ts = (await res.json()).properties?.timeseries ?? [];
@@ -599,7 +614,7 @@ async function varsel(e: any): Promise<string> {
       perDag.set(dag, v);
     }
     if (!perDag.size) return "";
-    return "Værvarsel fra MET Norway (yr) for stedet:\n" + [...perDag].map(([d, v]) =>
+    return [...perDag].map(([d, v]) =>
       `${d}: ${v.min.toFixed(0)} til ${v.max.toFixed(0)} °C, maks vind ${v.vind.toFixed(0)} m/s, nedbør ca. ${v.nedbor.toFixed(1)} mm`).join("\n");
   } catch { return ""; }
 }
@@ -705,13 +720,17 @@ async function researchSteg(userId: string, body: any) {
       `Er datoen langt fram i tid, skal det sies kort at kalendere og ruteendringer ofte ikke er publisert ennå, og at dette bør sjekkes på nytt ` +
       `nærmere arrangementet. ${felles}`,
   };
+  if (e.arrtype === LOP_TYPE && e.lop) {
+    prompts.lokasjon = Lop.lokasjonPrompt(e, felles);
+    prompts.dato += Lop.datoTillegg(e);
+  }
   const met = await varsel(e);
   if (met) prompts.dato += `\n\n${met}\nTa med varselet i oppsummeringen.`;
 
   const keys = Object.keys(prompts);
   const tema: Record<string, string> = {
     arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : e.arrtype === "Idrettsarrangement" ? "idretten, deltakerne og publikum" : e.arrtype === LOP_TYPE ? "løpet, traseen, deltakerne og publikum" : "arrangementstypen",
-    lokasjon: "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
+    lokasjon: e.arrtype === LOP_TYPE ? "traseen og stedene langs den" : "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
   };
   const kjor = async (k: string) => {
     const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : k === "dato" ? 2 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE)) ? 6 : 4 });
@@ -1428,6 +1447,10 @@ function kvalitetssjekk(result: any, event: any, tall: { fr: any; et: any }) {
   if (event?.arrtype !== "Musikkarrangement" && /showstop/i.test(alleTekster)) funn.push("Ordet «showstop» er brukt på et arrangement som ikke er musikk.");
   if (/\bkonkurs/i.test(alleTekster)) funn.push("Ordet «konkurs» er brukt (trolig fra engelsk «concourse»).");
   if (/legevakt\w*[^.]{0,40}akuttmottak|akuttmottak[^.]{0,40}legevakt/i.test(alleTekster)) funn.push("Legevakt og akuttmottak nevnes sammen. Sjekk at legevakt ikke er regnet som akuttmottak.");
+  if (event?.arrtype === LOP_TYPE) {
+    const alt = alleTekster + "\n" + hendelser.flatMap((h: any) => [...(h.risikoreduserende ?? []), ...(h.konsekvensreduserende ?? [])].map((t: any) => t.tiltak)).join("\n");
+    if (!/terskel|terskler|WBGT/i.test(alt)) funn.push("Analysen nevner ingen terskler for vær (f.eks. WBGT) for når løpet endres eller avlyses.");
+  }
   if (rettet) funn.push(`${rettet} tekstfelt fikk faste ordfeil rettet automatisk.`);
   return { ...ut, kvalitet: { funn, rettet, tidspunkt: new Date().toISOString() } };
 }

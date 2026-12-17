@@ -48,7 +48,8 @@ export const UNDERTYPER: LopUndertype[] = [
   {
     id: "terreng", navn: "Terreng-, ultra- og fjelløp",
     felter: [
-      { id: "hoydemeter", navn: "Høydemeter og høyeste punkt" },
+      { id: "hoydemeter", navn: "Høydemeter" },
+      { id: "hoyeste", navn: "Høyeste punkt" },
       { id: "bilvei", navn: "Lengste avstand fra bilvei" },
       { id: "utstyr", navn: "Obligatorisk utstyr" },
       { id: "morke", navn: "Løp i mørket" },
@@ -78,6 +79,7 @@ export const UNDERTYPER: LopUndertype[] = [
     id: "ski", navn: "Skirenn og turrenn",
     felter: [
       { id: "fjell", navn: "Løypa går over snaufjell" },
+      { id: "hoyeste", navn: "Høyeste punkt" },
       { id: "scooter", navn: "Scooter eller løypemaskin i løypa" },
       { id: "temperatur", navn: "Forventet laveste temperatur" },
     ],
@@ -86,7 +88,8 @@ export const UNDERTYPER: LopUndertype[] = [
     scenarier: "nedkjøling og frostskader; værskifte og dårlig sikt på snaufjellet; fall i utforkjøringer; deltaker som blir borte i dårlig vær; " +
       "hjertestans langt fra vei; kollisjon med scooter eller løypemaskin; evakuering med scooter i dårlig vær; avlysning eller avkorting midt i rennet",
     faktorA: "Klassisk musikk (klassisk). Faktor B: Utendørs for øvrig (ute_ovrig)",
-    regler: "Kulde og vind skal vurderes sammen (vindavkjøling).",
+    regler: "Kulde og vind skal vurderes sammen (vindavkjøling, effektiv temperatur). Terskler for kulde skal følge Skiforbundets regler for " +
+      "konkurranser i kulde, og det skal fastsettes på forhånd ved hvilken temperatur og vind rennet utsettes, forkortes eller avlyses, og hvem som beslutter.",
   },
   {
     id: "triatlon", navn: "Triatlon og multisport",
@@ -101,7 +104,9 @@ export const UNDERTYPER: LopUndertype[] = [
     scenarier: "drukning eller nesten-drukning i svømmeetappen; panikk og trengsel i vannet ved start; kaldt vann og nedkjøling; " +
       "hjertestans under svømmingen; velt og kollisjon på sykkeletappen; trafikk i sykkeltraseen; heteslag på løpeetappen; trengsel i skifteområdet",
     faktorA: "Klassisk musikk (klassisk). Faktor B: Utendørs for øvrig (ute_ovrig)",
-    regler: "Drukning eller nesten-drukning i svømmeetappen skal alltid være en egen hendelse.",
+    regler: "Drukning eller nesten-drukning i svømmeetappen skal alltid være en egen hendelse. Vanntemperaturen styrer bruk av våtdrakt og " +
+      "om svømmingen forkortes eller avlyses, etter World Triathlon- og Triatlonforbundets regler; lufttemperaturen teller også. Som veiledning er laveste " +
+      "anbefalte vanntemperatur for konkurranse om lag 12 °C med våtdrakt og 16 °C uten. Vanntemperaturen måles før start på flere steder i svømmeløypa.",
   },
   {
     id: "annen", navn: "Annet løp, ritt eller renn",
@@ -113,6 +118,49 @@ export const UNDERTYPER: LopUndertype[] = [
 ];
 
 export const undertype = (id: string) => UNDERTYPER.find((u) => u.id === id);
+
+const verdi = (l: any, id: string) => (l?.ekstra ?? []).find((f: any) => f.id === id)?.verdi ?? "";
+const punkt = (l: any, id: string) => (l?.punkter ?? []).find((p: any) => p.id === id);
+
+// Søk om stedet for løp: traseen, ikke konserter og festivaler på adressen.
+export function lokasjonPrompt(e: any, felles: string): string {
+  const l = e.lop;
+  const start = punkt(l, "startsted")?.tekst || verdi(l, "startsted") || e.adresse.tekst;
+  const mal = punkt(l, "malsted")?.tekst || verdi(l, "malsted");
+  const hoy = punkt(l, "hoyeste")?.tekst || verdi(l, "hoyeste");
+  const trase = verdi(l, "trase"), km = verdi(l, "lengste");
+  return `Undersøk traseen for ${l.undertype_navn.toLowerCase()} (${l.gren}): start ${start}${mal ? `, mål ${mal}` : ""}` +
+    `${hoy ? `, høyeste punkt ${hoy}` : ""}${trase ? `, traseen går ${trase}` : ""}${km ? `, lengste distanse ${km} km` : ""}. ` +
+    `Kommune: ${e.adresse.kommune || "ukjent"}. Søk etter: ` +
+    `1) tidligere løp, ritt og renn i samme område eller på samme trasé, og hendelser der (hjertestans, kollaps, heteslag, ulykker, deltakere som ble borte, ` +
+    `redningsaksjoner, avbrudd eller avlysning på grunn av vær). Søk på navnet på slike løp sammen med ord som «hjertestans», «kollaps», «avbrutt», «avlyst» og «savnet». ` +
+    `2) Farer langs traseen: skred- og flomsoner (NVE), bratte partier, kryssing av elver og bekker, vann og sjø, kryssing av jernbane og sterkt trafikkerte veier, ` +
+    `tunneler og bruer, og strekninger der traseen går langt fra bilvei. ` +
+    `3) Mobildekning der traseen går i terreng eller fjell, hvis det er relevant. ` +
+    `4) Nærmeste sykehus med akuttmottak, legevakt og ambulansestasjon fra start, mål og andre deler av traseen, med omtrentlig kjøretid. Legevakt er ikke akuttmottak. ` +
+    `5) Adkomst for nødetater til traseen og til start- og målområdet. ` +
+    `Ligger start, mål eller deler av traseen på et område med egne regler for adgang (f.eks. militært område, privat grunn eller naturvernområde), ta det med. ${felles}`;
+}
+
+// Tillegg til datosøket for løp: været kan være ulikt langs traseen.
+export function datoTillegg(e: any): string {
+  const l = e.lop;
+  const hoy = punkt(l, "hoyeste")?.tekst || verdi(l, "hoyeste");
+  const mal = punkt(l, "malsted")?.tekst || verdi(l, "malsted");
+  return ` Arrangementet er ${l.undertype_navn.toLowerCase()}, og deltakerne er ute i flere timer. Beskriv også typisk luftfuktighet, sol og vind, ` +
+    `siden de avgjør varmebelastningen (WBGT), og hvordan været kan være ulikt langs traseen${hoy ? `, særlig på høyeste punkt (${hoy})` : ""}` +
+    `${mal ? ` og ved målet (${mal})` : ""}. Ta med typisk vanntemperatur hvis det er svømming, og typisk kulde og vind hvis det er vinter.`;
+}
+// Terskler for vær (veiledende). Kilde: flaggsystemet til American College of Sports Medicine (ACSM) for løp i varme og kulde,
+// målt i WBGT (våttemperatur som tar med luftfuktighet, sol og vind). Nyere forskning tilsier at grensen for maraton kan ligge lavere enn 28 °C.
+export const TERSKLER = "Fastsatte terskler for vær skal alltid være med, enten som egen hendelse eller som tiltak: målbare grenser og " +
+  "beslutningspunkter for når løpet endres, forkortes, utsettes eller avlyses, når beslutningen tas, og hvem som tar den (f.eks. løpsleder sammen med " +
+  "medisinsk ansvarlig, og politiet der veier er stengt). For varme brukes WBGT (våttemperatur som tar med luftfuktighet, sol og vind), ikke bare " +
+  "lufttemperatur. Som veiledning brukes flaggsystemet fra American College of Sports Medicine (ACSM): grønt under 18 °C WBGT (lav risiko), " +
+  "gult 18–23 °C (økt risiko, deltakerne varsles), rødt 23–28 °C (utsatte deltakere bør bryte, alle senker tempoet), svart over 28 °C (løpet avlyses " +
+  "eller gjøres frivillig), og hvitt under 10 °C (økt fare for nedkjøling). Nyere forskning tilsier at grensen for maraton kan ligge lavere enn 28 °C. " +
+  "Skriv at verdiene er veiledende og fastsettes av arrangøren og medisinsk ansvarlig.";
+
 // Alle felter for en undertype: felles først, så de som hører til undertypen.
 export const alleFelter = (u: LopUndertype) => [...FELLES, ...u.felter];
 
@@ -128,8 +176,10 @@ export function lopKontekst(l: any): string[] {
   ];
   if (l.program) linjer.push(`Program: ${l.program}`);
   for (const f of l.ekstra ?? []) if (f.verdi) linjer.push(`${f.navn}: ${f.verdi}`);
+  if (l.punkter?.length) linjer.push(`Punkter langs traseen: ${l.punkter.map((p: any) => `${p.navn}: ${p.tekst} (lat ${p.lat.toFixed(4)}, lon ${p.lon.toFixed(4)})`).join("; ")}`);
   linjer.push("", "Regler for denne typen arrangement:");
   linjer.push("- Hjertestans hos deltaker skal alltid være en egen uønsket hendelse.");
+  linjer.push(`- ${TERSKLER}`);
   if (u.scenarier) linjer.push(`- Disse scenariene skal alltid vurderes som egne hendelser når de kan forekomme her: ${u.scenarier}.`);
   if (u.regler) linjer.push(`- ${u.regler}`);
   linjer.push(
