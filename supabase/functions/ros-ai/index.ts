@@ -157,7 +157,10 @@ async function claude(opts: { context: string; prompt: string; tool: any; maxTok
       console.error("Ugyldig JSON fra AI", text.slice(0, 500));
     }
   }
-  throw new HttpError(502, "AI-en klarte ikke å fullføre dette steget. Trykk «Prøv igjen».");
+  // Forbruket fra mislykkede forsøk følger med feilen, så det kan telles med.
+  const feil: any = new HttpError(502, "AI-en klarte ikke å fullføre dette steget. Trykk «Prøv igjen».");
+  feil.usages = usages;
+  throw feil;
 }
 
 // Parallelle kall med samme start kan ikke bruke hverandres cache før ett av svarene har startet.
@@ -216,7 +219,8 @@ async function vask(context: string, tema: string, tekst: string) {
     return { tekst: ny.length > 40 ? ny : tekst, usage };
   } catch (e) {
     console.warn("Vask av research feilet, bruker original", e instanceof Error ? e.message : e);
-    return { tekst, usage: null };
+    const u = (e as any)?.usages;
+    return { tekst, usage: u?.length ? sumUsage(u) : null };
   }
 }
 
@@ -265,7 +269,7 @@ async function research(opts: { context: string; prompt: string; maxSearches: nu
       tools: verktoy,
       messages: [...messages, { role: "assistant", content: utenAapneSok(siste.content) },
         { role: "user", content: "Skriv nå oppsummeringen ut fra det du allerede har funnet. Ikke søk mer." }],
-    });
+    }).catch((e: any) => { e.usages = usages; throw e; });
     usages.push(data.usage);
     siste = data;
     for (const c of data.content ?? []) {
@@ -920,7 +924,10 @@ async function analyser(userId: string, body: any) {
     tool: { name: "deltakersanitet", input_schema: { type: "object", properties: { deltakersanitet: DELTAKERSANITET }, required: ["deltakersanitet"] } },
     maxTokens: 5000,
     cache: false,
-  }).catch((e) => { console.warn("Oppdatering av deltakersanitet feilet, beholder den gamle", e instanceof Error ? e.message : e); return null; }) : Promise.resolve(null);
+  }).catch((e: any) => {
+    console.warn("Oppdatering av deltakersanitet feilet, beholder den gamle", e instanceof Error ? e.message : e);
+    return e?.usages?.length ? { input: {}, usage: sumUsage(e.usages) } : null;
+  }) : Promise.resolve(null);
   // Hver gruppe får et svarformat som bare tillater gruppens kategorier. Det hindrer at hendelser havner i
   // feil kategori (og at kategorier faller ut), men gjør at gruppene ikke kan dele cache.
   const svar = await Promise.all(kategoriGrupper(row.event).map((gruppe) => claude({
@@ -952,7 +959,7 @@ async function analyser(userId: string, body: any) {
   const dsSvar = await dsOppdatering;
   if (dsSvar) {
     usage = addUsage(usage, dsSvar.usage, "deltakersanitet");
-    const ny = rensDeltakersanitet(dsSvar.input.deltakersanitet);
+    const ny = rensDeltakersanitet(dsSvar.input?.deltakersanitet);
     if (ny && ny.poster.length) {
       row.profiler = { ...row.profiler, deltakersanitet: { ...ny, kundevalg: row.profiler.deltakersanitet?.kundevalg } };
       await save(row.id, { profiler: row.profiler });
@@ -969,7 +976,8 @@ async function analyser(userId: string, body: any) {
   const rang = (k: string) => { const i = (KATEGORIER as readonly string[]).indexOf(k); return i < 0 ? 99 : i; };
   alle.sort((a, b) => rang(a.kategori) - rang(b.kategori));
   // Hendelser med risiko 1–2 gir sjelden tiltak av verdi og tas ikke med.
-  const hendelser = alle.filter((h: any) => clamp15(h.s) * clamp15(h.k) > 2).slice(0, 70).map((h: any, i: number) => {
+  // Taket settes høyt: duplikatene fjernes etterpå, og hendelsene er sortert etter kategori, så et lavt tak her kutter bort hele kategorier.
+  const hendelser = alle.filter((h: any) => clamp15(h.s) * clamp15(h.k) > 2).slice(0, 120).map((h: any, i: number) => {
     const s = clamp15(h.s), k = clamp15(h.k);
     return {
       nr: i + 1, kategori: str(h.kategori, 80), hendelse: str(h.hendelse, 200), arsak: str(h.arsak, 600),
@@ -997,7 +1005,7 @@ async function analyser(userId: string, body: any) {
         "eller innsjø, eller flom og skred) er heller IKKE duplikater. Brann på ulike steder eller fra ulike kilder (f.eks. scene, tribune, kjøretøy, gass) " +
         "er IKKE duplikater, og heller ikke HMS-hendelser i ulike faser. Er det ingen duplikater, svar med tom liste.",
       tool: TOOL_DUPLIKATER,
-      maxTokens: 2000,
+      maxTokens: 10000,
       cache: false,
     });
     usage = addUsage(usage, d.usage, "duplikater");
@@ -1018,6 +1026,8 @@ async function analyser(userId: string, body: any) {
     }
   } catch (e) {
     console.warn("Duplikatsjekk feilet, fortsetter uten", e instanceof Error ? e.message : e);
+    const u = (e as any)?.usages;
+    if (u?.length) usage = addUsage(usage, sumUsage(u), "duplikater");
   }
   if (unike.length < 5) throw new HttpError(502, "AI-en fant for få hendelser. Prøv igjen.");
   const omr = (o: string) => omradeKart.get(o) ?? o;
@@ -1606,17 +1616,31 @@ async function eksport(userId: string, body: any) {
   return { versjon: v, antall: n };
 }
 
+// Forbruk fra kall som feilet (claude() legger det ved feilen) lagres på analysen. Feiler dette, ignoreres det.
+async function tellFeiletForbruk(body: any, uid: string, e: unknown) {
+  try {
+    const us: Usage[] = (e as any)?.usages ?? [];
+    const id = str(body?.id, 60);
+    if (!us.length || !id || !uid) return;
+    const { data } = await admin.from("ros_analyses").select("usage").eq("id", id).eq("user_id", uid).maybeSingle();
+    if (!data) return;
+    await admin.from("ros_analyses").update({ usage: addUsage(data.usage, sumUsage(us), `feilet_${str(body?.action, 30)}`) }).eq("id", id);
+  } catch { /* ikke viktig nok til å stoppe svaret */ }
+}
+
 // ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   const headers = { ...cors(req), "Content-Type": "application/json" };
   if (req.method === "OPTIONS") return new Response("ok", { headers });
+  let body: any = {}, uid = "";
   try {
     if (req.method !== "POST") throw new HttpError(405, "Bare POST.");
     const auth = req.headers.get("Authorization") ?? "";
     const { data: { user } } = await admin.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
     if (!user) throw new HttpError(401, "Du må være innlogget.");
+    uid = user.id;
 
-    const body = await req.json().catch(() => ({}));
+    body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
       { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport,
         oppdater_svar: oppdaterSvar, admin_kvalitet: adminKvalitet };
@@ -1625,6 +1649,8 @@ Deno.serve(async (req) => {
     const out = await fn(user.id, body);
     return new Response(JSON.stringify(out), { headers });
   } catch (e) {
+    // Et steg som feiler etter at AI-en har svart, skal likevel telle kostnaden i analysen.
+    await tellFeiletForbruk(body, uid, e);
     const status = e instanceof HttpError ? e.status : 500;
     if (!(e instanceof HttpError)) console.error(e);
     const msg = e instanceof HttpError ? e.message : "Uventet feil på serveren.";
