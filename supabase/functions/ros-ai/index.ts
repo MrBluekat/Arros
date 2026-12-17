@@ -10,12 +10,13 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
-  KATEGORIER, FASER as FASER_LISTE,
+  KATEGORIER, FASER as FASER_LISTE, FASER_LOP,
 } from "./mal.ts";
-import { beregn, omregn, profilVerktoy } from "./sanitet.ts";
+import { beregn, omregn, profilVerktoy, DELTAKERSANITET } from "./sanitet.ts";
 import { NIVAER, undertype, idrettKontekst } from "./idrett.ts";
 import * as Lop from "./lop.ts";
 const { LOP_TYPE } = Lop;
+const faserFor = (e: any) => (e?.arrtype === LOP_TYPE ? FASER_LOP : FASER_LISTE);
 
 // Hendelser lages i tre parallelle grupper, så hvert svar holder seg kort.
 const KATEGORI_GRUPPER_STANDARD: string[][] = [
@@ -192,7 +193,10 @@ const TOOL_VASK = {
   name: "research_vasket",
   input_schema: { type: "object", properties: { tekst: { type: "string" } }, required: ["tekst"] },
 };
+// Tegn på at teksten trenger redigering. Er teksten kort og uten slike tegn, hoppes vasken over.
+const SKITTEN = /\b(jeg|vi|meg|oss|vår|våre)\b|\*\*|^#|\bArros\b|\bAI\b|kunstig intelligens|ikke (annonsert|omtalt|bekreftet)|https?:\/\//im;
 async function vask(context: string, tema: string, tekst: string) {
+  if (tekst.length <= 1500 && !SKITTEN.test(tekst)) return { tekst, usage: null };
   try {
     const { input, usage } = await claude({
       context,
@@ -398,6 +402,23 @@ function cleanLop(i: any) {
   return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra };
 }
 
+// Arrangørens valg for deltakersanitet i steg 3 (som for DSB-beregningen: anbefalt, færre eller flere).
+const DS_TALL = ["forstehjelpere", "sykepleiere", "leger", "ambulanser", "hjertestartere"] as const;
+function cleanDeltakerValg(v: any) {
+  if (!v || typeof v !== "object") return undefined;
+  const valg = ["anbefalt", "faerre", "flere"].includes(v.valg) ? v.valg : "anbefalt";
+  const ut: any = { valg };
+  if (valg === "anbefalt") return ut;
+  for (const k of DS_TALL) {
+    if (v[k] === "" || v[k] === null || v[k] === undefined || !isFinite(Number(v[k])))
+      throw new HttpError(400, "Oppgi planlagt antall for alt sanitetspersonell for deltakerne (0 hvis ingen).");
+    ut[k] = Math.max(0, Math.min(500, Math.round(num(v[k]))));
+  }
+  ut.begrunnelse = str(v.begrunnelse, 1000);
+  if (!ut.begrunnelse) throw new HttpError(400, "Begrunn hvorfor sanitetsbemanningen for deltakerne avviker fra anbefalingen.");
+  return ut;
+}
+
 function rensDeltakersanitet(d: any) {
   if (!d || typeof d !== "object") return undefined;
   const n = (x: unknown) => Math.max(0, Math.min(500, Math.round(num(x))));
@@ -527,6 +548,10 @@ function eventContext(row: any) {
         `${ds.hjertestartere} hjertestartere. Mobile enheter: ${ds.mobile_enheter}.`,
       ...(ds.poster ?? []).map((x: any) => `- ${x.sted}: ${x.bemanning}${x.utstyr ? ` (${x.utstyr})` : ""}`),
       `Begrunnelse: ${ds.begrunnelse}`);
+    const kv = ds.kundevalg;
+    if (kv) out.push(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen for deltakerne til grunn."
+      : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt for deltakerne: ${kv.leger} leger, ${kv.sykepleiere} sykepleiere, ` +
+        `${kv.forstehjelpere} førstehjelpere, ${kv.ambulanser} ambulanser og ${kv.hjertestartere} hjertestartere. Begrunnelse: ${kv.begrunnelse}`);
   }
   const qs = row.questions ?? [];
   const as = row.answers ?? {};
@@ -689,7 +714,7 @@ async function researchSteg(userId: string, body: any) {
     lokasjon: "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
   };
   const kjor = async (k: string) => {
-    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE)) ? 6 : 4 });
+    const r = await research({ context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : k === "dato" ? 2 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE)) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     const merket = r.usages.map((u) => ({ ...u, _steg: `research_${k}` }));
     return { ...r, tekst: v.tekst, usages: v.usage ? [...merket, { ...v.usage, _steg: "vask" }] : merket };
@@ -823,7 +848,7 @@ async function detaljer(userId: string, body: any) {
   let usage = addUsage(row.usage, q.usage, "sporsmal");
   usage = addUsage(usage, p.usage, "profiler");
   await save(row.id, { questions, profiler, sanitet, status: "sporsmal", usage });
-  return { status: "sporsmal", questions, sanitet };
+  return { status: "sporsmal", questions, sanitet, deltakersanitet: profiler.deltakersanitet ?? null };
 }
 
 async function analyser(userId: string, body: any) {
@@ -853,9 +878,22 @@ async function analyser(userId: string, body: any) {
     }
     row.sanitet = { ...row.sanitet, kundevalg };
   }
-  await save(row.id, { answers, sanitet: row.sanitet ?? {}, status: "analyserer", error: null });
+  // Arrangørens valg for deltakersanitet (løp, ritt og renn)
+  const erLop = row.event.arrtype === LOP_TYPE && row.profiler?.deltakersanitet;
+  if (erLop && body.deltaker_valg) row.profiler = { ...row.profiler, deltakersanitet: { ...row.profiler.deltakersanitet, kundevalg: cleanDeltakerValg(body.deltaker_valg) } };
+  await save(row.id, { answers, sanitet: row.sanitet ?? {}, profiler: row.profiler ?? {}, status: "analyserer", error: null });
 
   const ctx = eventContext(row);
+  // Deltakersaniteten ble laget før oppfølgingsspørsmålene var besvart. Den oppdateres med svarene, parallelt med hendelsene.
+  const dsOppdatering = erLop ? claude({
+    context: ctx,
+    prompt: "Oppdater sanitetsvurderingen for deltakerne (deltakersanitet) ut fra svarene på oppfølgingsspørsmålene, f.eks. nøyaktig start- og målområde, " +
+      "tilleggsløp og barneløp, hjertestartere og samband. Behold det som fortsatt stemmer. Bruk stedsnavnene fra svarene. Alle løp skal dekkes, også tilleggsløp " +
+      "med egen trasé eller eget målområde. Arrangørens eget valg av bemanning (hvis oppgitt) skal ikke endres; dette er anbefalingen. Hold tekstene korte.",
+    tool: { name: "deltakersanitet", input_schema: { type: "object", properties: { deltakersanitet: DELTAKERSANITET }, required: ["deltakersanitet"] } },
+    maxTokens: 5000,
+    cache: false,
+  }).catch((e) => { console.warn("Oppdatering av deltakersanitet feilet, beholder den gamle", e instanceof Error ? e.message : e); return null; }) : Promise.resolve(null);
   // Hver gruppe får et svarformat som bare tillater gruppens kategorier. Det hindrer at hendelser havner i
   // feil kategori (og at kategorier faller ut), men gjør at gruppene ikke kan dele cache.
   const svar = await Promise.all(kategoriGrupper(row.event).map((gruppe) => claude({
@@ -878,12 +916,21 @@ async function analyser(userId: string, body: any) {
         "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 6–12. " : "") +
       "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i. " +
       "Dekk alle kategoriene i gruppen som er relevante for arrangementet.",
-    tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe) },
+    tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe, faserFor(row.event)) },
     maxTokens: 12000,
     cache: false,
   })));
 
   let usage = row.usage;
+  const dsSvar = await dsOppdatering;
+  if (dsSvar) {
+    usage = addUsage(usage, dsSvar.usage, "deltakersanitet");
+    const ny = rensDeltakersanitet(dsSvar.input.deltakersanitet);
+    if (ny && ny.poster.length) {
+      row.profiler = { ...row.profiler, deltakersanitet: { ...ny, kundevalg: row.profiler.deltakersanitet?.kundevalg } };
+      await save(row.id, { profiler: row.profiler });
+    }
+  }
   const omrader = new Set<string>();
   const alle: any[] = [];
   svar.forEach((s, gi) => {
@@ -894,7 +941,8 @@ async function analyser(userId: string, body: any) {
   // Sorter etter kategori-rekkefølgen i malen og nummerer på nytt
   const rang = (k: string) => { const i = (KATEGORIER as readonly string[]).indexOf(k); return i < 0 ? 99 : i; };
   alle.sort((a, b) => rang(a.kategori) - rang(b.kategori));
-  const hendelser = alle.slice(0, 70).map((h: any, i: number) => {
+  // Hendelser med risiko 1–2 gir sjelden tiltak av verdi og tas ikke med.
+  const hendelser = alle.filter((h: any) => clamp15(h.s) * clamp15(h.k) > 2).slice(0, 70).map((h: any, i: number) => {
     const s = clamp15(h.s), k = clamp15(h.k);
     return {
       nr: i + 1, kategori: str(h.kategori, 80), hendelse: str(h.hendelse, 200), arsak: str(h.arsak, 600),
@@ -904,14 +952,21 @@ async function analyser(userId: string, body: any) {
   });
   // Hendelsene lages i parallelle grupper som ikke ser hverandre. Fjern duplikater.
   let unike = hendelser;
+  // Områdene kommer fra parallelle grupper og får ofte litt ulike navn. De slås sammen i samme kall som duplikatsjekken.
+  const alleOmrader = [...new Set([...omrader, ...hendelser.map((h) => h.omrade).filter(Boolean)])];
+  let omradeKart = new Map<string, string>();
   try {
     const d = await claude({
       context: ctx,
-      prompt: "Her er de uønskede hendelsene i analysen:\n\n" +
+      prompt: `Områdenavn brukt i analysen:\n${alleOmrader.map((o) => `- ${o}`).join("\n")}\n\n` +
+        "Slå sammen områdenavn som betyr det samme stedet til ett kort og tydelig navn (f.eks. «Startområdet ved Huseby leir», «Startområdet Huseby leir» og " +
+        "«Startområdet (Huseby leir)» blir «Startområdet ved Huseby leir», og ulike beskrivelser av hele løypa blir «Løypa»). Steder som er ulike, skal ikke slås sammen.\n\n" +
+        "Her er de uønskede hendelsene i analysen:\n\n" +
         hendelser.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}`).join("\n") +
-        "\n\nFinn hendelser som beskriver SAMME scenario (samme sted, samme hovedårsak og samme type utfall), selv om de er formulert " +
-        "ulikt eller ligger i ulike kategorier. For hver slik gruppe: behold den som er best formulert, og list resten under fjern. " +
-        "Hendelser i ulike faser eller områder, eller med vesentlig ulikt utfall, er IKKE duplikater. Naturfarer med ulik årsak (f.eks. overvann og flom i vassdrag " +
+        "\n\nFinn hendelser som beskriver SAMME scenario (samme hovedårsak og samme type utfall for samme gruppe mennesker), selv om de er formulert " +
+        "ulikt, ligger i ulike kategorier eller er lagt til ulike steder der risikoen er den samme (f.eks. «Nedkjøling hos løpere i regn» i løypa og «Kaldt vær gir nedkjøling» ved mål, " +
+        "eller «Fallende portal» i to kategorier). For hver slik gruppe: behold den som er best formulert, og list resten under fjern. " +
+        "Hendelser i ulike faser, med vesentlig ulikt utfall, eller der stedet gir vesentlig ulik risiko, er IKKE duplikater. Naturfarer med ulik årsak (f.eks. overvann og flom i vassdrag " +
         "eller innsjø, eller flom og skred) er heller IKKE duplikater. Brann på ulike steder eller fra ulike kilder (f.eks. scene, tribune, kjøretøy, gass) " +
         "er IKKE duplikater, og heller ikke HMS-hendelser i ulike faser. Er det ingen duplikater, svar med tom liste.",
       tool: TOOL_DUPLIKATER,
@@ -919,6 +974,11 @@ async function analyser(userId: string, body: any) {
       cache: false,
     });
     usage = addUsage(usage, d.usage, "duplikater");
+    for (const g of d.input.omrader ?? []) {
+      const navn = str(g?.navn, 100);
+      if (!navn) continue;
+      for (const v of g?.varianter ?? []) { const x = str(v, 100); if (x) omradeKart.set(x, navn); }
+    }
     const fjern = new Set<number>();
     for (const g of d.input.duplikater ?? []) {
       const behold = Math.round(num(g?.behold));
@@ -933,15 +993,19 @@ async function analyser(userId: string, body: any) {
     console.warn("Duplikatsjekk feilet, fortsetter uten", e instanceof Error ? e.message : e);
   }
   if (unike.length < 5) throw new HttpError(502, "AI-en fant for få hendelser. Prøv igjen.");
-  const result = { omrader: [...omrader].slice(0, 15), hendelser: unike };
+  const omr = (o: string) => omradeKart.get(o) ?? o;
+  unike = unike.map((h) => ({ ...h, omrade: omr(h.omrade) }));
+  const samlet = [...new Set([...[...omrader].map(omr), ...unike.map((h) => h.omrade).filter(Boolean)])];
+  const result = { omrader: samlet.slice(0, 15), hendelser: unike };
   await save(row.id, { result, status: "tiltak", usage });
   return { status: "tiltak", antall: unike.length };
 }
 
 // Kopi av hendelsesskjemaet der kategori bare kan være én av gruppens kategorier
-function medKategorier(schema: any, kategorier: string[]) {
+function medKategorier(schema: any, kategorier: string[], faser: string[]) {
   const c = JSON.parse(JSON.stringify(schema));
   c.properties.hendelser.items.properties.kategori.enum = kategorier;
+  c.properties.hendelser.items.properties.fase.enum = faser;
   return c;
 }
 
@@ -1011,9 +1075,15 @@ async function oppsummer(userId: string, body: any) {
     `Risikoreduserende: ${h.risikoreduserende.map((t: any) => t.tiltak).join("; ")}. ` +
     `Konsekvensreduserende: ${h.konsekvensreduserende.map((t: any) => t.tiltak).join("; ")}.`).join("\n");
 
+  // Tallene regnes ut her, så sammendraget ikke bygger på AI-ens egen telling.
+  const tell = (felt: string) => ({ rod: hs.filter((h) => h[felt] === "rød").length, gul: hs.filter((h) => h[felt] === "gul").length, gronn: hs.filter((h) => h[felt] === "grønn").length });
+  const fr = tell("sone"), et = tell("sone_etter");
+  const ikkeGronn = hs.filter((h) => h.sone_etter !== "grønn").map((h) => `${h.nr} ${h.hendelse} (${h.sone_etter})`);
+  const fakta = `Fakta som skal brukes nøyaktig (ikke tell selv): ${hs.length} hendelser. Før tiltak: ${fr.rod} røde, ${fr.gul} gule og ${fr.gronn} grønne. ` +
+    `Etter tiltak: ${et.rod} røde, ${et.gul} gule og ${et.gronn} grønne.` + (ikkeGronn.length ? ` Hendelser som ikke er grønne etter tiltak: ${ikkeGronn.join("; ")}.` : "");
   const { input, usage } = await claude({
     context: eventContext(row),
-    prompt: "Steg 3 av 3: Her er den ferdige analysen:\n\n" + tabell + "\n\n" +
+    prompt: "Steg 3 av 3: Her er den ferdige analysen:\n\n" + tabell + "\n\n" + fakta + "\n\n" +
       "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), de største risikoene, forutsetninger og avgrensninger. " +
       "Har arrangøren valgt en annen sanitetsbemanning enn anbefalt, vurder avviket kort under forutsetninger. " +
       "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. " +
@@ -1032,7 +1102,8 @@ async function oppsummer(userId: string, body: any) {
     neste_steg: arr(input.neste_steg),
     generert: new Date().toISOString(),
   };
-  await save(row.id, { result: { ...row.result, ...oppsummering }, status: "ferdig", usage: addUsage(row.usage, usage, "oppsummering") });
+  const ferdig = kvalitetssjekk({ ...row.result, ...oppsummering }, row.event, { fr, et });
+  await save(row.id, { result: ferdig, status: "ferdig", usage: addUsage(row.usage, usage, "oppsummering") });
   return { status: "ferdig" };
 }
 
@@ -1147,6 +1218,8 @@ async function aiHendelse(userId: string, body: any) {
   }
 
   // 2) Vurdering
+  const verktoy = JSON.parse(JSON.stringify(TOOL_NY_HENDELSE));
+  verktoy.input_schema.properties.fase.enum = faserFor(row.event);
   const v = await claude({
     context: ctx,
     prompt: `${beskrivelse}\n${funn ? `Nye funn fra nettsøk:\n${funn}\n` : ""}` +
@@ -1154,7 +1227,7 @@ async function aiHendelse(userId: string, body: any) {
       "2–4 risikoreduserende og 2–4 konsekvensreduserende tiltak (dsb tom tekst hvis ingen henvisning), og S og K etter tiltak med kommentar. " +
       "S etter skal ikke være høyere enn S før, og K etter ikke høyere enn K før. Behold arrangørens formulering av hendelsen hvis den er god. " +
       "Velg passende kategori, fase og område. Hold tekstene korte.",
-    tool: TOOL_NY_HENDELSE,
+    tool: verktoy,
     maxTokens: 4000,
     cache: false,
   });
@@ -1300,6 +1373,160 @@ async function redigerTekst(userId: string, body: any) {
   throw new HttpError(400, "Ukjent felt.");
 }
 
+// ---------------------------------------------------------------------------
+// Automatisk kvalitetssjekk etter at analysen er ferdig.
+// Retter faste ordfeil (fornorskede engelske ord o.l.) og noterer funn som admin kan se.
+// ---------------------------------------------------------------------------
+const ORDRETTING: [RegExp, string][] = [
+  [/\bStewards\b/g, "Verter"], [/\bstewards\b/g, "verter"], [/\bSteward\b/g, "Vert"], [/\bsteward\b/g, "vert"],
+  [/\bCrew\b/g, "Mannskap"], [/\bcrew\b/g, "mannskap"],
+  [/\bAksess\b/g, "Adkomst"], [/\baksess\b/g, "adkomst"],
+  [/\bfotogrøft(en)?\b/g, "scenegrav$1"], [/\bfrontsperre(n|r|ne)?\b/g, "scenebarrikade$1"],
+];
+const ORDRETTING_LOP: [RegExp, string][] = [[/\bMatstasjon/g, "Matestasjon"], [/\bmatstasjon/g, "matestasjon"]];
+const TALLORD: Record<string, number> = { ingen: 0, null: 0, én: 1, en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9, ti: 10 };
+
+function kvalitetssjekk(result: any, event: any, tall: { fr: any; et: any }) {
+  const funn: string[] = [];
+  let rettet = 0;
+  const regler = event?.arrtype === LOP_TYPE ? [...ORDRETTING, ...ORDRETTING_LOP] : ORDRETTING;
+  const rett = (t: any) => {
+    if (typeof t !== "string") return t;
+    let ut = t;
+    for (const [re, ny] of regler) ut = ut.replace(re, ny);
+    if (ut !== t) rettet++;
+    return ut;
+  };
+  const tiltak = (xs: any[]) => (xs ?? []).map((x) => ({ ...x, tiltak: rett(x.tiltak) }));
+  const hendelser = (result.hendelser ?? []).map((h: any) => ({
+    ...h, hendelse: rett(h.hendelse), arsak: rett(h.arsak), begrunnelse: rett(h.begrunnelse), kommentar: rett(h.kommentar),
+    risikoreduserende: tiltak(h.risikoreduserende), konsekvensreduserende: tiltak(h.konsekvensreduserende),
+  }));
+  const ut = {
+    ...result, hendelser,
+    sammendrag: rett(result.sammendrag), akseptert_risikoniva: rett(result.akseptert_risikoniva),
+    forutsetninger: (result.forutsetninger ?? []).map(rett), avgrensninger: (result.avgrensninger ?? []).map(rett), neste_steg: (result.neste_steg ?? []).map(rett),
+  };
+  // Tall foran en sone i sammendraget skal finnes blant de faktiske tallene.
+  const gyldige = new Set([tall.fr.rod, tall.fr.gul, tall.fr.gronn, tall.et.rod, tall.et.gul, tall.et.gronn]);
+  const re = /\b(\d+|ingen|null|én|en|ett|to|tre|fire|fem|seks|sju|syv|åtte|ni|ti)\s+(?:hendelser?\s+)?(?:er\s+|ligger\s+)?(?:i\s+)?(rød|røde|gul|gule|grønn|grønne)\b/gi;
+  for (const m of String(ut.sammendrag ?? "").matchAll(re)) {
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : TALLORD[m[1].toLowerCase()];
+    if (n !== undefined && !gyldige.has(n)) funn.push(`Sammendraget nevner «${m[0]}», men tallene er ${tall.fr.rod}/${tall.fr.gul}/${tall.fr.gronn} før og ${tall.et.rod}/${tall.et.gul}/${tall.et.gronn} etter tiltak (rød/gul/grønn).`);
+  }
+  // Like hendelsesnavn
+  const sett = new Map<string, number>();
+  for (const h of hendelser) {
+    const k = String(h.hendelse).toLowerCase().trim();
+    if (sett.has(k)) funn.push(`Hendelse ${sett.get(k)} og ${h.nr} har samme navn: «${h.hendelse}».`);
+    else sett.set(k, h.nr);
+  }
+  // Noe tillagt arrangøren
+  const alleTekster = [ut.sammendrag, ut.akseptert_risikoniva, ...ut.forutsetninger, ...ut.avgrensninger, ...ut.neste_steg,
+    ...hendelser.flatMap((h: any) => [h.begrunnelse, h.kommentar])].filter(Boolean).join("\n");
+  if (/arrangørens (eget )?anslag|arrangøren anslår/i.test(alleTekster)) funn.push("Teksten tillegger arrangøren et anslag («arrangørens anslag»). Sjekk at arrangøren faktisk har oppgitt det.");
+  if (event?.arrtype !== "Musikkarrangement" && /showstop/i.test(alleTekster)) funn.push("Ordet «showstop» er brukt på et arrangement som ikke er musikk.");
+  if (/\bkonkurs/i.test(alleTekster)) funn.push("Ordet «konkurs» er brukt (trolig fra engelsk «concourse»).");
+  if (/legevakt\w*[^.]{0,40}akuttmottak|akuttmottak[^.]{0,40}legevakt/i.test(alleTekster)) funn.push("Legevakt og akuttmottak nevnes sammen. Sjekk at legevakt ikke er regnet som akuttmottak.");
+  if (rettet) funn.push(`${rettet} tekstfelt fikk faste ordfeil rettet automatisk.`);
+  return { ...ut, kvalitet: { funn, rettet, tidspunkt: new Date().toISOString() } };
+}
+
+// ---------------------------------------------------------------------------
+// Endrede svar etter at analysen er ferdig: AI-en oppdaterer bare hendelsene som påvirkes (trekkes fra AI-kreditten).
+// Hendelser som arrangøren har redigert selv, endres ikke.
+// ---------------------------------------------------------------------------
+const TOOL_OPPDATER = {
+  name: "oppdaterte_hendelser",
+  input_schema: {
+    type: "object",
+    properties: {
+      endringer: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            nr: { type: "integer" }, s: { type: "integer" }, k: { type: "integer" }, begrunnelse: { type: "string" },
+            risikoreduserende: TOOL_NY_HENDELSE.input_schema.properties.risikoreduserende,
+            konsekvensreduserende: TOOL_NY_HENDELSE.input_schema.properties.konsekvensreduserende,
+            s_etter: { type: "integer" }, k_etter: { type: "integer" }, kommentar: { type: "string" },
+            hvorfor: { type: "string", description: "Én kort setning om hvilket endret svar som påvirker hendelsen" },
+          },
+          required: ["nr", "s", "k", "begrunnelse", "risikoreduserende", "konsekvensreduserende", "s_etter", "k_etter", "kommentar", "hvorfor"],
+        },
+      },
+    },
+    required: ["endringer"],
+  },
+};
+
+async function oppdaterSvar(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const igjen = (row.ai_kreditt_ore ?? 0) - (row.ai_brukt_ore ?? 0);
+  if (igjen < MIN_KREDITT_ORE) throw new HttpError(402, "AI-kreditten for denne analysen er brukt opp.");
+  const qs = (row.questions ?? []) as any[];
+  const gamle = { ...(row.answers ?? {}) };
+  const nye: Record<string, string> = { ...gamle };
+  for (const q of qs) if (body.svar && q.id in body.svar) nye[q.id] = str(body.svar[q.id], 1000);
+  const endrede = qs.filter((q) => (nye[q.id] ?? "") !== (gamle[q.id] ?? ""));
+  if (!endrede.length) throw new HttpError(400, "Ingen svar er endret.");
+  row.answers = nye;
+  const hs = (row.result?.hendelser ?? []) as any[];
+  const ctx = eventContext(row) + "\n\n## Svar som arrangøren har endret\n" +
+    endrede.map((q) => `- ${q.tekst}\n  Før: ${gamle[q.id] || "(ikke besvart)"}\n  Nå: ${nye[q.id] || "(ikke besvart)"}`).join("\n") +
+    "\n\n## Hendelsene i analysen\n" + hs.map((h) =>
+      `${h.nr}. [${h.kategori}] ${h.hendelse} – ${h.omrade}. Før: S${h.s}×K${h.k}. Etter: S${h.s_etter}×K${h.k_etter}. ` +
+      `Tiltak: ${[...(h.risikoreduserende ?? []), ...(h.konsekvensreduserende ?? [])].map((t: any) => t.tiltak).join("; ")}` +
+      (h.manuelt ? " (redigert av arrangøren, skal ikke endres)" : "")).join("\n");
+  const v = await claude({
+    context: ctx,
+    prompt: "Arrangøren har endret svarene over etter at analysen var ferdig. Finn hendelsene som faktisk påvirkes av endringene, og gi en fullstendig " +
+      "oppdatert vurdering bare for dem: S og K uten tiltak med begrunnelse, 2–4 risikoreduserende og 2–4 konsekvensreduserende tiltak, og S og K etter tiltak " +
+      "med kommentar. Følg Arros-metoden og reglene for S og K. Hendelser som ikke påvirkes, eller som er redigert av arrangøren, skal ikke tas med. " +
+      "Påvirkes ingen hendelser, svar med tom liste.",
+    tool: TOOL_OPPDATER,
+    maxTokens: 8000,
+    cache: false,
+  });
+  const { kurs } = await usdNok();
+  const kost = kostnadOre([v.usage], kurs);
+  const { data: rest, error } = await admin.rpc("bruk_ai_kreditt", { p_id: row.id, p_ore: kost });
+  if (error) console.error("Kunne ikke trekke kreditt", error);
+  const tl = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) })).filter((t: any) => t.tiltak).slice(0, 6);
+  const endret: number[] = [];
+  const nyeHs = hs.map((h) => {
+    const x = (v.input.endringer ?? []).find((e: any) => Math.round(num(e.nr)) === h.nr);
+    if (!x || h.manuelt) return h;
+    const s1 = clamp15(x.s), k1 = clamp15(x.k);
+    const rr = tl(x.risikoreduserende), kr = tl(x.konsekvensreduserende);
+    const s2 = rr.length ? Math.min(s1, clamp15(x.s_etter)) : s1, k2 = kr.length ? Math.min(k1, clamp15(x.k_etter)) : k1;
+    endret.push(h.nr);
+    return {
+      ...h, ai_original: h.ai_original ?? Object.fromEntries(FELT_HENDELSE.map((f) => [f, h[f]])),
+      s: s1, k: k1, risiko: s1 * k1, sone: sone(s1, k1), begrunnelse: str(x.begrunnelse, 600),
+      risikoreduserende: rr, konsekvensreduserende: kr, s_etter: s2, k_etter: k2, risiko_etter: s2 * k2, sone_etter: sone(s2, k2),
+      kommentar: rettSone(str(x.kommentar, 600), sone(s1, k1), sone(s2, k2)), oppdatert_svar: new Date().toISOString(),
+    };
+  });
+  const result = { ...row.result, hendelser: nyeHs };
+  await save(row.id, { answers: nye, result, usage: addUsage(row.usage, v.usage, "oppdater_svar") });
+  return { result, answers: nye, endret, kostnad_ore: kost, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
+}
+
+// Admin: kvalitetsfunn i de siste analysene.
+async function adminKvalitet(userId: string) {
+  const { data: p } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (p?.role !== "admin") throw new HttpError(403, "Bare for admin.");
+  const { data, error } = await admin.from("ros_analyses").select("id,title,created_at,status,result,usage").eq("status", "ferdig")
+    .order("created_at", { ascending: false }).limit(30);
+  if (error) throw new HttpError(500, "Kunne ikke hente analysene.");
+  return { analyser: (data ?? []).map((r: any) => ({
+    id: r.id, title: r.title, created_at: r.created_at, kostnad_usd: r.usage?.cost_usd ?? null,
+    funn: r.result?.kvalitet?.funn ?? null, antall: r.result?.hendelser?.length ?? 0,
+  })) };
+}
+
 // Versjonsnummer for eksport nr. n: 1.0, 1.01 … 1.09, 1.1, 1.11 … 1.99, 2.0 …
 function versjon(n: number) {
   const v = 99 + Math.max(1, n);
@@ -1346,7 +1573,8 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
-      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport };
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport,
+        oppdater_svar: oppdaterSvar, admin_kvalitet: adminKvalitet };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");
     const out = await fn(user.id, body);

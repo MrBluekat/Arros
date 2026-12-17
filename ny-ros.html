@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121706">
+<link rel="stylesheet" href="css/style.css?v=2026121707">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -194,6 +194,7 @@
       <div class="panel-head"><span>Oppfølgingsspørsmål</span><span class="small">Utfyllende svar gir en mer treffsikker analyse. Du kan hoppe over spørsmål.</span></div>
       <div class="panel-body">
         <div id="sanitet-box" class="hidden"></div>
+        <div id="deltaker-box" class="hidden"></div>
         <div id="questions"></div>
         <div class="row" style="justify-content:flex-end;margin-top:0.8rem">
           <button class="primary" type="submit" id="btn-3">Start analysen</button>
@@ -453,6 +454,7 @@
         btn.textContent = "Arros lager spørsmål …";
         const res = await Auth.ros("detaljer", { id: analysisId, detaljer: d });
         renderSanitet(res.sanitet);
+        renderDeltaker(res.deltakersanitet);
         renderQuestions(res.questions);
         show(3);
       } catch (ex) { err.textContent = ex.message; }
@@ -464,6 +466,7 @@
     let sanitet = null, faktorValg = {};
     const SK = window.SANITET_SKJEMA;
     const JUSTERBARE = ["A", "B", "C", "D", "E", "G", "I", "J"];
+    const A_TEKST = { klassisk: "Rolig publikum", pop_rock: "Engasjert, stående publikum", dans: "Svært aktivt publikum", festival: "Folkefest over lang tid", bal_fyrverkeri: "Bål og fyrverkeri" };
     function linjeId(l) {
       if (l.id !== undefined) return l.id;
       if (l.faktor === "K") return SK.RESSURSER_K.filter((r) => String(l.valg).includes(r.tekst)).map((r) => r.id);
@@ -491,8 +494,10 @@
         return `<div class="san-k">${SK.RESSURSER_K.map((r) => `<label><input type="checkbox" data-k="${r.id}" ${(faktorValg.K || []).includes(r.id) ? "checked" : ""}> ${esc(r.tekst)} (${r.poeng})</label>`).join("")}</div>`;
       }
       if (!JUSTERBARE.includes(l.faktor)) return esc(l.valg);
+      // Faktor A for andre arrangementer enn musikk: publikumsatferden vises, med DSB-valget i parentes.
+      const aTekst = (v) => l.faktor === "A" && arrtypeNaa && arrtypeNaa !== "Musikkarrangement" && A_TEKST[v.id] && A_TEKST[v.id] !== v.tekst ? `${A_TEKST[v.id]} (DSB: ${v.tekst})` : v.tekst;
       return `<select data-f="${l.faktor}" aria-label="${esc(l.navn)}">${SK.FAKTORER[l.faktor].valg.map((v) =>
-        `<option value="${v.id}" ${faktorValg[l.faktor] === v.id ? "selected" : ""}>${esc(v.tekst)} (${v.poeng})</option>`).join("")}</select>`;
+        `<option value="${v.id}" ${faktorValg[l.faktor] === v.id ? "selected" : ""}>${esc(aTekst(v))} (${v.poeng})</option>`).join("")}</select>`;
     }
     function renderSanitet(san, valg) {
       sanitet = san && san.total !== undefined ? san : null;
@@ -518,13 +523,15 @@
             ${tall("san-a-fh", a.forstehjelpere, "førstehjelpere / sanitet")}${tall("san-a-amb", a.ambulanser, "ambulanser")}
             ${tall("san-a-lege", a.leger, "leger")}${tall("san-a-spl", a.sykepleiere, "sykepleiere")}
           </div>
-          <p class="small sanitet-publikum"><strong>Beregningen gjelder bare publikum. Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg.</strong></p>
+          <p class="small sanitet-publikum"><strong>Beregningen gjelder bare publikum. ${arrtypeNaa === "Løp, ritt og renn"
+            ? "Sanitet for deltakerne er vurdert for seg under. Sanitet for mannskap og frivillige kommer i tillegg."
+            : "Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg."}</strong></p>
           <p class="small ${a.egen_enhet ? "" : "hidden"}" id="san-egen">Veilederen anbefaler egen sanitetsenhet og ekstra utstyr.</p>
           ${(SAN_M => SAN_M.length ? `<ul class="small sanitet-merk">${SAN_M.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "")(sanitet.merknader || [])}
           <details class="sanitet-detaljer"><summary>Se og juster utregningen</summary>
             <p class="small">Vurderingene er et forslag. Endre en faktor hvis den ikke stemmer, så regnes anbefalingen om.</p>
             <table class="rt san-tabell"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
-            ${sanitet.linjer.map((l) => `<tr><td class="n">${l.faktor}</td><td>${esc(l.navn)}</td><td>${vurderingCelle(l)}<div class="small">${esc(l.begrunnelse)}</div>${l.faktor === "A" && arrtypeNaa && arrtypeNaa !== "Musikkarrangement" ? `<div class="small"><em>DSB-tabellen har bare musikk- og festivaltyper under faktor A. For andre arrangementer velges typen som ligner mest i publikumsatferd og risiko, og det er den som gir poengsummen.</em></div>` : ""}</td><td class="n" id="san-p-${l.faktor}">${l.poeng}</td></tr>`).join("")}
+            ${sanitet.linjer.map((l) => `<tr><td class="n">${l.faktor}</td><td>${esc(l.navn)}</td><td>${vurderingCelle(l)}<div class="small">${esc(l.begrunnelse)}</div>${l.faktor === "A" && arrtypeNaa && arrtypeNaa !== "Musikkarrangement" ? `<div class="small"><em>DSB-tabellen har bare musikk- og festivaltyper under faktor A. Typen er derfor valgt ut fra publikumsatferd og risiko, og poengene følger DSB-valget i parentes.</em></div>` : ""}</td><td class="n" id="san-p-${l.faktor}">${l.poeng}</td></tr>`).join("")}
             <tr><td></td><td colspan="2"><strong>Sum</strong> <span class="small hidden" id="san-endret">(justert av deg)</span></td><td class="n"><strong id="san-sum">${sanitet.total}</strong></td></tr>
             </tbody></table>
           </details>
@@ -568,6 +575,68 @@
       return { ok: true, value: v, faktorer };
     }
 
+    // ---------- Steg 3: sanitet for deltakerne (løp, ritt og renn) ----------
+    // Egen vurdering, ikke DSB-beregning. Arrangøren kan legge den til grunn eller oppgi egen bemanning.
+    // Anbefalingen oppdateres med svarene på spørsmålene når analysen starter; arrangørens eget valg beholdes.
+    const DS_FELT = [["forstehjelpere", "Førstehjelpere"], ["sykepleiere", "Sykepleiere"], ["leger", "Leger"], ["ambulanser", "Ambulanser"], ["hjertestartere", "Hjertestartere"]];
+    let deltaker = null;
+    function renderDeltaker(ds) {
+      deltaker = ds && ds.poster ? ds : null;
+      const box = $("deltaker-box");
+      if (!deltaker) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+      const kv = deltaker.kundevalg;
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="sanitet" style="margin-top:1rem">
+          <div class="sanitet-head">
+            <div><div class="small mono">SANITET FOR DELTAKERNE · EGEN VURDERING</div><h3>Anbefalt for deltakerne</h3></div>
+          </div>
+          ${deltaker.grunnlag ? `<p class="small" style="margin:0.4rem 0 0">${esc(deltaker.grunnlag)}</p>` : ""}
+          <div class="sanitet-tall fem">
+            ${DS_FELT.map(([k, n]) => `<div><span class="num">${esc(deltaker[k])}</span><span>${n.toLowerCase()}</span></div>`).join("")}
+          </div>
+          ${deltaker.mobile_enheter ? `<p class="small"><strong>Mobile enheter:</strong> ${esc(deltaker.mobile_enheter)}</p>` : ""}
+          <details class="sanitet-detaljer"><summary>Se postene og begrunnelsen</summary>
+            <table class="rt san-tabell"><thead><tr><th>Post</th><th>Bemanning</th><th>Utstyr</th></tr></thead><tbody>
+            ${deltaker.poster.map((x) => `<tr><td>${esc(x.sted)}</td><td>${esc(x.bemanning)}</td><td>${esc(x.utstyr)}</td></tr>`).join("")}
+            </tbody></table>
+            ${deltaker.begrunnelse ? `<p class="small">${esc(deltaker.begrunnelse)}</p>` : ""}
+          </details>
+          <p class="small">Anbefalingen oppdateres med svarene dine på spørsmålene under når analysen starter.</p>
+          <div class="q" style="margin-top:0.6rem">Hva legger dere til grunn for saniteten for deltakerne?</div>
+          <div class="chips">
+            <label><input type="radio" name="ds" value="anbefalt" ${!kv || kv.valg === "anbefalt" ? "checked" : ""}>Som anbefalt</label>
+            <label><input type="radio" name="ds" value="faerre" ${kv?.valg === "faerre" ? "checked" : ""}>Færre enn anbefalt</label>
+            <label><input type="radio" name="ds" value="flere" ${kv?.valg === "flere" ? "checked" : ""}>Flere enn anbefalt</label>
+          </div>
+          <div id="ds-avvik" class="hidden" style="margin-top:0.7rem">
+            <div class="q" style="font-size:0.95rem">Planlagt sanitet for deltakerne</div>
+            <div class="san-antall-grid">
+              ${DS_FELT.map(([k, n]) => `<div class="field"><label for="ds-${k}">${n} *</label><input id="ds-${k}" type="number" min="0" inputmode="numeric" value="${esc(kv?.[k] ?? "")}"></div>`).join("")}
+            </div>
+            <div class="field"><label for="ds-begr">Hvorfor avviker dere fra anbefalingen? *</label>
+              <textarea id="ds-begr" style="min-height:70px" maxlength="1000" placeholder="F.eks. avtale med Røde Kors om 15 førstehjelpere og 2 ambulanser …">${esc(kv?.begrunnelse ?? "")}</textarea></div>
+          </div>
+        </div>`;
+      const toggle = () => $("ds-avvik").classList.toggle("hidden", (document.querySelector('input[name="ds"]:checked')?.value || "anbefalt") === "anbefalt");
+      box.querySelectorAll('input[name="ds"]').forEach((r) => r.addEventListener("change", toggle));
+      toggle();
+    }
+    function collectDeltaker() {
+      if (!deltaker) return { ok: true, value: null };
+      const valg = document.querySelector('input[name="ds"]:checked')?.value || "anbefalt";
+      if (valg === "anbefalt") return { ok: true, value: { valg } };
+      const v = { valg };
+      for (const [k] of DS_FELT) {
+        const x = $("ds-" + k).value;
+        if (x === "" || Number(x) < 0) return { ok: false, msg: "Oppgi planlagt antall for alt sanitetspersonell for deltakerne (0 hvis ingen)." };
+        v[k] = Number(x);
+      }
+      v.begrunnelse = $("ds-begr").value.trim();
+      if (v.begrunnelse.length < 10) return { ok: false, msg: "Forklar hvorfor saniteten for deltakerne avviker fra anbefalingen." };
+      return { ok: true, value: v };
+    }
+
     // ---------- Steg 3: spørsmål ----------
     function renderQuestions(qs, answers = {}) {
       questions = qs || [];
@@ -602,14 +671,16 @@
       }
       return a;
     }
-    let sanitetValg = null, sanitetFaktorer = null;
+    let sanitetValg = null, sanitetFaktorer = null, deltakerValg = null;
     $("step-3").addEventListener("submit", async (e) => {
       e.preventDefault();
       const san = collectSanitet();
       if (!san.ok) { $("err-3").textContent = san.msg; $("sanitet-box").scrollIntoView({ behavior: "smooth" }); return; }
+      const del = collectDeltaker();
+      if (!del.ok) { $("err-3").textContent = del.msg; $("deltaker-box").scrollIntoView({ behavior: "smooth" }); return; }
       $("err-3").textContent = "";
       if (!(await bekreftSending("Dataene du har fylt inn sendes til AI."))) return;
-      sanitetValg = san.value; sanitetFaktorer = san.faktorer;
+      sanitetValg = san.value; sanitetFaktorer = san.faktorer; deltakerValg = del.value;
       run(collectAnswers());
     });
 
@@ -629,7 +700,7 @@
       for (let i = startAt; i < STEPS.length; i++) {
         mark(i, "running");
         try {
-          await Auth.ros(STEPS[i], i === 0 ? { id: analysisId, answers, sanitet_valg: sanitetValg, sanitet_faktorer: sanitetFaktorer } : { id: analysisId });
+          await Auth.ros(STEPS[i], i === 0 ? { id: analysisId, answers, sanitet_valg: sanitetValg, sanitet_faktorer: sanitetFaktorer, deltaker_valg: deltakerValg } : { id: analysisId });
         } catch (ex) {
           mark(i, "failed");
           $("err-4").textContent = ex.message;
@@ -648,7 +719,7 @@
       if (!user) return;
       await Auth.loadProfile(); await Auth.syncTheme();
       if (analysisId) {
-        const { data: row } = await sb.from("ros_analyses").select("id,status,event,questions,answers,research,sanitet").eq("id", analysisId).maybeSingle();
+        const { data: row } = await sb.from("ros_analyses").select("id,status,event,questions,answers,research,sanitet,profiler").eq("id", analysisId).maybeSingle();
         if (!row) { globalError("Fant ikke analysen."); analysisId = null; }
         else {
           $("rl-arr").textContent = arrTittel(row.event?.arrtype);
@@ -662,7 +733,7 @@
           }
           if (row.status === "research") { show(2); startResearch(); }
           else if (row.status === "detaljer") { show(2); markResearch("done", row.research); researchPromise = Promise.resolve(true); }
-          else if (row.status === "sporsmal") { renderSanitet(row.sanitet, row.sanitet?.kundevalg); renderQuestions(row.questions, row.answers || {}); show(3); }
+          else if (row.status === "sporsmal") { renderSanitet(row.sanitet, row.sanitet?.kundevalg); renderDeltaker(row.profiler?.deltakersanitet); renderQuestions(row.questions, row.answers || {}); show(3); }
           else run(row.answers || {}, STATUS_TO_STEP[row.status] ?? 0);
         }
       }

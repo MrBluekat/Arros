@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121706">
+<link rel="stylesheet" href="css/style.css?v=2026121707">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -75,6 +75,21 @@
       <p class="small" id="n-status" hidden></p>
       <p class="error" id="n-feil" role="alert"></p>
       <div class="row" style="justify-content:flex-end;margin-top:0.6rem"><button type="button" class="btn ghost" id="n-avbryt">Avbryt</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="endre-svar" class="wide" aria-labelledby="es-tittel">
+    <form method="dialog" class="panel-body" novalidate>
+      <h2 id="es-tittel">Endre svar på oppfølgingsspørsmål</h2>
+      <p class="small muted" style="margin-top:0">Endre svarene som ikke stemmer lenger. AI-en oppdaterer bare hendelsene som påvirkes. Hendelser du har redigert selv, endres ikke.</p>
+      <div id="es-liste"></div>
+      <p class="small muted" id="es-kreditt" style="margin:0.6rem 0 0"></p>
+      <p class="small" id="es-status" hidden></p>
+      <p class="error" id="es-feil" role="alert"></p>
+      <div class="row" style="justify-content:flex-end;gap:0.5rem;margin-top:0.6rem">
+        <button type="button" class="btn ghost" id="es-avbryt">Avbryt</button>
+        <button type="button" class="btn primary" id="es-ok">Oppdater analysen med AI</button>
+      </div>
     </form>
   </dialog>
 
@@ -188,6 +203,7 @@
         if (!egen) main.querySelector("#btn-eksport")?.remove();
         main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
         document.getElementById("btn-ny-hendelse")?.addEventListener("click", () => apneNy());
+        document.getElementById("btn-endre-svar")?.addEventListener("click", () => apneSvar());
         document.getElementById("btn-eksport")?.addEventListener("click", () => apneEksport());
         main.querySelectorAll("[data-tekst]").forEach((b) => b.addEventListener("click", () => apneTekst(b.dataset.tekst, b.dataset.indeks)));
       }
@@ -315,7 +331,9 @@
       const $ = (id) => document.getElementById(id);
       const S_NAVN = ["", "Usannsynlig", "Lite sannsynlig", "Mindre sannsynlig", "Sannsynlig", "Svært sannsynlig"];
       const K_NAVN = ["", "Ufarlig", "En viss fare", "Farlig", "Kritisk", "Katastrofalt"];
-      const FASER = ["Opprigg", "Innslipp", "Gjennomføring", "Utgang og tømming", "Nedrigg", "Hele arrangementet"];
+      const FASER = row?.event?.arrtype === "Løp, ritt og renn"
+        ? ["Opprigg", "Start", "Gjennomføring", "Målgang og tømming", "Nedrigg", "Hele arrangementet"]
+        : ["Opprigg", "Innslipp", "Gjennomføring", "Utgang og tømming", "Nedrigg", "Hele arrangementet"];
       const opt = (navn) => navn.slice(1).map((n, i) => `<option value="${i + 1}">${i + 1} – ${n}</option>`).join("");
       document.querySelectorAll("#rediger [data-s]").forEach((el) => (el.innerHTML = opt(S_NAVN)));
       document.querySelectorAll("#rediger [data-k]").forEach((el) => (el.innerHTML = opt(K_NAVN)));
@@ -441,6 +459,39 @@
         } finally {
           knapper.forEach((b) => (b.disabled = false)); visKreditt(); $("n-status").hidden = true;
         }
+      });
+
+      // ---------- Endre svar på oppfølgingsspørsmål ----------
+      function apneSvar() {
+        const svar = row.answers || {};
+        $("es-liste").innerHTML = (row.questions || []).map((q) => `<div class="field"><label for="es-${esc(q.id)}">${esc(q.tekst)}</label>
+          <textarea id="es-${esc(q.id)}" data-q="${esc(q.id)}" maxlength="1000" style="min-height:3.5rem">${esc(svar[q.id] || "")}</textarea></div>`).join("");
+        const ore = igjen();
+        $("es-ok").disabled = ore < 50;
+        $("es-kreditt").textContent = ore < 50 ? "AI-kapasiteten for denne analysen er brukt opp."
+          : `AI-kapasitet igjen for denne analysen: ${pst(ore)}. En oppdatering bruker vanligvis rundt 5–15 %.`;
+        $("es-feil").textContent = ""; $("es-status").hidden = true;
+        $("endre-svar").showModal();
+      }
+      $("es-avbryt").addEventListener("click", () => $("endre-svar").close());
+      $("es-ok").addEventListener("click", async () => {
+        const svar = Object.fromEntries([...$("es-liste").querySelectorAll("textarea")].map((t) => [t.dataset.q, t.value.trim()]));
+        const endret = Object.entries(svar).some(([k, v]) => v !== ((row.answers || {})[k] || ""));
+        if (!endret) return ($("es-feil").textContent = "Du har ikke endret noen svar.");
+        if (!(await bekreftSending("De endrede svarene og analysen sendes til AI. Kostnaden trekkes fra AI-kreditten for analysen."))) return;
+        const knapper = document.querySelectorAll("#endre-svar button"); knapper.forEach((b) => (b.disabled = true));
+        $("es-feil").textContent = ""; $("es-status").hidden = false;
+        $("es-status").textContent = "AI vurderer hvilke hendelser som påvirkes. Dette tar vanligvis 20–60 sekunder …";
+        try {
+          const res = await Auth.ros("oppdater_svar", { id: row.id, svar });
+          row.answers = res.answers; row.result = res.result;
+          row.ai_brukt_ore = (row.ai_kreditt_ore ?? 0) - res.igjen_ore;
+          $("endre-svar").close(); tegn();
+          const tekst = res.endret.length ? `Hendelse ${res.endret.join(", ")} er oppdatert.` : "Ingen hendelser ble påvirket av endringene.";
+          main.insertAdjacentHTML("afterbegin", `<div class="notice no-print">${esc(tekst)} Brukte ${pst(res.kostnad_ore)} av AI-kapasiteten, ${pst(res.igjen_ore)} igjen.</div>`);
+          main.scrollIntoView({ block: "start" });
+        } catch (e) { $("es-feil").textContent = e.message || "Oppdateringen feilet."; }
+        finally { knapper.forEach((b) => (b.disabled = false)); $("es-status").hidden = true; }
       });
 
       // ---------- Eksport (PDF / Word) med forside og versjon ----------

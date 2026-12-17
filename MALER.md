@@ -2,7 +2,8 @@
 
 Bruk denne når en ny hovedkategori legges til (f.eks. løp, motorsport, byfest, messe, marked).
 Idrettsarrangement (desember 2026) er mønsteret å kopiere. Løp, ritt og renn (desember 2026) bruker samme skjemaboks som idrett
-(`js/lop.js`, `lop.ts`, data i `event.lop`), med felles felter for alle undertyper og egen sanitet for deltakerne (`profiler.deltakersanitet`). Gå gjennom hvert punkt og ta stilling til det,
+(`js/lop.js`, `lop.ts`, data i `event.lop`), med felles felter for alle undertyper og egen sanitet for deltakerne (`profiler.deltakersanitet`, med arrangørens valg i `kundevalg`).
+Faser kan være egne per type (`FASER_LOP` i mal.ts). Enkeltvalg i elementlisten kan skjules per type (`SKJUL_FOR` i js/elementer.js). Gå gjennom hvert punkt og ta stilling til det,
 også når svaret er «trenger ingen endring».
 
 ## Steg 1 – grunnlag (`ny-ros.html`)

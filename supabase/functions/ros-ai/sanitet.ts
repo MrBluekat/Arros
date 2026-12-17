@@ -286,8 +286,8 @@ export const TOOL_PROFILER = {
           G: faktorValg("G", "Den lengste tiden publikum forventes å stå i KØ, f.eks. ved innslipp. Dette er IKKE åpningstid eller varighet " +
             "på arrangementet. Normalt «under4». «over4» eller «over12» bare når det er grunn til å vente kø i mange timer, f.eks. folk som " +
             "står i kø over natten for gode plasser eller ved camping-innsjekk."),
-          I: faktorValg("I", "Kjøretid fra arrangementsstedet til nærmeste akuttmottak"),
-          J: faktorValg("J", "Typen akuttmottak publikum fraktes til. Begrunnelsen skal nevne sykehuset"),
+          I: faktorValg("I", "Kjøretid fra arrangementsstedet til nærmeste sykehus med akuttmottak. Legevakt er ikke akuttmottak"),
+          J: faktorValg("J", "Typen akuttmottak publikum fraktes til. Begrunnelsen skal nevne sykehuset. Legevakt regnes ikke som akuttmottak, og «flere akuttmottak» betyr flere sykehus med akuttmottak"),
           K: {
             type: "object",
             properties: {

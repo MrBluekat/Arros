@@ -58,6 +58,14 @@
   const kv = (obj, skip = []) => `<dl class="kv">${Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
     .map(([k, v]) => `<dt>${esc(NAVN[k] || k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
 
+  // Faktor A for arrangementer som ikke er musikk: vis publikumsatferden, med DSB-valget i parentes.
+  const A_TEKST = { klassisk: "Rolig publikum", pop_rock: "Engasjert, stående publikum", dans: "Svært aktivt publikum", festival: "Folkefest over lang tid", bal_fyrverkeri: "Bål og fyrverkeri" };
+  const A_ID = { "Klassisk musikk": "klassisk", "Pop-/rockekonsert": "pop_rock", "Dansetilstelning": "dans", "Musikkfestival": "festival", "Bål og fyrverkeri": "bal_fyrverkeri" };
+  function faktorTekst(l, arrtype) {
+    if (l.faktor !== "A" || !arrtype || arrtype === "Musikkarrangement") return l.valg;
+    const t = A_TEKST[l.id || A_ID[l.valg]];
+    return t && t !== l.valg ? `${t} (DSB: ${l.valg})` : l.valg;
+  }
   function sanitetHtml(san, arrtype) {
     if (!san || san.total === undefined) return "";
     const a = san.anbefaling || {};
@@ -77,7 +85,7 @@
         ${valgTxt ? `<p style="margin-top:0.7rem">${valgTxt}</p>` : ""}
           ${(SAN_M => SAN_M.length ? `<ul class="small sanitet-merk">${SAN_M.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "")(san.merknader || [])}
         <div class="table-wrap" style="margin-top:0.7rem"><table class="rt"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
-          ${(san.linjer || []).map((l) => `<tr><td class="n">${esc(l.faktor)}</td><td>${esc(l.navn)}</td><td>${esc(l.valg)}<div class="small">${esc(l.begrunnelse)}</div>${l.faktor === "A" && arrtype && arrtype !== "Musikkarrangement" ? `<div class="small"><em>DSB-tabellen har bare musikk- og festivaltyper under faktor A. For andre arrangementer velges typen som ligner mest i publikumsatferd og risiko, og det er den som gir poengsummen.</em></div>` : ""}</td><td class="n">${l.poeng}</td></tr>`).join("")}
+          ${(san.linjer || []).map((l) => `<tr><td class="n">${esc(l.faktor)}</td><td>${esc(l.navn)}</td><td>${esc(faktorTekst(l, arrtype))}<div class="small">${esc(l.begrunnelse)}</div>${l.faktor === "A" && arrtype && arrtype !== "Musikkarrangement" ? `<div class="small"><em>DSB-tabellen har bare musikk- og festivaltyper under faktor A. Typen er derfor valgt ut fra publikumsatferd og risiko, og poengene følger DSB-valget i parentes.</em></div>` : ""}</td><td class="n">${l.poeng}</td></tr>`).join("")}
         </tbody></table></div>
       </div></div>`;
   }
@@ -99,6 +107,10 @@
         ${ds.poster?.length ? `<div class="table-wrap" style="margin-top:0.7rem"><table class="rt"><thead><tr><th>Post</th><th>Bemanning</th><th>Utstyr</th></tr></thead><tbody>
           ${ds.poster.map((x) => `<tr><td>${esc(x.sted)}</td><td>${esc(x.bemanning)}</td><td>${esc(x.utstyr)}</td></tr>`).join("")}</tbody></table></div>` : ""}
         ${ds.begrunnelse ? `<p class="small" style="margin-top:0.7rem">${esc(ds.begrunnelse)}</p>` : ""}
+        ${(kv => !kv ? "" : `<p style="margin-top:0.7rem">${kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
+          : `Arrangøren planlegger <strong>${kv.valg === "faerre" ? "færre" : "flere"}</strong> enn anbefalt: <strong>${esc(kv.forstehjelpere)}</strong> førstehjelpere, ` +
+            `<strong>${esc(kv.sykepleiere)}</strong> sykepleiere, <strong>${esc(kv.leger)}</strong> leger, <strong>${esc(kv.ambulanser)}</strong> ambulanser og ` +
+            `<strong>${esc(kv.hjertestartere)}</strong> hjertestartere. Begrunnelse: ${esc(kv.begrunnelse)}`}</p>`)(ds.kundevalg)}
       </div></div>`;
   }
 
@@ -263,7 +275,7 @@
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Nr</th><th>Hendelse</th><th>Risikoreduserende</th><th>Konsekvensreduserende</th><th>Før</th><th>Etter</th><th>Kommentar</th></tr></thead>
         <tbody>${rowsB}</tbody></table></div>
-      ${opts.editable ? '<div class="row no-print" style="margin-top:0.8rem"><button type="button" class="btn" id="btn-ny-hendelse">+ Legg til hendelse</button></div>' : ""}
+      ${opts.editable ? `<div class="row no-print" style="margin-top:0.8rem;gap:0.5rem"><button type="button" class="btn" id="btn-ny-hendelse">+ Legg til hendelse</button>${(row.questions || []).length ? '<button type="button" class="btn" id="btn-endre-svar">Endre svar på oppfølgingsspørsmål</button>' : ""}</div>` : ""}
     </section>
 
     ${row.sanitet?.total !== undefined ? `<section>
@@ -334,5 +346,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE };
+  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE, faktorTekst };
 })();

@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121706">
+<link rel="stylesheet" href="css/style.css?v=2026121707">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -118,6 +118,15 @@
           </div>
           <div class="small muted" id="b-utvalg" style="margin:0 0 0.6rem"></div>
           <div class="table-wrap"><table class="rt" id="b-tabell"><thead><tr><th>Bruker</th><th>Innlogging</th><th>Opprettet</th><th>Sist innlogget</th><th>Analyser</th><th>Til gode</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+    <div class="kjop-seksjon">
+      <div class="panel">
+        <div class="panel-head"><span>Kvalitetssjekk av analyser</span><span class="small mono" id="q-antall"></span></div>
+        <div class="panel-body">
+          <p class="small muted" style="margin-top:0">Automatisk sjekk når en analyse blir ferdig. Faste ordfeil rettes automatisk; resten må sjekkes manuelt. Viser de 30 siste ferdige analysene.</p>
+          <div class="table-wrap"><table class="rt" id="q-tabell"><thead><tr><th>Analyse</th><th>Laget</th><th>Hendelser</th><th>Kostnad</th><th>Funn</th></tr></thead><tbody></tbody></table></div>
         </div>
       </div>
     </div>
@@ -353,6 +362,17 @@
           <td class="n">${u.analyser}</td><td class="n">${u.til_gode}</td></tr>`).join("")
         : `<tr><td colspan="6" class="muted">${alleBrukere.length ? "Ingen brukere passer søket." : "Ingen brukere ennå."}</td></tr>`;
     }
+    // Kvalitetsfunn fra den automatiske sjekken i ros-ai.
+    async function lastKvalitet() {
+      const { analyser } = await Auth.ros("admin_kvalitet");
+      const medFunn = analyser.filter((a) => (a.funn || []).some((f) => !/rettet automatisk/.test(f))).length;
+      $("q-antall").textContent = `${medFunn} av ${analyser.length} med funn`;
+      $("q-tabell").querySelector("tbody").innerHTML = analyser.map((a) => `<tr>
+        <td><a href="ros.html?id=${esc(a.id)}">${esc(a.title)}</a></td><td>${dato(a.created_at)}</td><td>${a.antall}</td>
+        <td>${a.kostnad_usd != null ? "$" + Number(a.kostnad_usd).toFixed(2) : "–"}</td>
+        <td>${a.funn === null ? '<span class="muted">Ikke sjekket (eldre analyse)</span>' : a.funn.length ? `<ul class="small" style="margin:0;padding-left:1.1rem">${a.funn.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : '<span class="badge success">Ingen funn</span>'}</td>
+      </tr>`).join("") || '<tr><td colspan="5" class="muted">Ingen ferdige analyser.</td></tr>';
+    }
     async function lastBrukere() { alleBrukere = (await kall({ action: "admin_brukere" })).brukere || []; visBrukere(); }
     $("b-sok").addEventListener("input", visBrukere);
 
@@ -405,7 +425,7 @@
       $("user-org").textContent = p.organization || "";
       typeEndret();
       try { localStorage.setItem("arros-ikke-tell", "1"); } catch (e) {}
-      try { await Promise.all([last(), lastBrukere(), lastTrafikk()]); } catch (e) { melding(e.message, "error"); }
+      try { await Promise.all([last(), lastBrukere(), lastTrafikk(), lastKvalitet()]); } catch (e) { melding(e.message, "error"); }
       document.body.classList.remove("loading");
     })();
   </script>

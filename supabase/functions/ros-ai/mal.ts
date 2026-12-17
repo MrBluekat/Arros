@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-17.6";
+export const TEMPLATE_VERSION = "2026-12-17.7";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -54,6 +54,8 @@ export const KATEGORIER = [
 ] as const;
 
 export const FASER = ["Opprigg", "Innslipp", "Gjennomføring", "Utgang og tømming", "Nedrigg", "Hele arrangementet"];
+// Løp, ritt og renn har ikke innslipp og tømming på samme måte, så fasene heter noe annet der.
+export const FASER_LOP = ["Opprigg", "Start", "Gjennomføring", "Målgang og tømming", "Nedrigg", "Hele arrangementet"];
 
 // Kapitler i DSB-veilederen som AI-en kan vise til. Bare kapittelnummer – aldri sidetall.
 export const DSB_KAPITLER = `
@@ -164,6 +166,10 @@ ${FASER.join(", ")}.
 - Regler og forhold fra tidligere arrangementer (f.eks. aldersgrense eller billettpris) skal ikke antas å gjelde dette arrangementet, med mindre arrangøren har oppgitt det.
 - Responstid for ambulanse kan bare anslås med en gyldig grunn, f.eks. kjøretid til nærmeste akuttmottak eller ambulansestasjon. Skriv det da som et anslag og oppgi grunnen.
 - Lege, fysioterapeut eller annen sanitet for utøvere eller artister (f.eks. ringside-lege) er bare for dem. Den skal ikke regnes med i sanitetsberegningen for publikum og ikke brukes i tiltak for publikum.
+- Ingenting skal tillegges arrangøren som arrangøren ikke selv har oppgitt. Anslag, vurderinger og tall som er laget i analysen, skal ikke kalles «arrangørens» (f.eks. «arrangørens anslag»).
+- Legevakt er ikke akuttmottak. Bare sykehus med akuttmottak regnes som akuttmottak, f.eks. i sanitetsberegningen.
+- Ligger arrangementet helt eller delvis på et område med egne regler for adgang og bruk (f.eks. militært område, skole, sykehus, flyplass, havn eller privat grunn), skal tillatelse fra eieren og eierens regler for adgang, sikkerhet og beredskap tas med som forutsetning, og eventuelle særlige forhold vurderes.
+- Ikke ta med hendelser der både sannsynlighet og konsekvens er så lave at de ikke gir tiltak av verdi (risiko 1–2, f.eks. «Startskudd skremmer barn»).
 - Bøy adjektiver riktig, f.eks. «lavt voldsnivå», «lavt skadepotensial» og «rolig publikum».
 - Det arrangøren ikke har oppgitt, er ukjent, ikke fraværende. Skriv aldri at noe ikke er planlagt, mangler eller ikke finnes (f.eks. HC-område, HC-parkering, nødutganger, vakter eller sanitet) med mindre arrangøren selv har sagt det. Er det relevant, beskriv det i stedet som et tiltak («Det etableres eget HC-område med god sikt til scenen») eller som en forutsetning.
 - ROS-analyser lages ofte lenge før arrangementet er annonsert eller endelig avtalt. Ta alltid arrangementet slik arrangøren beskriver det som gitt og bekreftet. Ikke kommenter at arrangementet ikke er annonsert, ikke finnes omtalt på nettet, ikke er bekreftet av artister eller management, eller må avklares med eieren av arrangementsstedet, kommunen eller andre. Ikke ta slikt med som forutsetning, avgrensning, usikkerhet eller neste steg. Søknader og meldinger som regelverket krever (f.eks. til politi, brannvesen eller for skjenkebevilling) er noe annet og kan fortsatt nevnes.
@@ -294,6 +300,18 @@ export const TOOL_DUPLIKATER = {
   input_schema: {
     type: "object",
     properties: {
+      omrader: {
+        type: "array",
+        description: "Områdenavnene slått sammen: én gruppe per faktisk område, med et kort navn og alle variantene som betyr det samme. Hvert navn i listen skal være med i nøyaktig én gruppe.",
+        items: {
+          type: "object",
+          properties: {
+            navn: { type: "string", description: "Kort og tydelig navn på området, f.eks. «Startområdet ved Huseby leir»" },
+            varianter: { type: "array", items: { type: "string" }, description: "Navnene fra listen som betyr dette området, skrevet nøyaktig som i listen" },
+          },
+          required: ["navn", "varianter"],
+        },
+      },
       duplikater: {
         type: "array",
         items: {
@@ -307,6 +325,6 @@ export const TOOL_DUPLIKATER = {
         },
       },
     },
-    required: ["duplikater"],
+    required: ["omrader", "duplikater"],
   },
 };

@@ -14,7 +14,7 @@
     { ikon: "🏃", navn: "Løype og trasé", typer: ["Løp, ritt og renn"], valg: [
       "Startområde med fellesstart", "Målområde med målgang", "Matestasjoner / drikkestasjoner", "Løypevakter / funksjonærer",
       "Veisperringer / stengte veier", "Kryssinger med trafikk", "Elektronisk tidtaking / brikker", "Sporing av deltakere (GPS)",
-      "Følgekjøretøy", "Skifteområde", "Svømming i åpent vann", "Varmetelt eller kjølestasjon", "Speaker og musikk ved start og mål"] },
+      "Følgekjøretøy", "Skifteområde (triatlon / multisport)", "Garderobe og bagasjeoppbevaring", "Svømming i åpent vann", "Varmetelt eller kjølestasjon", "Speaker og musikk ved start og mål"] },
     { ikon: "🏗", navn: "Konstruksjoner", valg: ["Telt", "Tribuner", "Midlertidige gjerder og sperringer", "Takoverbygg / overdekning"] },
     { ikon: "👥", navn: "Publikum og område", valg: ["Sitteplasser", "VIP / backstage", "Garderobe (publikum)", "Køområde ute"] },
     { ikon: "🎟", navn: "Adgang og kontroll", valg: ["Billettkontroll / inngangssluser", "Visitasjon / sikkerhetskontroll",
@@ -25,12 +25,14 @@
     { ikon: "🗺", navn: "Omgivelser og adkomst", valg: ["Nær vann / sjø / elv", "Nær vei eller jernbane", "Parkering på eller ved området",
       "Shuttlebuss / kollektivknutepunkt"] },
   ];
+  // Enkeltvalg som ikke gir mening for en type, skjules der (f.eks. «Konkurranser / idrett» på et løp).
+  const SKJUL_FOR = { "Konkurranser / idrett": ["Idrettsarrangement", "Løp, ritt og renn"] };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function render(el) {
     el.innerHTML = KORT.map((k, i) => `<fieldset class="el-card" data-kort="${i}"${k.typer ? ` data-typer="${k.typer.join("|")}"` : ""}>` +
       `<legend><span class="el-ico" aria-hidden="true">${k.ikon}</span>${esc(k.navn)}<span class="el-count" hidden></span></legend>` +
-      k.valg.map((v) => `<label class="el-opt"><input type="checkbox" value="${esc(v)}"><span>${esc(v)}</span></label>`).join("") +
+      k.valg.map((v) => `<label class="el-opt"${SKJUL_FOR[v] ? ` data-skjul="${SKJUL_FOR[v].join("|")}"` : ""}><input type="checkbox" value="${esc(v)}"><span>${esc(v)}</span></label>`).join("") +
       "</fieldset>").join("");
   }
 
@@ -43,11 +45,12 @@
       c.hidden = !passer && !alle;
       if (!passer) skjult++;
     });
+    el.querySelectorAll(".el-opt[data-skjul]").forEach((o) => { o.hidden = !alle && !!type && o.dataset.skjul.split("|").includes(type); });
     return skjult;
   }
 
   // Valgene som sendes til AI: bare avkryssede valg i kort som vises.
-  const valgte = (el) => [...new Set([...el.querySelectorAll(".el-card:not([hidden]) input:checked")].map((i) => i.value))];
+  const valgte = (el) => [...new Set([...el.querySelectorAll(".el-card:not([hidden]) .el-opt:not([hidden]) input:checked")].map((i) => i.value))];
 
   window.Elementer = { KORT, render, vis, valgte };
 })();

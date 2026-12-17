@@ -6,6 +6,8 @@
 // Sanitet: DSB-beregningen gjelder publikum. Deltakerne får en egen vurdering (deltakersanitet i profilsteget).
 // ============================================================================
 
+import { FASER_LOP } from "./mal.ts";
+
 export const LOP_TYPE = "Løp, ritt og renn";
 
 export type LopFelt = { id: string; navn: string };
@@ -21,17 +23,19 @@ export const FELLES: LopFelt[] = [
   { id: "distanser", navn: "Distanser" },
   { id: "lengste", navn: "Lengste distanse (km)" },
   { id: "start", navn: "Start" },
+  { id: "startsted", navn: "Startområde" },
+  { id: "malsted", navn: "Målområde" },
   { id: "trase", navn: "Hvor traseen går" },
   { id: "vei", navn: "Offentlig vei i traseen" },
   { id: "tidsgrense", navn: "Tidsgrense" },
   { id: "matestasjoner", navn: "Antall matestasjoner" },
+  { id: "tillegg", navn: "Tilleggsløp (barneløp, kortere distanser)" },
 ];
 
 export const UNDERTYPER: LopUndertype[] = [
   {
     id: "gatelop", navn: "Gateløp og maraton",
     felter: [
-      { id: "barnelop", navn: "Barneløp samme dag" },
       { id: "kjente", navn: "Kjente løpere som trekker publikum" },
     ],
     research: "Søk etter tidligere utgaver av løpet eller lignende løp i byen: kollaps, hjertestans, heteslag, avbrudd og avlysninger, " +
@@ -129,6 +133,8 @@ export function lopKontekst(l: any): string[] {
   if (u.scenarier) linjer.push(`- Disse scenariene skal alltid vurderes som egne hendelser når de kan forekomme her: ${u.scenarier}.`);
   if (u.regler) linjer.push(`- ${u.regler}`);
   linjer.push(
+    `- Fasene for denne typen arrangement er: ${FASER_LOP.join(", ")}. «Start» er oppstilling og start, «Målgang og tømming» er målgang og når deltakere og publikum forlater området.`,
+    "- Tilleggsløp (f.eks. barneløp eller kortere distanser) skal vurderes med egne hendelser der de har egen trasé, eget start- eller målområde eller andre deltakere, og de skal dekkes av deltakersaniteten.",
     "- Arrangementet foregår langs en trasé. Vurder hendelser både i startområdet, langs løypa, ved matestasjonene og i målområdet, og bruk dem som områder.",
     "- Bruk kategorien «Deltakere og løype» for skade, kollaps og sykdom hos deltakere (også varme, kulde og drukning), deltakere som blir borte eller går feil, " +
       "kollisjoner mellom deltakere, feil i løypemerkingen og deltakere som må tas ut av løypa.",

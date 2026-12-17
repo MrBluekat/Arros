@@ -6,14 +6,16 @@
     { id: "distanser", navn: "Distanser", type: "tekst", ph: "F.eks. 42 km, 21 km og 5 km" },
     { id: "lengste", navn: "Lengste distanse (km)", type: "tall" },
     { id: "start", navn: "Start", type: "valg", valg: ["Fellesstart", "Puljer eller bølger", "Intervallstart", "Blandet"] },
-    { id: "trase", navn: "Hvor traseen går", type: "tekst", ph: "Start, mål og hovedtrekk, f.eks. rundløype gjennom sentrum" },
+    { id: "startsted", navn: "Startområde", type: "tekst", ph: "F.eks. Rådhusplassen" },
+    { id: "malsted", navn: "Målområde", type: "tekst", ph: "F.eks. samme sted som start" },
+    { id: "trase", navn: "Hvor traseen går", type: "tekst", ph: "Hovedtrekk, f.eks. langs fjorden og gjennom sentrum" },
     { id: "vei", navn: "Offentlig vei i traseen", type: "valg", valg: ["Ikke på offentlig vei", "Helt stengt for trafikk", "Delvis stengt", "Åpen for trafikk", "Blandet"] },
     { id: "tidsgrense", navn: "Tidsgrense", type: "tekst", ph: "F.eks. 6 timer, eller tidsgrense ved 30 km" },
     { id: "matestasjoner", navn: "Antall matestasjoner", type: "tall" },
+    { id: "tillegg", navn: "Tilleggsløp (barneløp, kortere distanser)", type: "tekst", ph: "F.eks. barneløp 2 km med ca. 200 barn, fra start til Majorstuen" },
   ];
   const UNDERTYPER = [
     { id: "gatelop", navn: "Gateløp og maraton", gren: "F.eks. maraton, halvmaraton og 10 km", info: "Løp på vei og gate, fra 5 km til maraton", felter: [
-      { id: "barnelop", navn: "Barneløp samme dag", type: "valg", valg: JNV },
       { id: "kjente", navn: "Kjente løpere som trekker publikum", type: "tekst", ph: "Navn, eller «ingen spesielle»" },
     ] },
     { id: "terreng", navn: "Terreng-, ultra- og fjelløp", gren: "F.eks. ultraløp 100 km, fjelløp 25 km", info: "Lange løyper i terreng eller fjell, ofte langt fra vei", felter: [

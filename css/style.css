@@ -823,3 +823,4 @@ button.lenke-knapp[hidden] { display: none; }
   body.eks-uten-rammer .report .fact, body.eks-uten-rammer .report .stat { padding-left: 0; }
   body.eks-uten-rammer table.rt td, body.eks-uten-rammer table.rt th { border-left: none !important; border-right: none !important; }
 }
+.el-opt[hidden] { display: none; }

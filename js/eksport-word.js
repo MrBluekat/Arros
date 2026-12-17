@@ -231,8 +231,8 @@
       (san.merknader || []).forEach((m) => inn.push(punkt(m, true)));
       inn.push(tabell([hode(["", "Faktor", "Vurdering", "Poeng"], [6, 30, 54, 10]),
         ...(san.linjer || []).map((l) => new TableRow({ cantSplit: true, children: [celle(l.faktor, { midt: true }), celle(l.navn),
-          celle([new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: l.valg, size: 18 })] }), new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: l.begrunnelse || "", size: 16, color: "666666" })] }),
-            ...(l.faktor === "A" && e.arrtype && e.arrtype !== "Musikkarrangement" ? [new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: "DSB-tabellen har bare musikk- og festivaltyper under faktor A. For andre arrangementer velges typen som ligner mest i publikumsatferd og risiko, og det er den som gir poengsummen.", size: 16, italics: true, color: "666666" })] })] : [])]),
+          celle([new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: window.RosRender.faktorTekst(l, e.arrtype), size: 18 })] }), new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: l.begrunnelse || "", size: 16, color: "666666" })] }),
+            ...(l.faktor === "A" && e.arrtype && e.arrtype !== "Musikkarrangement" ? [new Paragraph({ keepNext: holdSammen, children: [new TextRun({ text: "DSB-tabellen har bare musikk- og festivaltyper under faktor A. Typen er derfor valgt ut fra publikumsatferd og risiko, og poengene følger DSB-valget i parentes.", size: 16, italics: true, color: "666666" })] })] : [])]),
           celle(String(l.poeng), { midt: true })] }))]));
     }
     // Egen sanitetsvurdering for deltakerne (løp, ritt og renn)
@@ -246,6 +246,10 @@
       if (ds.poster?.length) inn.push(tabell([hode(["Post", "Bemanning", "Utstyr"], [30, 35, 35]),
         ...ds.poster.map((x) => new TableRow({ cantSplit: true, children: [celle(x.sted), celle(x.bemanning), celle(x.utstyr)] }))]));
       if (ds.begrunnelse) inn.push(p(ds.begrunnelse, { spacing: { before: 160, after: 120 } }));
+      const kv = ds.kundevalg;
+      if (kv) inn.push(p(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
+        : `Arrangøren planlegger ${kv.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${kv.forstehjelpere} førstehjelpere, ${kv.sykepleiere} sykepleiere, ` +
+          `${kv.leger} leger, ${kv.ambulanser} ambulanser og ${kv.hjertestartere} hjertestartere. Begrunnelse: ${kv.begrunnelse}`, { spacing: { before: 120, after: 120 } }));
     }
 
     // Forutsetninger
