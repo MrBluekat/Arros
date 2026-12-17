@@ -246,6 +246,7 @@
       if (ds.poster?.length) inn.push(tabell([hode(["Post", "Bemanning", "Utstyr"], [30, 35, 35]),
         ...ds.poster.map((x) => new TableRow({ cantSplit: true, children: [celle(x.sted), celle(x.bemanning), celle(x.utstyr)] }))]));
       if (ds.begrunnelse) inn.push(p(ds.begrunnelse, { spacing: { before: 160, after: 120 } }));
+      inn.push(p(window.RosRender.DS_MERKNAD, { run: { bold: true }, spacing: { before: 120, after: 120 } }));
       const kv = ds.kundevalg;
       if (kv) inn.push(p(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
         : `Arrangøren planlegger ${kv.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${kv.forstehjelpere} førstehjelpere, ${kv.sykepleiere} sykepleiere, ` +

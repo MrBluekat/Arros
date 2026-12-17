@@ -600,6 +600,7 @@
             <div><div class="small mono">SANITET FOR DELTAKERNE · EGEN VURDERING</div><h3>Anbefalt for deltakerne</h3></div>
           </div>
           ${deltaker.grunnlag ? `<p class="small" style="margin:0.4rem 0 0">${esc(deltaker.grunnlag)}</p>` : ""}
+          <p class="small sanitet-publikum"><strong>Dette er en faglig vurdering, ikke en beregning. Den endelige saniteten for deltakerne må ta hensyn til terreng, vær, bebyggelse og avstand til vei langs hele traseen, og den skal samordnes med politiet og helsetjenesten (AMK og kommunen) før arrangementet.</strong></p>
           <div class="sanitet-tall fem">
             ${DS_FELT.map(([k, n]) => `<div><span class="num">${esc(deltaker[k])}</span><span>${n.toLowerCase()}</span></div>`).join("")}
           </div>

@@ -91,6 +91,7 @@
   }
 
   // Egen sanitetsvurdering for deltakerne (løp, ritt og renn). Ikke en DSB-beregning.
+  const DS_MERKNAD = "Dette er en faglig vurdering, ikke en beregning. Den endelige saniteten for deltakerne må ta hensyn til terreng, vær, bebyggelse og avstand til vei langs hele traseen, og den skal samordnes med politiet og helsetjenesten (AMK og kommunen) før arrangementet.";
   function deltakerSanitetHtml(ds) {
     if (!ds) return "";
     return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Sanitet for deltakerne</span><span class="small">Egen vurdering</span></div>
@@ -107,6 +108,7 @@
         ${ds.poster?.length ? `<div class="table-wrap" style="margin-top:0.7rem"><table class="rt"><thead><tr><th>Post</th><th>Bemanning</th><th>Utstyr</th></tr></thead><tbody>
           ${ds.poster.map((x) => `<tr><td>${esc(x.sted)}</td><td>${esc(x.bemanning)}</td><td>${esc(x.utstyr)}</td></tr>`).join("")}</tbody></table></div>` : ""}
         ${ds.begrunnelse ? `<p class="small" style="margin-top:0.7rem">${esc(ds.begrunnelse)}</p>` : ""}
+        <p class="small" style="margin-top:0.7rem"><strong>${esc(DS_MERKNAD)}</strong></p>
         ${(kv => !kv ? "" : `<p style="margin-top:0.7rem">${kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
           : `Arrangøren planlegger <strong>${kv.valg === "faerre" ? "færre" : "flere"}</strong> enn anbefalt: <strong>${esc(kv.forstehjelpere)}</strong> førstehjelpere, ` +
             `<strong>${esc(kv.sykepleiere)}</strong> sykepleiere, <strong>${esc(kv.leger)}</strong> leger, <strong>${esc(kv.ambulanser)}</strong> ambulanser og ` +
@@ -346,5 +348,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE, faktorTekst };
+  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD };
 })();
