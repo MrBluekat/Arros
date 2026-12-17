@@ -7,8 +7,11 @@
   const tag = (s, k) => `<span class="rtag z-${sone(s, k)}" title="S${s} × K${k}">${s * k}</span>`;
   const list = (xs) => (xs?.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="muted">–</p>');
   const dato = (d) => (d ? new Date(d + (d.length === 10 ? "T12:00" : "")).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" }) : "");
+  // DSB-henvisninger i tiltakene merkes med .dsb, så de kan tas ut av eksporten.
+  const DSB_RE = /(?:,?\s*\(?(?:jf\.|se)(?=\s+DSB))?\s*\(?\bDSB(?:-veilederen)?,?\s+kap(?:ittel|\.)\s*\d+(?:\s*(?:,|og|–|-)\s*\d+)*\)?/g;
+  const merkDsb = (tekst) => esc(tekst).replace(DSB_RE, (m) => `<span class="dsb dsb-inline">${m}</span>`);
   const tiltakList = (xs) => (xs?.length
-    ? `<ul>${xs.map((t) => `<li>${esc(t.tiltak)}${t.dsb ? ` <span class="dsb">${esc(t.dsb)}</span>` : ""}</li>`).join("")}</ul>`
+    ? `<ul>${xs.map((t) => `<li>${merkDsb(t.tiltak)}${t.dsb ? ` <span class="dsb">${esc(t.dsb)}</span>` : ""}</li>`).join("")}</ul>`
     : '<span class="muted">–</span>');
 
   function matrix(hs, etter) {
@@ -170,7 +173,7 @@
           <div class="panel stat"><span class="small">Røde etter tiltak</span><div class="num" style="color:var(--danger)">${after.rød}</div></div>
           <div class="panel stat"><span class="small">Tiltak iverksatt</span><div class="num">${antallTiltak}</div></div>
         </div>
-        <h3>Forslag til akseptert risikonivå <span class="small">(DSB 2.1.2 – må fastsettes av arrangementsledelsen)</span></h3>
+        <h3>Forslag til akseptert risikonivå <span class="small">(<span class="dsb-ref">DSB 2.1.2 – </span>må fastsettes av arrangementsledelsen)</span></h3>
         <p>${esc(r.akseptert_risikoniva)}</p>
         ${storste.length ? `<h3>De største risikoene</h3><ul>${storste.map((h) => `<li>${tag(h.s, h.k)} <strong>${h.nr}. ${esc(h.hendelse)}</strong> → etter tiltak ${tag(h.s_etter, h.k_etter)}</li>`).join("")}</ul>` : ""}
       </div></div>
@@ -308,5 +311,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, dato, NAVN, konklusjon };
+  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE };
 })();

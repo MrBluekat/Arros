@@ -797,3 +797,18 @@ button.lenke-knapp[hidden] { display: none; }
 .linkknapp { background: none; border: 0; padding: 0.4rem 0; margin-top: 0.3rem; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
 .linkknapp:hover { text-decoration: none; }
 .linkknapp[hidden], .el-card[hidden] { display: none; }
+
+/* Eksportvalg: skrifttype, rammer og DSB-henvisninger */
+.eksport-valg { display: grid; gap: 0.5rem; margin: 0.3rem 0 0.4rem; }
+.eksport-valg select { width: 100%; max-width: 18rem; }
+.eksport-avkryss { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.92rem; color: var(--text); cursor: pointer; }
+.eksport-avkryss input { width: auto; margin: 0; accent-color: var(--accent); }
+@media print {
+  body.eks-font .report, body.eks-font .report *, body.eks-font .forside, body.eks-font .forside * { font-family: var(--eks-font) !important; }
+  body.eks-uten-dsb .dsb, body.eks-uten-dsb .dsb-ref { display: none !important; }
+  body.eks-uten-rammer .report .panel, body.eks-uten-rammer .report .table-wrap, body.eks-uten-rammer .report .fact,
+  body.eks-uten-rammer .report .stat, body.eks-uten-rammer .report .sanitet-tall div { border: none !important; border-radius: 0 !important; }
+  body.eks-uten-rammer .report .panel-body { padding-left: 0; padding-right: 0; }
+  body.eks-uten-rammer .report .fact, body.eks-uten-rammer .report .stat { padding-left: 0; }
+  body.eks-uten-rammer table.rt td, body.eks-uten-rammer table.rt th { border-left: none !important; border-right: none !important; }
+}

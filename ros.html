@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121701">
+<link rel="stylesheet" href="css/style.css?v=2026121702">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -38,6 +38,23 @@
         <label><input type="radio" name="e-format" value="pdf" checked> PDF</label>
         <label><input type="radio" name="e-format" value="word"> Word (.docx)</label>
       </div>
+      <span class="label small muted" style="display:block;margin-bottom:0.3rem">Utseende</span>
+      <div class="eksport-valg">
+        <div class="field" style="margin:0">
+          <label for="e-font" class="small">Skrifttype</label>
+          <select id="e-font">
+            <option value="Calibri">Calibri</option>
+            <option value="Arial">Arial</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Cambria">Cambria</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Times New Roman">Times New Roman</option>
+          </select>
+        </div>
+        <label class="eksport-avkryss"><input type="checkbox" id="e-rammer" checked> Rammer rundt bolkene og tabellene</label>
+        <label class="eksport-avkryss"><input type="checkbox" id="e-dsb"> Henvisninger til DSB-veilederen ved tiltakene</label>
+      </div>
+      <p class="small muted" id="e-font-merk" style="margin:0 0 0.6rem">Skrifttypen vises slik den er installert på maskinen. Mangler den, brukes en lignende skrift.</p>
       <p class="small muted" id="e-versjon" style="margin:0"></p>
       <p class="small" id="e-status" hidden></p>
       <p class="error" id="e-feil" role="alert"></p>
@@ -439,8 +456,24 @@
           "Ingen logo lastet opp. Forsiden viser da navnet på arrangementet. Last opp logoen til arrangementet hvis du vil ha den på forsiden.";
         $("e-logo-fjern").hidden = !har;
       }
+      // Eksportvalgene huskes i nettleseren til neste gang (DSB-henvisninger er av til vanlig).
+      const FONTER = {
+        "Calibri": "Calibri, Carlito, 'Segoe UI', Arial, sans-serif",
+        "Arial": "Arial, Helvetica, 'Liberation Sans', sans-serif",
+        "Verdana": "Verdana, 'DejaVu Sans', sans-serif",
+        "Cambria": "Cambria, Caladea, Georgia, serif",
+        "Georgia": "Georgia, 'DejaVu Serif', serif",
+        "Times New Roman": "'Times New Roman', Times, 'Liberation Serif', serif",
+      };
+      try {
+        const lagret = JSON.parse(localStorage.getItem("arros-eksportvalg") || "{}");
+        if (FONTER[lagret.font]) $("e-font").value = lagret.font;
+        if (typeof lagret.rammer === "boolean") $("e-rammer").checked = lagret.rammer;
+      } catch {}
+      const eksportValg = () => ({ font: $("e-font").value, rammer: $("e-rammer").checked, dsb: $("e-dsb").checked });
       function apneEksport() {
         $("e-feil").textContent = ""; $("e-status").hidden = true; visLogo();
+        $("e-dsb").checked = false;
         $("e-versjon").textContent = `Denne eksporten blir versjon ${versjonFor((row.eksport_antall || 0) + 1)}.`;
         $("eksport").showModal();
       }
@@ -489,6 +522,8 @@
       const filnavn = (v, ext) => `ROS-analyse ${String(row.title || "arrangement").replace(/[^\p{L}\p{N} _.-]+/gu, "").trim()} v${v}.${ext}`;
       $("e-ok").addEventListener("click", async () => {
         const format = document.querySelector('input[name="e-format"]:checked').value;
+        const valg = eksportValg();
+        try { localStorage.setItem("arros-eksportvalg", JSON.stringify({ font: valg.font, rammer: valg.rammer })); } catch {}
         const knapper = document.querySelectorAll("#eksport button, #eksport input"); knapper.forEach((b) => (b.disabled = true));
         $("e-feil").textContent = ""; $("e-status").hidden = false; $("e-status").textContent = format === "word" ? "Lager Word-fil …" : "Klargjør PDF …";
         try {
@@ -496,7 +531,7 @@
           const res = await Auth.ros("eksport", { id: row.id, format });
           row.eksport_antall = res.antall;
           if (format === "word") {
-            const blob = await window.RosWord.lag(row, res.versjon);
+            const blob = await window.RosWord.lag(row, res.versjon, valg);
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob); a.download = filnavn(res.versjon, "docx");
             document.body.appendChild(a); a.click(); a.remove();
@@ -507,7 +542,13 @@
             main.insertAdjacentHTML("afterbegin", RosRender.forside(row, res.versjon));
             const tittel = document.title;
             document.title = filnavn(res.versjon, "pdf").replace(/\.pdf$/, "");
-            const rydd = () => { main.querySelector(".forside")?.remove(); document.title = tittel; window.removeEventListener("afterprint", rydd); };
+            // Valgene gjelder bare utskriften: klasser på <body> og skrift som CSS-variabel.
+            const kl = ["eks-font", ...(valg.rammer ? [] : ["eks-uten-rammer"]), ...(valg.dsb ? [] : ["eks-uten-dsb"])];
+            document.body.classList.add(...kl);
+            document.body.style.setProperty("--eks-font", FONTER[valg.font]);
+            const rydd = () => { main.querySelector(".forside")?.remove(); document.title = tittel;
+              document.body.classList.remove(...kl); document.body.style.removeProperty("--eks-font");
+              window.removeEventListener("afterprint", rydd); };
             window.addEventListener("afterprint", rydd);
             setTimeout(() => window.print(), 50);
           }

@@ -36,11 +36,15 @@
     img.src = url;
   });
 
-  async function lag(row, versjon) {
+  async function lag(row, versjon, valg = {}) {
     const D = window.docx;
     const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ShadingType,
       AlignmentType, ImageRun, PageOrientation, Footer, PageNumber, BorderStyle, ExternalHyperlink, LevelFormat } = D;
 
+    const font = valg.font || "Calibri";
+    const medRammer = valg.rammer !== false;
+    const medDsb = !!valg.dsb;
+    const utenDsb = (t) => (medDsb ? t : String(t).replace(window.RosRender.DSB_RE, "").trim());
     const e = row.event || {};
     const r = row.result || {};
     const hs = r.hendelser || [];
@@ -62,8 +66,11 @@
     const punkt = (t, hold = false) => new Paragraph({ numbering: { reference: "punkt", level: 0 }, keepNext: hold, spacing: { after: 60 }, children: [new TextRun(String(t))] });
     // Korte lister holdes samlet (alle punkter unntatt det siste er «hold med neste»).
     const punkter = (xs) => (xs?.length ? xs.map((x, i) => punkt(x, xs.length <= 12 && i < xs.length - 1)) : [p("–")]);
+    // Uten rammer: bare tynne vannrette linjer mellom radene, ingen loddrette streker eller ramme rundt.
     const kant = { style: BorderStyle.SINGLE, size: 4, color: "BBBBBB" };
-    const kanter = { top: kant, bottom: kant, left: kant, right: kant };
+    const ingen = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+    const kanter = medRammer ? { top: kant, bottom: kant, left: kant, right: kant }
+      : { top: { ...kant, color: "D5D5D5" }, bottom: { ...kant, color: "D5D5D5" }, left: ingen, right: ingen };
     const celle = (innhold, o = {}) => new TableCell({
       borders: kanter, margins: { top: 60, bottom: 60, left: 90, right: 90 },
       shading: o.fyll ? { type: ShadingType.CLEAR, color: "auto", fill: o.fyll } : undefined,
@@ -78,7 +85,7 @@
     const tabell = (rader) => new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rader });
     const risiko = (s, k) => celle(`${s * k}`, { fyll: FARGE[sone(s, k)], midt: true, fet: true });
     const tiltakCelle = (xs) => celle((xs || []).map((t) => new Paragraph({ numbering: { reference: "punkt", level: 0 }, spacing: { after: 40 },
-      children: [new TextRun({ text: t.tiltak, size: 18 }), ...(t.dsb ? [new TextRun({ text: `  ${t.dsb}`, size: 16, color: "777777" })] : [])] })));
+      children: [new TextRun({ text: utenDsb(t.tiltak), size: 18 }), ...(medDsb && t.dsb ? [new TextRun({ text: `  ${t.dsb}`, size: 16, color: "777777" })] : [])] })));
 
     // ---------- forside ----------
     const forside = [];
@@ -124,7 +131,7 @@
       new TableRow({ cantSplit: true, children: [hs.length, f.rød, a.rød, antallTiltak].map((x) => celle(String(x), { midt: true, fet: true, str: 28 })) }),
     ]));
     inn.push(h2("Forslag til akseptert risikonivå"));
-    inn.push(liten("DSB 2.1.2 – må fastsettes av arrangementsledelsen"));
+    inn.push(liten(medDsb ? "DSB 2.1.2 – må fastsettes av arrangementsledelsen" : "Må fastsettes av arrangementsledelsen"));
     inn.push(p(r.akseptert_risikoniva));
     const storste = (r.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
     if (storste.length) {
@@ -245,7 +252,8 @@
 
     const doc = new Document({
       creator: e.ansvarlig_selskap || "", title: `ROS-analyse – ${e.navn || row.title}`, description: `Versjon ${versjon}`,
-      styles: { default: { document: { run: { font: "Calibri", size: 21 } } } },
+      styles: { default: { document: { run: { font, size: 21 } }, title: { run: { font } },
+        heading1: { run: { font } }, heading2: { run: { font } }, heading3: { run: { font } } } },
       numbering: { config: [{ reference: "punkt", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT,
         style: { paragraph: { indent: { left: 360, hanging: 240 } } } }] }] },
       sections: [
