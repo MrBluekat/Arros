@@ -1,4 +1,4 @@
-// Idrettsarrangement: undertyper og ekstra felter i steg 1.
+// Idrettsarrangement: undertyper og ekstra felter i steg 1. Ny arrangementstype? Se MALER.md.
 // Id-ene må stemme med supabase/functions/ros-ai/idrett.ts.
 (function () {
   const JNV = ["Ja", "Nei", "Vet ikke"];

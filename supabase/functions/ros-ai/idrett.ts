@@ -1,5 +1,6 @@
 // ============================================================================
 // IDRETTSARRANGEMENT – undertyper med egne felter, research, profil og scenarier.
+// Ny arrangementstype? Se sjekklisten i MALER.md.
 // Feltene må stemme med js/idrett.js (skjemaet i steg 1).
 // Faktor A: DSB-tabellen har ingen idrettsvalg, så hver undertype har et fast nærmeste valg.
 // ============================================================================

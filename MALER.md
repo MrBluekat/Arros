@@ -1,0 +1,47 @@
+# Sjekkliste: ny arrangementstype (mal)
+
+Bruk denne når en ny hovedkategori legges til (f.eks. løp, motorsport, byfest, messe, marked).
+Idrettsarrangement (desember 2026) er mønsteret å kopiere. Gå gjennom hvert punkt og ta stilling til det,
+også når svaret er «trenger ingen endring».
+
+## Steg 1 – grunnlag (`ny-ros.html`)
+- [ ] Nytt typekort under «1 · Type arrangement» (`input[name="arrtype"]`).
+- [ ] Egen boks med felter for typen (som `#box-idrett`), skjult for andre typer.
+- [ ] Undertyper og ekstra felter i egen fil i `js/` (som `js/idrett.js`), med eksempeltekst per undertype.
+- [ ] «Spesifiser»-feltet: eksempeltekst som passer undertypen.
+- [ ] Totalt publikum (`#felt-pub`) er felles og står før de typespesifikke feltene. Felter for grupper
+      (bortesupportere o.l.) skal være en del av totalen, og kontrolleres mot den.
+- [ ] Validering i steg 1 for påkrevde felter.
+
+## Steg 2 – detaljer (`ny-ros.html`)
+- [ ] **Avkrysningslisten for elementer (`#f-elementer`)**. Den er i dag laget for konserter
+      (scene, scenebarrikader, 2nd barricade, sceneshow). Lag en egen liste, eller egne kort, for typen.
+- [ ] «Er arrangementet gjennomført før?»: teksten i `settErfaringValg()` (andre artister / lag / aktører).
+- [ ] Målgruppe, alkohol og befaring: sjekk at eksempeltekstene passer.
+
+## Steg 3 og bekreftelser
+- [ ] Bekreftelsesvinduet (`bekreftSending`) er generelt («Dataene du har fylt inn sendes til AI») – trenger normalt ingen endring.
+- [ ] Sanitet faktor A: forklaringen for andre typer enn musikk vises automatisk. Legg inn fast nærmeste
+      valg for typen i AI-malen (som `faktorA` i `idrett.ts`).
+
+## AI-malen (`supabase/functions/ros-ai/`)
+- [ ] Egen fil for typen (som `idrett.ts`): undertyper, felter (samme id-er som i `js/`), research,
+      profil, scenarier som alltid vurderes, faste regler og faktor A.
+- [ ] `index.ts`: `cleanGrunnlag` (godta typen), `eventContext` (typelinje og malteksten),
+      research-prompten for «arrangement», `tema`, antall søk, `kategoriGrupper`, profilprompten,
+      og listen over felter AI-en ikke skal spørre om igjen.
+- [ ] `sanitet.ts`: eget profilskjema hvis typen ikke skal ha artistprofil (`profilVerktoy`).
+- [ ] `mal.ts`: nye kategorier i `KATEGORIER` (rekkefølgen styrer rapporten), og ny `TEMPLATE_VERSION`.
+- [ ] Fagord: scene-ord (scenegrav, scenebarrikader, showstop) brukes bare der det er en scene.
+      Legg inn riktige fagord for typen i `SYSTEM`.
+
+## Rapport, redigering og eksport
+- [ ] `js/ros-render.js` og `js/eksport-word.js`: `typeTxt`, overskrift for research-delen, fakta om typen,
+      profilkapittelet og nye nøkler i `NAVN`.
+- [ ] `ros.html`: `RES_TITTEL`, `KATEGORIER`, `PROFILLISTER` og redigering av arrangementet (felt som ikke passer, skjules).
+
+## Utrulling
+- [ ] Typesjekk av AI-funksjonen.
+- [ ] Deploy `ros-ai` med alle filene, og sammenlign det som ligger i Supabase med filene her.
+- [ ] Test steg 1–3 og rapporten med Playwright før push.
+- [ ] Kjør én ekte analyse av typen og les gjennom spørsmål, hendelser og ordbruk.
