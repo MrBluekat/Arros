@@ -301,6 +301,7 @@
       const err = $("err-1"); err.textContent = "";
       if ($("f-artist").value.trim()) { addArtist($("f-artist").value); $("f-artist").value = ""; }
       const arrtype = document.querySelector('input[name="arrtype"]:checked')?.value;
+      arrtypeNaa = arrtype || "";
       const miljo = document.querySelector('input[name="miljo"]:checked')?.value;
       const g = {
         navn: $("f-navn").value.trim(), ansvarlig_selskap: $("f-selskap").value.trim(), ansvarlig_person: $("f-ansvarlig").value.trim(), arrtype, annen_type: $("f-annen").value.trim(), artister: [...artister],
@@ -434,6 +435,8 @@
       return `<select data-f="${l.faktor}" aria-label="${esc(l.navn)}">${SK.FAKTORER[l.faktor].valg.map((v) =>
         `<option value="${v.id}" ${faktorValg[l.faktor] === v.id ? "selected" : ""}>${esc(v.tekst)} (${v.poeng})</option>`).join("")}</select>`;
     }
+    // Arrangementstypen for analysen som er åpen (fra steg 1, eller fra den lagrede analysen ved fortsettelse).
+    let arrtypeNaa = "";
     function renderSanitet(san, valg) {
       sanitet = san && san.total !== undefined ? san : null;
       const box = $("sanitet-box");
@@ -464,7 +467,7 @@
           <details class="sanitet-detaljer"><summary>Se og juster utregningen</summary>
             <p class="small">Vurderingene er et forslag. Endre en faktor hvis den ikke stemmer, så regnes anbefalingen om.</p>
             <table class="rt san-tabell"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
-            ${sanitet.linjer.map((l) => `<tr><td class="n">${l.faktor}</td><td>${esc(l.navn)}</td><td>${vurderingCelle(l)}<div class="small">${esc(l.begrunnelse)}</div></td><td class="n" id="san-p-${l.faktor}">${l.poeng}</td></tr>`).join("")}
+            ${sanitet.linjer.map((l) => `<tr><td class="n">${l.faktor}</td><td>${esc(l.navn)}</td><td>${vurderingCelle(l)}<div class="small">${esc(l.begrunnelse)}</div>${l.faktor === "A" && arrtypeNaa && arrtypeNaa !== "Musikkarrangement" ? `<div class="small"><em>DSB-tabellen har bare musikk- og festivaltyper under faktor A. For andre arrangementer velges typen som ligner mest i publikumsatferd og risiko, og det er den som gir poengsummen.</em></div>` : ""}</td><td class="n" id="san-p-${l.faktor}">${l.poeng}</td></tr>`).join("")}
             <tr><td></td><td colspan="2"><strong>Sum</strong> <span class="small hidden" id="san-endret">(justert av deg)</span></td><td class="n"><strong id="san-sum">${sanitet.total}</strong></td></tr>
             </tbody></table>
           </details>
@@ -594,6 +597,7 @@
           $("rl-arr").textContent = row.event?.arrtype === "Musikkarrangement" ? "Artistene" : row.event?.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : "Arrangementstypen";
           if (row.status === "ferdig") { location.replace("ros.html?id=" + row.id); return; }
           // Fortsetter man en påbegynt analyse, er steg 1 lukket. Publikumsfeltet flyttes da til steg 2.
+          arrtypeNaa = row.event?.arrtype || "";
           if (row.status === "research" || row.status === "detaljer") {
             $("detaljer-grid").prepend($("felt-pub"));
             if (row.event?.publikum) $("f-pub").value = row.event.publikum;

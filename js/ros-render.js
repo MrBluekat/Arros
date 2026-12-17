@@ -55,7 +55,7 @@
   const kv = (obj, skip = []) => `<dl class="kv">${Object.entries(obj || {}).filter(([k, v]) => !skip.includes(k) && v)
     .map(([k, v]) => `<dt>${esc(NAVN[k] || k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
 
-  function sanitetHtml(san) {
+  function sanitetHtml(san, arrtype) {
     if (!san || san.total === undefined) return "";
     const a = san.anbefaling || {};
     const v = san.kundevalg;
@@ -74,7 +74,7 @@
         ${valgTxt ? `<p style="margin-top:0.7rem">${valgTxt}</p>` : ""}
           ${(SAN_M => SAN_M.length ? `<ul class="small sanitet-merk">${SAN_M.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "")(san.merknader || [])}
         <div class="table-wrap" style="margin-top:0.7rem"><table class="rt"><thead><tr><th></th><th>Faktor</th><th>Vurdering</th><th>Poeng</th></tr></thead><tbody>
-          ${(san.linjer || []).map((l) => `<tr><td class="n">${esc(l.faktor)}</td><td>${esc(l.navn)}</td><td>${esc(l.valg)}<div class="small">${esc(l.begrunnelse)}</div></td><td class="n">${l.poeng}</td></tr>`).join("")}
+          ${(san.linjer || []).map((l) => `<tr><td class="n">${esc(l.faktor)}</td><td>${esc(l.navn)}</td><td>${esc(l.valg)}<div class="small">${esc(l.begrunnelse)}</div>${l.faktor === "A" && arrtype && arrtype !== "Musikkarrangement" ? `<div class="small"><em>DSB-tabellen har bare musikk- og festivaltyper under faktor A. For andre arrangementer velges typen som ligner mest i publikumsatferd og risiko, og det er den som gir poengsummen.</em></div>` : ""}</td><td class="n">${l.poeng}</td></tr>`).join("")}
         </tbody></table></div>
       </div></div>`;
   }
@@ -246,7 +246,7 @@
     ${row.sanitet?.total !== undefined ? `<section>
       <h2><span class="mono">${nr()}</span>Sanitetsberedskap</h2>
       <p class="small">Beregnet etter DSB-veilederen, vedlegg 2, bilag B. Beregningen gjelder bare publikum. Sanitet for artister, utøvere, mannskap og frivillige kommer i tillegg og må vurderes for seg.</p>
-      ${sanitetHtml(row.sanitet)}
+      ${sanitetHtml(row.sanitet, row.event?.arrtype)}
     </section>` : ""}
 
 
