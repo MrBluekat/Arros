@@ -826,3 +826,7 @@ button.lenke-knapp[hidden] { display: none; }
 .el-opt[hidden] { display: none; }
 .ds-poster input { flex: 1 1 0; }
 @media (max-width: 700px) { .ds-poster li { flex-wrap: wrap; } .ds-poster input { flex: 1 1 100%; } }
+
+/* Hake på én linje, f.eks. «Målområdet er det samme som startområdet» */
+.check-line { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; cursor: pointer; }
+.check-line input { width: auto; margin: 0; }

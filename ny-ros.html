@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121708">
+<link rel="stylesheet" href="css/style.css?v=2026121801">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -74,16 +74,25 @@
 
         <div class="section-label">2 · Lokasjon</div>
         <div class="field autocomplete">
-          <label for="f-sted">Adresse eller sted *</label>
+          <label for="f-sted" id="l-sted">Adresse eller sted *</label>
           <input id="f-sted" placeholder="Søk etter adresse, park, arena eller sted" role="combobox" aria-autocomplete="list" aria-controls="sted-list">
           <ul id="sted-list" class="ac-list hidden" role="listbox"></ul>
           <div id="sted-picked" class="picked hidden"></div>
-          <div class="hint">Velg fra listen, så Arros vet nøyaktig hvor det er. Arros undersøker flom, skred, vær og andre kjente farer på stedet.</div>
+          <div class="hint" id="h-sted">Velg fra listen, så Arros vet nøyaktig hvor det er. Arros undersøker flom, skred, vær og andre kjente farer på stedet.</div>
+        </div>
+        <!-- Bare for løp, ritt og renn: målområdet, som oftest er det samme som start -->
+        <div class="field hidden" id="box-mal">
+          <label class="check-line"><input type="checkbox" id="f-mal-samme" checked> Målområdet er det samme som startområdet</label>
+          <div class="autocomplete hidden" id="box-mal-sok" style="margin-top:0.5rem">
+            <label for="f-mal">Målområde</label>
+            <input id="f-mal" maxlength="200" placeholder="Søk etter stedet der løpet går i mål" role="combobox" aria-autocomplete="list" aria-controls="mal-list">
+            <ul id="mal-list" class="ac-list hidden" role="listbox"></ul>
+          </div>
         </div>
         <div class="field">
-          <label for="f-omrade">Område på stedet</label>
+          <label for="f-omrade" id="l-omrade">Område på stedet</label>
           <input id="f-omrade" maxlength="200" placeholder="F.eks. «Bugårdsparken, plenen ved dammen» eller «parkeringsplassen utenfor hallen»">
-          <div class="hint">Valgfritt, men viktig når adressen bare er den nærmeste. Navnet på parken eller området hjelper Arros å finne tidligere arrangementer og hendelser akkurat der.</div>
+          <div class="hint" id="h-omrade">Valgfritt, men viktig når adressen bare er den nærmeste. Navnet på parken eller området hjelper Arros å finne tidligere arrangementer og hendelser akkurat der.</div>
         </div>
         <div class="field">
           <label>Hvor foregår arrangementet? *</label>
@@ -280,9 +289,27 @@
       $("box-idrett").classList.toggle("hidden", !sport);
       $("box-annen").classList.toggle("hidden", r.value !== "Annet");
       if (sport) oppsettSport(r.value);
+      settLokasjon(r.value === Lop.TYPE);
       settTidEksempel();
       ({ Musikkarrangement: $("f-artist"), Idrettsarrangement: $("f-iu"), [Lop.TYPE]: $("f-iu"), Annet: $("f-annen") })[r.value].focus();
     }));
+
+    // For løp er stedet startområdet, og «Område på stedet» er traseen. Da skrives stedet bare én gang.
+    const LOK = {
+      vanlig: { sted: "Adresse eller sted *", stedPh: "Søk etter adresse, park, arena eller sted", stedHint: $("h-sted").textContent,
+        omrade: "Område på stedet", omradePh: $("f-omrade").placeholder, omradeHint: $("h-omrade").textContent },
+      lop: { sted: "Startområde *", stedPh: "Søk etter stedet der løpet starter, f.eks. Rådhusplassen", stedHint: "Velg fra listen, så Arros vet nøyaktig hvor løpet starter. Arros undersøker vær, terreng og kjente farer langs traseen.",
+        omrade: "Hvor traseen går", omradePh: "Hovedtrekk, f.eks. rundt Nordmarka, eller langs fjorden og gjennom sentrum", omradeHint: "Valgfritt, men viktig. Arros bruker det til å finne tidligere løp og hendelser langs traseen." },
+    };
+    function settLokasjon(lop) {
+      const t = lop ? LOK.lop : LOK.vanlig;
+      $("l-sted").textContent = t.sted; $("f-sted").placeholder = t.stedPh; $("h-sted").textContent = t.stedHint;
+      $("l-omrade").textContent = t.omrade; $("f-omrade").placeholder = t.omradePh; $("h-omrade").textContent = t.omradeHint;
+      $("box-mal").classList.toggle("hidden", !lop);
+    }
+    let malSted = null;
+    $("f-mal-samme").addEventListener("change", (e) => { $("box-mal-sok").classList.toggle("hidden", e.target.checked); if (!e.target.checked) $("f-mal").focus(); });
+    StedSok.attach($("f-mal"), $("mal-list"), (s) => { malSted = s; });
 
     // Idrett og løp bruker samme skjemaboks. Undertype styrer de ekstra feltene; løp har i tillegg felles felter.
     let sportType = "";
@@ -307,7 +334,7 @@
       $("f-iu-info").textContent = u ? u.info + "." : "Valget styrer hva Arros søker etter og hvilke risikoer som alltid vurderes.";
       $("f-igren").placeholder = u ? u.gren : "Velg type over først";
       settTidEksempel();
-      const felter = u ? (reg === Lop ? [...Lop.FELLES, ...u.felter] : u.felter) : [];
+      const felter = (u ? (reg === Lop ? [...Lop.FELLES, ...u.felter] : u.felter) : []).filter((f) => !f.lokasjon);
       $("idrett-ekstra").innerHTML = felter.map((f) => `<div class="field"><label for="fi-${f.id}">${esc(f.navn)} <span class="small">(valgfritt)</span></label>` +
         (f.type === "valg" ? `<select id="fi-${f.id}" data-ifelt="${f.id}"><option value="">Velg …</option>${f.valg.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`
           : f.type === "sted" ? `<div class="autocomplete"><input id="fi-${f.id}" data-ifelt="${f.id}" data-sted="1" maxlength="200" placeholder="${esc(f.ph || "")}" role="combobox" aria-autocomplete="list" aria-controls="fl-${f.id}"><ul id="fl-${f.id}" class="ac-list hidden" role="listbox"></ul></div>`
@@ -353,10 +380,23 @@
 
     $("f-fra").addEventListener("change", (e) => { if (!$("f-til").value || $("f-til").value < e.target.value) $("f-til").value = e.target.value; });
 
-    const sportData = () => ({ undertype: $("f-iu").value, gren: $("f-igren").value.trim(), utovere: Number($("f-iutov").value) || 0,
-      niva: $("f-iniva").value, program: $("f-iprog").value.trim(),
-      ekstra: Object.fromEntries([...document.querySelectorAll("[data-ifelt]")].map((el) => [el.dataset.ifelt, el.value.trim()])),
-      punkter: Object.entries(punkter).map(([id, p]) => ({ id, ...p })) });
+    const sportData = () => {
+      const d = { undertype: $("f-iu").value, gren: $("f-igren").value.trim(), utovere: Number($("f-iutov").value) || 0,
+        niva: $("f-iniva").value, program: $("f-iprog").value.trim(),
+        ekstra: Object.fromEntries([...document.querySelectorAll("[data-ifelt]")].map((el) => [el.dataset.ifelt, el.value.trim()])),
+        punkter: Object.entries(punkter).map(([id, p]) => ({ id, ...p })) };
+      if (sportType === Lop.TYPE) {
+        // Start, mål og trasé fylles inn under «Lokasjon», men lagres som før i løpsfeltene.
+        const pkt = (id, navn, s) => s && d.punkter.push({ id, navn, tekst: s.tekst, kommune: s.kommune, lat: s.lat, lon: s.lon });
+        const samme = $("f-mal-samme").checked;
+        d.ekstra.startsted = sted?.tekst || "";
+        d.ekstra.malsted = samme ? "Samme som startområdet" : (malSted?.tekst || $("f-mal").value.trim());
+        d.ekstra.trase = $("f-omrade").value.trim();
+        pkt("startsted", "Startområde", sted);
+        if (!samme) pkt("malsted", "Målområde", malSted);
+      }
+      return d;
+    };
     const arrTittel = (t) => t === "Musikkarrangement" ? "Artistene" : t === "Idrettsarrangement" ? "Idretten og deltakerne" : t === Lop.TYPE ? "Løpet og deltakerne" : "Arrangementstypen";
     $("step-1").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -391,7 +431,7 @@
           return (err.textContent = "Bortesupporterne er en del av totalt publikum, så tallet kan ikke være større enn totalen.");
       }
       if (!(Number($("f-pub").value) >= 1)) return (err.textContent = "Oppgi forventet publikum totalt.");
-      if (!sted) return (err.textContent = "Velg en adresse eller et sted fra listen.");
+      if (!sted) return (err.textContent = arrtype === Lop.TYPE ? "Velg startområdet fra listen." : "Velg en adresse eller et sted fra listen.");
       if (!miljo) return (err.textContent = "Velg innendørs, utendørs eller under tak.");
       if (!g.dato_fra) return (err.textContent = "Velg dato.");
       if (g.dato_til < g.dato_fra) return (err.textContent = "Til-datoen kan ikke være før fra-datoen.");

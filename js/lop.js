@@ -6,9 +6,10 @@
     { id: "distanser", navn: "Distanser", type: "tekst", ph: "F.eks. 42 km, 21 km og 5 km" },
     { id: "lengste", navn: "Lengste distanse (km)", type: "tall" },
     { id: "start", navn: "Start", type: "valg", valg: ["Fellesstart", "Puljer eller bølger", "Intervallstart", "Blandet"] },
-    { id: "startsted", navn: "Startområde", type: "sted", ph: "Søk etter stedet, f.eks. Rådhusplassen" },
-    { id: "malsted", navn: "Målområde", type: "sted", ph: "Søk etter stedet, eller la stå tomt hvis likt start" },
-    { id: "trase", navn: "Hvor traseen går", type: "tekst", ph: "Hovedtrekk, f.eks. langs fjorden og gjennom sentrum" },
+    // Start, mål og trasé fylles inn under «Lokasjon» i steg 1 (lokasjon: true), så stedet bare skrives én gang.
+    { id: "startsted", navn: "Startområde", type: "sted", lokasjon: true },
+    { id: "malsted", navn: "Målområde", type: "sted", lokasjon: true },
+    { id: "trase", navn: "Hvor traseen går", type: "tekst", lokasjon: true },
     { id: "vei", navn: "Offentlig vei i traseen", type: "valg", valg: ["Ikke på offentlig vei", "Helt stengt for trafikk", "Delvis stengt", "Åpen for trafikk", "Blandet"] },
     { id: "tidsgrense", navn: "Tidsgrense", type: "tekst", ph: "F.eks. 6 timer, eller tidsgrense ved 30 km" },
     { id: "matestasjoner", navn: "Antall matestasjoner", type: "tall" },
