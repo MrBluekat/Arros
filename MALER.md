@@ -3,6 +3,8 @@
 Bruk denne når en ny hovedkategori legges til (f.eks. løp, motorsport, byfest, messe, marked).
 Idrettsarrangement (desember 2026) er mønsteret å kopiere. Løp, ritt og renn (desember 2026) bruker samme skjemaboks som idrett
 (`js/lop.js`, `lop.ts`, data i `event.lop`), med felles felter for alle undertyper og egen sanitet for deltakerne (`profiler.deltakersanitet`, med arrangørens valg i `kundevalg`).
+Byfest, messe og marked (desember 2026) bruker samme skjemaboks (`js/bmm.js`, `bmm.ts`, data i `event.bmm`). Der er «Nivå» byttet ut med «Inngang»
+(åpent eller billett), antall boder eller stands er valgfritt, og profilen er bare publikumsprofil (`profilVerktoy([])`).
 Faser kan være egne per type (`FASER_LOP` i mal.ts). Enkeltvalg i elementlisten kan skjules per type (`SKJUL_FOR` i js/elementer.js). Gå gjennom hvert punkt og ta stilling til det,
 også når svaret er «trenger ingen endring».
 

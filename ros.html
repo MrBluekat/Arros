@@ -162,8 +162,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
-  <script src="js/ros-render.js?v=2026121804"></script>
-  <script src="js/eksport-word.js"></script>
+  <script src="js/ros-render.js?v=2026121806"></script>
+  <script src="js/eksport-word.js?v=2026121806"></script>
   <script src="js/send-bekreft.js"></script>
   <script>
     (async () => {
@@ -236,7 +236,7 @@
       const $t = (id) => document.getElementById(id);
       const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const LISTE_TITTEL = { forutsetninger: "Forutsetninger", avgrensninger: "Avgrensninger", neste_steg: "Neste steg" };
-      const RES_TITTEL = { arrangement: row?.event?.arrtype === "Musikkarrangement" ? "Artister og publikum" : row?.event?.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : row?.event?.arrtype === "Løp, ritt og renn" ? "Løpet og deltakerne" : "Arrangementstypen", lokasjon: "Stedet", dato: "Dato, årstid og vær", samtidig: "Samtidige hendelser" };
+      const RES_TITTEL = { arrangement: row?.event?.arrtype === "Musikkarrangement" ? "Artister og publikum" : row?.event?.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : row?.event?.arrtype === "Løp, ritt og renn" ? "Løpet og deltakerne" : row?.event?.arrtype === "Byfest, messe og marked" ? "Arrangementet og publikum" : "Arrangementstypen", lokasjon: "Stedet", dato: "Dato, årstid og vær", samtidig: "Samtidige hendelser" };
       // Profiler i lister: nøkkel i row.profiler, feltet som er tittel, og navn i redigeringsvinduet.
       const PROFILLISTER = { artistprofil: ["artistprofiler", "artist", "artistprofil"], lagprofil: ["lagprofiler", "navn", "lag- og supporterprofil"],
         deltakerprofil: ["deltakerprofiler", "navn", "deltakerprofil"] };
@@ -320,7 +320,7 @@
             ${felt2("navn", "Navn på arrangementet *", "", 'maxlength="150"')}
             ${felt2("selskap", "Ansvarlig selskap", "", 'maxlength="150"')}
             ${felt2("person", "Ansvarlig person", "", 'maxlength="150"')}
-            ${e.arrtype === "Musikkarrangement" ? felt2("artister", "Artister (skill med komma) *", "", 'maxlength="1500"') : e.arrtype === "Idrettsarrangement" || e.arrtype === "Løp, ritt og renn" ? "" : felt2("type", "Type arrangement", "", 'maxlength="150"')}
+            ${e.arrtype === "Musikkarrangement" ? felt2("artister", "Artister (skill med komma) *", "", 'maxlength="1500"') : e.arrtype === "Idrettsarrangement" || e.arrtype === "Løp, ritt og renn" || e.arrtype === "Byfest, messe og marked" ? "" : felt2("type", "Type arrangement", "", 'maxlength="150"')}
             ${felt2("fra", "Dato fra *", "", 'type="date"')}${felt2("til", "Dato til", "", 'type="date"')}
             ${felt2("tid", "Tidspunkt / åpningstider", "", 'maxlength="120"')}
             ${felt2("sted", "Sted *", "", 'maxlength="200"')}${felt2("omrade", "Område på stedet", "", 'maxlength="200"')}${felt2("kommune", "Kommune", "", 'maxlength="100"')}
@@ -366,7 +366,7 @@
             tidspunkt: g("tid"), sted: g("sted"), omrade: g("omrade"), kommune: g("kommune"), publikum: Number(g("publikum")), miljo: g("miljo"),
             malgruppe: g("malgruppe"), alkohol: g("alkohol"), befaring: g("befaring") };
           if (row.event.arrtype === "Musikkarrangement") verdi.artister = g("artister").split(",").map((x) => x.trim()).filter(Boolean);
-          else if (row.event.arrtype !== "Idrettsarrangement" && row.event.arrtype !== "Løp, ritt og renn") verdi.annen_type = g("type");
+          else if (![ "Idrettsarrangement", "Løp, ritt og renn", "Byfest, messe og marked" ].includes(row.event.arrtype)) verdi.annen_type = g("type");
           if (!verdi.navn) return ($t("t-feil").textContent = "Arrangementet må ha et navn.");
         } else verdi = [...$t("t-liste").querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
         const knapper = document.querySelectorAll("#tekst button"); knapper.forEach((b) => (b.disabled = true));

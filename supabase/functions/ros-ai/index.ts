@@ -16,7 +16,9 @@ import {
 import { beregn, omregn, profilVerktoy, DELTAKERSANITET } from "./sanitet.ts";
 import { NIVAER, undertype, idrettKontekst } from "./idrett.ts";
 import * as Lop from "./lop.ts";
+import * as Bmm from "./bmm.ts";
 const { LOP_TYPE } = Lop;
+const { BMM_TYPE } = Bmm;
 const faserFor = (e: any) => (e?.arrtype === LOP_TYPE ? FASER_LOP : FASER_LISTE);
 
 // Hendelser lages i tre parallelle grupper, så hvert svar holder seg kort.
@@ -420,6 +422,20 @@ function cleanLop(i: any) {
   return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra, punkter };
 }
 
+// Byfest, messe og marked: samme form som idrett (utovere = boder, stands eller utstillere; niva = inngang).
+function cleanBmm(i: any) {
+  const u = Bmm.undertype(str(i?.undertype, 30));
+  if (!u) throw new HttpError(400, "Velg om det er byfest, messe, marked eller annet.");
+  const gren = str(i.gren, 100);
+  if (!gren) throw new HttpError(400, "Spesifiser arrangementet.");
+  const utovere = Math.max(0, Math.round(num(i.utovere)));
+  const niva = Bmm.INNGANG.includes(i.niva) ? i.niva : "";
+  if (!niva) throw new HttpError(400, "Velg inngang.");
+  const inn = i.ekstra && typeof i.ekstra === "object" ? i.ekstra : {};
+  const ekstra = u.felter.map((f) => ({ id: f.id, navn: f.navn, verdi: str(inn[f.id], 200) })).filter((f) => f.verdi);
+  return { undertype: u.id, undertype_navn: u.navn, gren, utovere, niva, program: str(i.program, 200), ekstra };
+}
+
 // Arrangørens valg for deltakersanitet i steg 3 (som for DSB-beregningen: anbefalt, færre eller flere).
 const DS_TALL = ["forstehjelpere", "sykepleiere", "leger", "ambulanser"] as const;
 function cleanDeltakerValg(v: any) {
@@ -451,7 +467,7 @@ function rensDeltakersanitet(d: any) {
 
 function cleanGrunnlag(g: any) {
   if (!g || typeof g !== "object") throw new HttpError(400, "Mangler informasjon om arrangementet.");
-  const arrtype = ["Musikkarrangement", "Idrettsarrangement", LOP_TYPE].includes(g.arrtype) ? g.arrtype : "Annet";
+  const arrtype = ["Musikkarrangement", "Idrettsarrangement", LOP_TYPE, BMM_TYPE].includes(g.arrtype) ? g.arrtype : "Annet";
   const a = g.adresse ?? {};
   const out = {
     navn: str(g.navn, 150),
@@ -472,6 +488,7 @@ function cleanGrunnlag(g: any) {
     tidspunkt: str(g.tidspunkt, 120),
     idrett: arrtype === "Idrettsarrangement" ? cleanIdrett(g.idrett) : undefined,
     lop: arrtype === LOP_TYPE ? cleanLop(g.lop) : undefined,
+    bmm: arrtype === BMM_TYPE ? cleanBmm(g.bmm) : undefined,
   };
   if (!out.navn) throw new HttpError(400, "Gi arrangementet et navn.");
   if (arrtype === "Annet" && !out.annen_type) throw new HttpError(400, "Beskriv hva slags arrangement det er.");
@@ -503,7 +520,8 @@ function eventContext(row: any) {
   const e = row.event;
   const type = e.arrtype === "Musikkarrangement" ? "Musikkarrangement"
     : e.arrtype === "Idrettsarrangement" ? `Idrettsarrangement: ${e.idrett?.undertype_navn} (${e.idrett?.gren})`
-    : e.arrtype === LOP_TYPE ? `${LOP_TYPE}: ${e.lop?.undertype_navn} (${e.lop?.gren})` : `Annet: ${e.annen_type}`;
+    : e.arrtype === LOP_TYPE ? `${LOP_TYPE}: ${e.lop?.undertype_navn} (${e.lop?.gren})`
+    : e.arrtype === BMM_TYPE ? `${BMM_TYPE}: ${e.bmm?.undertype_navn} (${e.bmm?.gren})` : `Annet: ${e.annen_type}`;
   const lines: (string | false | undefined)[] = [
     "## Arrangementet som skal analyseres",
     `Navn: ${e.navn}`,
@@ -526,8 +544,9 @@ function eventContext(row: any) {
   const out = lines.filter(Boolean) as string[];
   if (e.arrtype === "Idrettsarrangement") out.push(...idrettKontekst(e.idrett));
   if (e.arrtype === LOP_TYPE) out.push(...Lop.lopKontekst(e.lop));
+  if (e.arrtype === BMM_TYPE) out.push(...Bmm.bmmKontekst(e.bmm));
   const r = row.research ?? {};
-  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : e.arrtype === LOP_TYPE ? "Løpet og deltakerne" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
+  const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : e.arrtype === LOP_TYPE ? "Løpet og deltakerne" : e.arrtype === BMM_TYPE ? "Arrangementet og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
   if (deler.some(([k]) => r[k]?.tekst)) {
     out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
     for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
@@ -688,6 +707,12 @@ async function researchSteg(userId: string, body: any) {
         `eller nordiske erfaringer (f.eks. antall deltakere som får behandling per tusen, hjertestans og heteslag). Ta med det som finnes om traseen. ` +
         `Avslutt med de viktigste risikomomentene samlet. Lag også et begrunnet ANSLAG på publikumsdemografi (alder, kjønnsfordeling, typisk publikum, ` +
         `forventet rusbruk) for publikum langs løypa og i start og mål, merket «Anslag». Ikke skriv at demografi ikke er dokumentert. ${felles}`
+      : e.arrtype === BMM_TYPE
+      ? `Arrangementet er ${Bmm.undertype(e.bmm.undertype)?.navn.toLowerCase() ?? "byfest, messe eller marked"}: ${e.bmm.gren}, inngang: ${e.bmm.niva.toLowerCase()}` +
+        `${e.bmm.utovere ? `, ca. ${e.bmm.utovere} boder, stands eller utstillere` : ""}.${e.bmm.ekstra.length ? " " + e.bmm.ekstra.map((f: any) => `${f.navn}: ${f.verdi}`).join(". ") + "." : ""} ` +
+        `${Bmm.undertype(e.bmm.undertype)?.research ?? ""} Søk også etter kjente risikoer og hendelser ved denne typen arrangement generelt, gjerne norske eller nordiske. ` +
+        `Avslutt med de viktigste risikomomentene samlet. Lag også et begrunnet ANSLAG på publikumsdemografi (alder, kjønnsfordeling, typisk publikum, ` +
+        `forventet rusbruk og når på døgnet det er flest), merket «Anslag». Ikke skriv at demografi ikke er dokumentert. ${felles}`
       : e.arrtype === "Idrettsarrangement"
       ? `Arrangementet er et idrettsarrangement: ${e.idrett.undertype_navn}, ${e.idrett.gren}, nivå ${e.idrett.niva.toLowerCase()}, ` +
         `${e.idrett.utovere} utøvere eller deltakere.${e.idrett.ekstra.length ? " " + e.idrett.ekstra.map((f: any) => `${f.navn}: ${f.verdi}`).join(". ") + "." : ""} ` +
@@ -747,13 +772,13 @@ async function researchSteg(userId: string, body: any) {
 
   const keys = bareMangler ? (row.research.mangler as string[]).filter((k) => k in prompts) : Object.keys(prompts);
   const tema: Record<string, string> = {
-    arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : e.arrtype === "Idrettsarrangement" ? "idretten, deltakerne og publikum" : e.arrtype === LOP_TYPE ? "løpet, traseen, deltakerne og publikum" : "arrangementstypen",
+    arrangement: e.arrtype === "Musikkarrangement" ? "artistene og publikum" : e.arrtype === "Idrettsarrangement" ? "idretten, deltakerne og publikum" : e.arrtype === LOP_TYPE ? "løpet, traseen, deltakerne og publikum" : e.arrtype === BMM_TYPE ? "arrangementet, bodene og publikum" : "arrangementstypen",
     lokasjon: e.arrtype === LOP_TYPE ? "traseen og stedene langs den" : "arrangementsstedet", dato: "dato, årstid og vær", samtidig: "samtidige hendelser som kan påvirke arrangementet",
   };
   const kjor = async (k: string) => {
     const r = await research(bareMangler
       ? { context: ctx, prompt: prompts[k] + " VIKTIG: Gjør høyst 3 enkle søk på det viktigste, og skriv oppsummeringen kort.", maxSearches: 3 }
-      : { context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : k === "dato" ? 2 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE)) ? 6 : 4 });
+      : { context: ctx, prompt: prompts[k], maxSearches: k === "lokasjon" ? 8 : k === "samtidig" ? 6 : k === "dato" ? 2 : (k === "arrangement" && (e.artister.length > 3 || e.arrtype === "Idrettsarrangement" || e.arrtype === LOP_TYPE || e.arrtype === BMM_TYPE)) ? 6 : 4 });
     const v = await vask(ctx, tema[k], r.tekst);
     const merket = r.usages.map((u) => ({ ...u, _steg: `research_${k}` }));
     return { ...r, tekst: v.tekst, usages: v.usage ? [...merket, { ...v.usage, _steg: "vask" }] : merket };
@@ -808,7 +833,8 @@ async function detaljer(userId: string, body: any) {
   const ctx = eventContext(row);
   const idrett = row.event.arrtype === "Idrettsarrangement" ? undertype(row.event.idrett?.undertype) : null;
   const lop = row.event.arrtype === LOP_TYPE ? Lop.undertype(row.event.lop?.undertype) : null;
-  const besvart = (row.event.idrett?.ekstra ?? row.event.lop?.ekstra ?? []).map((f: any) => `«${f.navn}» (svar: ${f.verdi})`);
+  const bmm = row.event.arrtype === BMM_TYPE ? Bmm.undertype(row.event.bmm?.undertype) : null;
+  const besvart = (row.event.idrett?.ekstra ?? row.event.lop?.ekstra ?? row.event.bmm?.ekstra ?? []).map((f: any) => `«${f.navn}» (svar: ${f.verdi})`);
 
   const [q, p] = await Promise.all([
     claude({
@@ -819,7 +845,8 @@ async function detaljer(userId: string, body: any) {
         "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
         "sikkerhetsorganisasjon eller beskrivelsen. For idrettsarrangement gjelder det også undertype, idrett, antall utøvere, nivå, " +
         "program og de ekstra feltene under «Mal for idrettsarrangement». For løp, ritt og renn gjelder det også undertype, antall deltakere, nivå, " +
-        "program og feltene under «Mal for løp, ritt og renn». Spør bare om detaljer som faktisk mangler.\n" +
+        "program og feltene under «Mal for løp, ritt og renn». For byfest, messe og marked gjelder det også undertype, antall boder eller stands, inngang, " +
+        "program og feltene under «Mal for byfest, messe og marked». Spør bare om detaljer som faktisk mangler.\n" +
         (besvart.length ? `- Disse er allerede besvart, og det skal ikke spørres om dem igjen, heller ikke med andre ord: ${besvart.join("; ")}.\n` : "") +
         "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
         "- Tyder researchen på at adressen hører til et bygg eller et annet sted enn der arrangementet foregår (f.eks. en hall når arrangementet er utendørs), " +
@@ -849,6 +876,9 @@ async function detaljer(userId: string, body: any) {
           "Deltakersaniteten er en faglig vurdering ut fra antall deltakere, distanse, terreng, vær og nivå; den skal dekke start, mål og løypa, " +
           "med hjertestartere plassert slik at en deltaker med hjertestans kan nås raskt (oppgis i utstyret for postene), og mobile enheter som egne poster der løypa går langt fra vei. " +
           "Har arrangøren oppgitt egen sanitet for deltakerne, skal den vurderes og tas med. Velg også"
+        : bmm
+        ? "Lag publikumsprofil etter DSB vedlegg 3, basert på arrangøren og researchen. Er arrangementet åpent over mange timer, beskriv også når på døgnet " +
+          "publikum og beruselse er størst. Velg også"
         : idrett
         ? "Lag publikumsprofil etter DSB vedlegg 3" +
           (idrett.profil.includes("lag") ? ", lag- og supporterprofil (én per lag, leir eller fanmiljø som deltar; tom liste hvis ingen er kjent)" : "") +
@@ -863,9 +893,10 @@ async function detaljer(userId: string, body: any) {
         "sjanger eller idrett, artistenes eller lagenes fanbase, målgruppen arrangøren oppga og lignende arrangementer. Skriv aldri at demografien er ukjent " +
         "eller ikke dokumentert. «ukjent» kan bare brukes på nivåfelt i artist-, lag- og deltakerprofilen der det ikke finnes noe grunnlag. " +
         (lop ? `For faktor A og B gjelder: ${lop.faktorA}. Faktorene gjelder bare publikum; sanitet for deltakerne regnes ikke med i faktor K eller noen annen faktor. ` : "") +
+        (bmm ? `For faktor A og B gjelder: ${bmm.faktorA}. ` : "") +
         (idrett ? `For faktor A gjelder: ${idrett.faktorA}. Lege eller sanitet for utøverne (f.eks. ringside-lege) regnes ikke med i faktor K eller noen annen faktor. ` : "") +
         "Hold alle tekstfelt korte (maks 1–2 setninger).",
-      tool: lop ? profilVerktoy(["deltaker"], true) : profilVerktoy(idrett ? idrett.profil : null),
+      tool: lop ? profilVerktoy(["deltaker"], true) : bmm ? profilVerktoy([]) : profilVerktoy(idrett ? idrett.profil : null),
       maxTokens: 12000,
       cache: false,
     }),

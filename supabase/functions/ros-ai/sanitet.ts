@@ -265,6 +265,7 @@ export function profilVerktoy(profiler: ("lag" | "deltaker")[] | null, medDeltak
     ...TOOL_PROFILER,
     description: medDeltakersanitet
       ? "Publikumsprofil (DSB vedlegg 3), deltakerprofil, faktorer for sanitetsberegning for publikum (vedlegg 2, bilag B) og egen sanitet for deltakerne."
+      : !profiler.length ? "Publikumsprofil (DSB vedlegg 3) og faktorer for sanitetsberegning (vedlegg 2, bilag B)."
       : "Publikumsprofil (DSB vedlegg 3), lag- og/eller deltakerprofil for idretten, og faktorer for sanitetsberegning (vedlegg 2, bilag B).",
     input_schema: { ...TOOL_PROFILER.input_schema, properties: props, required: Object.keys(props) },
   };

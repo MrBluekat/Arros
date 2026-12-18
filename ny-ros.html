@@ -52,6 +52,7 @@
           <label class="type-card"><input type="radio" name="arrtype" value="Musikkarrangement"><div><strong>Musikkarrangement</strong><span>Konsert, festival, klubb</span></div></label>
           <label class="type-card"><input type="radio" name="arrtype" value="Idrettsarrangement"><div><strong>Idrettsarrangement</strong><span>Kamp, cup, stevne, galla, regatta, e-sport …</span></div></label>
           <label class="type-card"><input type="radio" name="arrtype" value="Løp, ritt og renn"><div><strong>Løp, ritt og renn</strong><span>Maraton, ultraløp, sykkelritt, turrenn, triatlon …</span></div></label>
+          <label class="type-card"><input type="radio" name="arrtype" value="Byfest, messe og marked"><div><strong>Byfest, messe og marked</strong><span>Bydelsfest, gatefest, messe, utstilling, julemarked …</span></div></label>
           <label class="type-card"><input type="radio" name="arrtype" value="Annet"><div><strong>Annet arrangement</strong></div></label>
         </div>
         <div class="field hidden" id="box-artister" style="margin-top:0.8rem">
@@ -66,7 +67,7 @@
           <div class="form-grid">
             <div class="field"><label for="f-igren">Spesifiser *</label><input id="f-igren" maxlength="100" placeholder="Velg type over først"></div>
             <div class="field"><label for="f-iutov" id="l-iutov">Antall utøvere eller deltakere *</label><input id="f-iutov" type="number" min="1" step="1" inputmode="numeric" placeholder="Utøvere, ikke publikum"></div>
-            <div class="field"><label for="f-iniva">Nivå *</label><select id="f-iniva"><option value="">Velg …</option></select></div>
+            <div class="field"><label for="f-iniva" id="l-iniva">Nivå *</label><select id="f-iniva"><option value="">Velg …</option></select></div>
             <div class="field"><label for="f-iprog">Program <span class="small">(valgfritt)</span></label><input id="f-iprog" maxlength="200" placeholder="F.eks. én kamp kl. 18, eller heat 09–17 begge dager"></div>
           </div>
           <div class="form-grid" id="idrett-ekstra"></div>
@@ -235,7 +236,8 @@
   <script src="js/ansvar.js"></script>
   <script src="js/idrett.js"></script>
   <script src="js/lop.js?v=2026121806"></script>
-  <script src="js/elementer.js?v=2026121805"></script>
+  <script src="js/bmm.js?v=2026121806"></script>
+  <script src="js/elementer.js?v=2026121806"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -265,30 +267,33 @@
       Musikkarrangement: "F.eks. dørene åpner 17:00, siste artist slutter 23:30",
       Idrettsarrangement: "F.eks. portene åpner 17:00, start 18:00",
       [Lop.TYPE]: "F.eks. startområdet åpner 08:00, start 10:00, målgang stenger 15:00",
+      [Bmm.TYPE]: "F.eks. åpent 10:00–18:00 alle dager",
     };
+    // Typer som bruker skjemaboksen for undertyper (#box-idrett), og registeret for hver av dem.
+    const SPORT = { Idrettsarrangement: Idrett, [Lop.TYPE]: Lop, [Bmm.TYPE]: Bmm };
     function settTidEksempel() {
       const type = document.querySelector('input[name="arrtype"]:checked')?.value;
-      const sport = type === "Idrettsarrangement" || type === Lop.TYPE;
-      const u = sport ? (type === Lop.TYPE ? Lop : Idrett).finn($("f-iu").value) : null;
+      const u = SPORT[type] ? SPORT[type].finn($("f-iu").value) : null;
       $("f-tid").placeholder = u?.tid || TID_EKSEMPEL[type] || "F.eks. åpent 10:00–18:00";
     }
     function settErfaringValg(type) {
       $("erf-andre").textContent = type === "Musikkarrangement" ? "Ja, men med andre artister"
         : type === "Idrettsarrangement" ? "Ja, men med andre lag eller utøvere"
-        : type === Lop.TYPE ? "Ja, men med annen trasé eller andre distanser" : "Ja, men med andre aktører";
+        : type === Lop.TYPE ? "Ja, men med annen trasé eller andre distanser"
+        : type === Bmm.TYPE ? "Ja, men med andre utstillere eller et annet program" : "Ja, men med andre aktører";
     }
     document.querySelectorAll('input[name="arrtype"]').forEach((r) => r.addEventListener("change", () => {
       if (!r.checked) return;
       settErfaringValg(r.value);
       arrtypeNaa = r.value; visElementer();
       $("box-artister").classList.toggle("hidden", r.value !== "Musikkarrangement");
-      const sport = r.value === "Idrettsarrangement" || r.value === Lop.TYPE;
+      const sport = !!SPORT[r.value];
       $("box-idrett").classList.toggle("hidden", !sport);
       $("box-annen").classList.toggle("hidden", r.value !== "Annet");
       if (sport) oppsettSport(r.value);
       settLokasjon(r.value === Lop.TYPE);
       settTidEksempel();
-      ({ Musikkarrangement: $("f-artist"), Idrettsarrangement: $("f-iu"), [Lop.TYPE]: $("f-iu"), Annet: $("f-annen") })[r.value].focus();
+      ({ Musikkarrangement: $("f-artist"), Idrettsarrangement: $("f-iu"), [Lop.TYPE]: $("f-iu"), [Bmm.TYPE]: $("f-iu"), Annet: $("f-annen") })[r.value].focus();
     }));
 
     // For løp er stedet startområdet, og «Område på stedet» er traseen. Da skrives stedet bare én gang.
@@ -311,15 +316,17 @@
     // Idrett og løp bruker samme skjemaboks. Undertype styrer de ekstra feltene; løp har i tillegg felles felter.
     let sportType = "";
     let punkter = {}; // stedsfelter med koordinater (løp)
-    const sportReg = () => (sportType === Lop.TYPE ? Lop : Idrett);
+    const sportReg = () => SPORT[sportType] || Idrett;
     function oppsettSport(type) {
       if (type === sportType) return;
       sportType = type;
-      const lop = type === Lop.TYPE, reg = sportReg();
-      $("l-iu").textContent = lop ? "Hva slags løp, ritt eller renn? *" : "Hva slags idrettsarrangement? *";
-      $("l-iutov").textContent = lop ? "Antall deltakere *" : "Antall utøvere eller deltakere *";
-      $("f-iutov").placeholder = lop ? "Deltakere, ikke publikum" : "Utøvere, ikke publikum";
-      $("f-iprog").placeholder = lop ? "F.eks. start kl. 10, barneløp kl. 09, målgang til kl. 16" : "F.eks. én kamp kl. 18, eller heat 09–17 begge dager";
+      const lop = type === Lop.TYPE, bmm = type === Bmm.TYPE, reg = sportReg();
+      $("l-iu").textContent = lop ? "Hva slags løp, ritt eller renn? *" : bmm ? "Hva slags byfest, messe eller marked? *" : "Hva slags idrettsarrangement? *";
+      $("l-iutov").textContent = lop ? "Antall deltakere *" : bmm ? "Antall boder, stands eller utstillere" : "Antall utøvere eller deltakere *";
+      $("f-iutov").placeholder = lop ? "Deltakere, ikke publikum" : bmm ? "Omtrentlig antall, 0 hvis ingen" : "Utøvere, ikke publikum";
+      $("l-iniva").textContent = bmm ? "Inngang *" : "Nivå *";
+      $("f-iprog").placeholder = lop ? "F.eks. start kl. 10, barneløp kl. 09, målgang til kl. 16"
+        : bmm ? "F.eks. åpning kl. 12, konserter kl. 18–22" : "F.eks. én kamp kl. 18, eller heat 09–17 begge dager";
       $("f-iu").innerHTML = '<option value="">Velg …</option>' + reg.UNDERTYPER.map((u) => `<option value="${u.id}">${esc(u.navn)}</option>`).join("");
       $("f-iniva").innerHTML = '<option value="">Velg …</option>' + reg.NIVAER.map((n) => `<option>${esc(n)}</option>`).join("");
       $("f-iu").dispatchEvent(new Event("change"));
@@ -405,6 +412,15 @@
         "hvor folk kan bli stående tett, for eksempel ved start, ved mål og på populære punkter langs traseen",
         "hvordan traseen er i mørket og i dårlig vær, særlig i terreng og på fjellet",
       ],
+      [Bmm.TYPE]: [
+        "innganger, utganger og alle veier inn til området, også der det ikke er billettkontroll",
+        "rømningsveier og hvor publikum kan samles ved en evakuering, også fra haller og telt",
+        "adkomst for ambulanse, brannbil og politi, også når gater er stengt og boder står tett",
+        "plassering av boder, stands, scener, gass, strøm og aggregat, og avstanden mellom dem",
+        "bredden på gangene mellom boder og stands, og hvor folk kan bli stående tett",
+        "hvor kjøretøy kan komme inn i områder med mye folk, og hvor det trengs sperrer",
+        "hvordan området ser ut i mørket, og hvordan det tåler regn, vind og glatt føre",
+      ],
       Annet: [
         "innganger og utganger, og hvor mange de har plass til",
         "rømningsveier og hvor publikum kan samles ved en evakuering",
@@ -445,7 +461,7 @@
       }
       return d;
     };
-    const arrTittel = (t) => t === "Musikkarrangement" ? "Artistene" : t === "Idrettsarrangement" ? "Idretten og deltakerne" : t === Lop.TYPE ? "Løpet og deltakerne" : "Arrangementstypen";
+    const arrTittel = (t) => t === "Musikkarrangement" ? "Artistene" : t === "Idrettsarrangement" ? "Idretten og deltakerne" : t === Lop.TYPE ? "Løpet og deltakerne" : t === Bmm.TYPE ? "Arrangementet og publikum" : "Arrangementstypen";
     $("step-1").addEventListener("submit", async (e) => {
       e.preventDefault();
       const err = $("err-1"); err.textContent = "";
@@ -457,6 +473,7 @@
         navn: $("f-navn").value.trim(), ansvarlig_selskap: $("f-selskap").value.trim(), ansvarlig_person: $("f-ansvarlig").value.trim(), arrtype, annen_type: $("f-annen").value.trim(), artister: [...artister],
         idrett: arrtype === "Idrettsarrangement" ? sportData() : undefined,
         lop: arrtype === Lop.TYPE ? sportData() : undefined,
+        bmm: arrtype === Bmm.TYPE ? sportData() : undefined,
         adresse: sted, omrade: $("f-omrade").value.trim(), miljo, dato_fra: $("f-fra").value, dato_til: $("f-til").value || $("f-fra").value, tidspunkt: $("f-tid").value.trim(),
       };
       if (!g.navn) return (err.textContent = "Gi arrangementet et navn.");
@@ -468,6 +485,11 @@
         if (!g.lop.gren) return (err.textContent = "Spesifiser løpet, rittet eller rennet, f.eks. distansene.");
         if (!(g.lop.utovere > 0)) return (err.textContent = "Oppgi antall deltakere.");
         if (!g.lop.niva) return (err.textContent = "Velg nivå.");
+      }
+      if (arrtype === Bmm.TYPE) {
+        if (!g.bmm.undertype) return (err.textContent = "Velg om det er byfest, messe, marked eller annet.");
+        if (!g.bmm.gren) return (err.textContent = "Spesifiser arrangementet, f.eks. «julemarked på torget».");
+        if (!g.bmm.niva) return (err.textContent = "Velg inngang: åpent og gratis, billett eller blandet.");
       }
       if (arrtype === "Idrettsarrangement") {
         if (!g.idrett.undertype) return (err.textContent = "Velg hva slags idrettsarrangement det er.");

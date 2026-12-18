@@ -15,6 +15,10 @@
       "Startområde med fellesstart", "Målområde med målgang", "Matstasjoner / drikkestasjoner", "Løypevakter / funksjonærer",
       "Veisperringer / stengte veier", "Kryssinger med trafikk", "Elektronisk tidtaking / brikker", "Sporing av deltakere (GPS)",
       "Følgekjøretøy", "Skifteområde (triatlon / multisport)", "Garderobe og bagasjeoppbevaring", "Svømming i åpent vann", "Varmetelt eller kjølestasjon", "Speaker og musikk ved start og mål"] },
+    { ikon: "🛍", navn: "Boder, stands og gater", typer: ["Byfest, messe og marked"], valg: [
+      "Salgsboder", "Stands i hall", "Flere scener med underholdning", "Stengte gater", "Sperrer mot kjøretøy",
+      "Tog eller opptog", "Tunge eksponater eller kjøretøy i hallen", "Demonstrasjoner med maskiner eller åpen flamme",
+      "Julelys og dekorasjon med strøm", "Opprigg med mange utstillere samtidig"] },
     { ikon: "🏗", navn: "Konstruksjoner", valg: ["Telt", "Tribuner", "Midlertidige gjerder og sperringer", "Takoverbygg / overdekning"] },
     { ikon: "👥", navn: "Publikum og område", valg: ["Sitteplasser", "VIP / backstage", "Garderobe (publikum)", "Køområde ute"] },
     { ikon: "🎟", navn: "Adgang og kontroll", valg: ["Billettkontroll / inngangssluser", "Visitasjon / sikkerhetskontroll",
