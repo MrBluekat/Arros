@@ -518,6 +518,8 @@ table.rt .blank { min-width: 90px; border-left: 1px dashed var(--border); }
   .report .two-col, .report .matrices { display: block !important; }
   .report .two-col > *, .report .matrices > * { margin-bottom: 0.8rem; break-inside: avoid; }
   .report .rmatrix { max-width: 120mm; }
+  .rmatrix .c span { background: #fff !important; color: #000 !important; border-color: #888 !important; }
+  .rmatrix .ax, .axis-title { color: #444 !important; }
   .report .facts { grid-template-columns: repeat(3, 1fr) !important; }
   table.rt { font-size: 8.5pt; }
   table.rt td, table.rt th { padding: 0.3rem 0.35rem; }
