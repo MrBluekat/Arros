@@ -145,7 +145,7 @@
     }
 
     // Tiltak og restrisiko
-    const rowsB = hs.map((h) => `<tr>
+    const rowsB = hs.map((h) => `<tr data-nr="${h.nr}" data-re="${h.risiko_etter ?? (h.s_etter * h.k_etter)}" data-rf="${h.risiko ?? (h.s * h.k)}">
       <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong><div class="small">${esc(h.fase)}${h.omrade ? " · " + esc(h.omrade) : ""}</div>
         ${opts.editable ? `<button type="button" class="btn-rediger no-print" data-rediger="${h.nr}">Rediger</button>` : ""}</td>
       <td>${tiltakList(h.risikoreduserende)}</td><td>${tiltakList(h.konsekvensreduserende)}</td>
@@ -272,9 +272,12 @@
     <section>
       <h2><span class="mono">${nr()}</span>Tiltak og restrisiko</h2>
       <p class="small"><strong>Risikoreduserende tiltak</strong> er forebyggende og senker sannsynligheten. <strong>Konsekvensreduserende tiltak</strong> er skadebegrensende og senker konsekvensen hvis hendelsen likevel skjer.</p>
+      <div class="sorter no-print" role="radiogroup" aria-label="Rekkefølge på hendelsene"><span class="small">Vis etter:</span>
+        <label><input type="radio" name="sorter-hendelser" value="nr" checked> Nummer</label>
+        <label><input type="radio" name="sorter-hendelser" value="rest"> Restrisiko, høyest først</label></div>
       <div class="table-wrap"><table class="rt">
         <thead><tr><th>Nr</th><th>Hendelse</th><th>Risikoreduserende</th><th>Konsekvensreduserende</th><th>Før</th><th>Etter</th><th>Kommentar</th></tr></thead>
-        <tbody>${rowsB}</tbody></table></div>
+        <tbody id="tbody-tiltak">${rowsB}</tbody></table></div>
       ${opts.editable ? `<div class="row no-print" style="margin-top:0.8rem;gap:0.5rem"><button type="button" class="btn" id="btn-ny-hendelse">+ Legg til hendelse</button>${(row.questions || []).length ? '<button type="button" class="btn" id="btn-endre-svar">Endre svar på oppfølgingsspørsmål</button>' : ""}</div>` : ""}
     </section>
 

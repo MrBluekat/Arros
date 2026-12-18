@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121803">
+<link rel="stylesheet" href="css/style.css?v=2026121804">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -162,7 +162,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
-  <script src="js/ros-render.js"></script>
+  <script src="js/ros-render.js?v=2026121804"></script>
   <script src="js/eksport-word.js"></script>
   <script src="js/send-bekreft.js"></script>
   <script>
@@ -189,6 +189,7 @@
         ? await sb.from("ros_analyses").select(user ? "*" : KOLONNER).eq("eksempel", true).limit(1).maybeSingle()
         : id ? await sb.from("ros_analyses").select("*").eq("id", id).maybeSingle() : { data: null };
       const main = document.getElementById("report");
+      let sortering = "nr"; // rekkefølgen i «Tiltak og restrisiko» (se sorterHendelser)
       if (!row) main.innerHTML = '<div class="empty">Fant ikke ROS-analysen. <a href="panel.html">Til kontrollpanelet</a></div>';
       else if (row.status !== "ferdig") location.replace("ny-ros.html?id=" + encodeURIComponent(row.id));
       else { tegn(); document.title = "ROS-analyse – " + row.title; }
@@ -206,7 +207,26 @@
         document.getElementById("btn-endre-svar")?.addEventListener("click", () => apneSvar());
         document.getElementById("btn-eksport")?.addEventListener("click", () => apneEksport());
         main.querySelectorAll("[data-tekst]").forEach((b) => b.addEventListener("click", () => apneTekst(b.dataset.tekst, b.dataset.indeks)));
+        main.querySelectorAll('input[name="sorter-hendelser"]').forEach((r) => {
+          r.checked = r.value === sortering;
+          r.addEventListener("change", () => { sortering = r.value; sorterHendelser(sortering); });
+        });
+        sorterHendelser(sortering);
       }
+
+      // Rekkefølgen i «Tiltak og restrisiko» kan byttes på nettsiden. Utskrift og PDF bruker alltid nummerrekkefølge.
+      function sorterHendelser(hva) {
+        const tb = document.getElementById("tbody-tiltak");
+        if (!tb) return;
+        const rader = [...tb.children];
+        const tall = (r, k) => Number(r.dataset[k]) || 0;
+        rader.sort(hva === "rest"
+          ? (a, b) => tall(b, "re") - tall(a, "re") || tall(b, "rf") - tall(a, "rf") || tall(a, "nr") - tall(b, "nr")
+          : (a, b) => tall(a, "nr") - tall(b, "nr"));
+        rader.forEach((r) => tb.appendChild(r));
+      }
+      window.addEventListener("beforeprint", () => sorterHendelser("nr"));
+      window.addEventListener("afterprint", () => sorterHendelser(sortering));
 
       // Sammenklappede deler (kilder, områder) skal være med på utskrift og PDF.
       window.addEventListener("beforeprint", () => main.querySelectorAll("details[data-print-apen]:not([open])").forEach((d) => { d.open = true; d.dataset.lukkEtter = "1"; }));

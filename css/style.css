@@ -832,3 +832,8 @@ button.befaring-lenke:hover { background: none; filter: none; text-decoration: u
 /* Hake på én linje, f.eks. «Målområdet er det samme som startområdet» */
 .check-line { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; cursor: pointer; }
 .check-line input { width: auto; margin: 0; }
+
+/* Valg av rekkefølge over tabellen «Tiltak og restrisiko» (bare på nettsiden) */
+.sorter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0.6rem 0 0.7rem; }
+.sorter label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.88rem; cursor: pointer; }
+.sorter input { width: auto; margin: 0; }
