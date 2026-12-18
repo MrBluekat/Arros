@@ -84,8 +84,8 @@
         <div class="field hidden" id="box-mal">
           <label class="check-line"><input type="checkbox" id="f-mal-samme" checked> Målområdet er det samme som startområdet</label>
           <div class="autocomplete hidden" id="box-mal-sok" style="margin-top:0.5rem">
-            <label for="f-mal">Målområde</label>
-            <input id="f-mal" maxlength="200" placeholder="Søk etter stedet der løpet går i mål" role="combobox" aria-autocomplete="list" aria-controls="mal-list">
+            <label for="f-malsted">Målområde</label>
+            <input id="f-malsted" maxlength="200" placeholder="Søk etter stedet der løpet går i mål" role="combobox" aria-autocomplete="list" aria-controls="mal-list">
             <ul id="mal-list" class="ac-list hidden" role="listbox"></ul>
           </div>
         </div>
@@ -308,8 +308,8 @@
       $("box-mal").classList.toggle("hidden", !lop);
     }
     let malSted = null;
-    $("f-mal-samme").addEventListener("change", (e) => { $("box-mal-sok").classList.toggle("hidden", e.target.checked); if (!e.target.checked) $("f-mal").focus(); });
-    StedSok.attach($("f-mal"), $("mal-list"), (s) => { malSted = s; });
+    $("f-mal-samme").addEventListener("change", (e) => { $("box-mal-sok").classList.toggle("hidden", e.target.checked); if (!e.target.checked) $("f-malsted").focus(); });
+    StedSok.attach($("f-malsted"), $("mal-list"), (s) => { malSted = s; });
 
     // Idrett og løp bruker samme skjemaboks. Undertype styrer de ekstra feltene; løp har i tillegg felles felter.
     let sportType = "";
@@ -390,7 +390,7 @@
         const pkt = (id, navn, s) => s && d.punkter.push({ id, navn, tekst: s.tekst, kommune: s.kommune, lat: s.lat, lon: s.lon });
         const samme = $("f-mal-samme").checked;
         d.ekstra.startsted = sted?.tekst || "";
-        d.ekstra.malsted = samme ? "Samme som startområdet" : (malSted?.tekst || $("f-mal").value.trim());
+        d.ekstra.malsted = samme ? "Samme som startområdet" : (malSted?.tekst || $("f-malsted").value.trim());
         d.ekstra.trase = $("f-omrade").value.trim();
         pkt("startsted", "Startområde", sted);
         if (!samme) pkt("malsted", "Målområde", malSted);
