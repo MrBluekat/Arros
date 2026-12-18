@@ -30,4 +30,4 @@ jobs:
         with:
           version: latest
       - name: Legg ut funksjonen
-        run: supabase functions deploy ros-ai --project-ref "$PROJECT_REF" --use-api
+        run: supabase functions deploy ros-ai --project-ref "$PROJECT_REF" --use-api --yes
