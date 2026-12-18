@@ -170,6 +170,28 @@ export function omregn(san: any, valg: any, publikum: number, dato: string) {
   return { ...beregn(ai, publikum, dato), kundevalg: san?.kundevalg };
 }
 
+// Faktor K ut fra arrangørens egen bemanning i steg 3. K velges før kunden har lagt inn bemanningen, så den oppdateres her:
+// lege gir sying og psykologisk førstehjelp, sykepleier gir psykologisk førstehjelp. Ressurser legges bare til, aldri fjernes.
+// Gjelder bare når kunden har oppgitt egne tall (færre eller flere), så anbefalingen ikke påvirker seg selv.
+export function medBemanning(san: any, publikum: number, dato: string) {
+  const kv = san?.kundevalg;
+  if (!kv || kv.valg === "anbefalt" || !Array.isArray(san?.linjer)) return san;
+  const leger = Number(kv.leger) || 0, syk = Number(kv.sykepleiere) || 0;
+  const nye = [...(leger > 0 ? ["sying", "psykologisk"] : []), ...(syk > 0 ? ["psykologisk"] : [])];
+  const kLinje = san.linjer.find((l: any) => l.faktor === "K");
+  const gml: string[] = kLinje ? (linjeId(kLinje) as string[] ?? []) : [];
+  const alle = RESSURSER_K.map((r) => r.id).filter((id) => gml.includes(id) || nye.includes(id));
+  if (alle.length === gml.length) return san;
+  const ai: any = {};
+  for (const l of san.linjer) {
+    if (l.faktor === "F" || l.faktor === "H") continue;
+    ai[l.faktor] = { valg: linjeId(l), begrunnelse: l.begrunnelse };
+  }
+  const deler = [leger ? `${leger} ${leger === 1 ? "lege" : "leger"}` : "", syk ? `${syk} ${syk === 1 ? "sykepleier" : "sykepleiere"}` : ""].filter(Boolean).join(" og ");
+  ai.K = { valg: alle, begrunnelse: `Ut fra arrangørens planlagte bemanning for publikum (${deler}).` };
+  return { ...beregn(ai, publikum, dato), kundevalg: kv };
+}
+
 // Skjema for AI-ens valg av faktorer + publikums- og artistprofil (DSB vedlegg 3 og 4)
 const faktorValg = (key: string, hva = "") => ({
   type: "object",

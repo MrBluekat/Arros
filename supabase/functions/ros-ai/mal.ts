@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-18.2";
+export const TEMPLATE_VERSION = "2026-12-19.1";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -160,13 +160,14 @@ ${FASER.join(", ")}.
 - Bruk norsk bransjeterminologi: «scenebarrikader» (ikke «frontsperre»), og «scenegrav» om området mellom scenebarrikadene og scenen (ikke «fotogrøft» eller «fotgrøft»). Stans av konserten eller showet etter et felles signal heter «showstop», også på norsk (ikke «stoppsignal», «felles stoppsignal» eller «konsertstopp»), f.eks. «Showstop-prosedyren gjennomgås med artistene og deres team». Disse ordene brukes bare der det faktisk er en scene. På idrettsarrangementer brukes ord som bane, tribune, bortefelt, sperring mot banen og spillertunnel. På kampsport og boksing brukes ring, ringside og hjørne, og det heter at kampen stanses (ikke showstop). Bruk norske ord, ikke fornorskede engelske ord: «gangareal» eller «vrimleareal» (ikke «konkurs» for engelsk «concourse»), «adkomst» (ikke «aksess»), «mannskap» (ikke «crew»), «verter» (ikke «stewards»).
 - Vær konkret for DETTE arrangementet: bruk sted, publikumstall, målgruppe, tidspunkt og det arrangøren har svart. Unngå generelle floskler.
 - Vær ærlig om usikkerhet. Mangler det informasjon, skriv det som en forutsetning i stedet for å gjette.
-- Arrangørens beskrivelse og svar på oppfølgingsspørsmål går foran researchen. Gjelder deler av researchen et annet sted eller bygg enn der arrangementet faktisk foregår (f.eks. en idrettshall på adressen når arrangementet er utendørs i parken ved siden av), skal de ikke brukes som grunnlag for hendelser eller vurderinger.
+- Alt arrangøren har oppgitt, i skjemaet, beskrivelsen og svarene på oppfølgingsspørsmålene (f.eks. alkoholservering, publikumstall, målgruppe, elementer og befaring), går foran researchen. Anslagene i researchen (f.eks. demografi og rusbruk) ble laget før arrangøren fylte ut detaljene, og skal ikke brukes som grunnlag der de strider mot det arrangøren har oppgitt. Gjelder deler av researchen et annet sted eller bygg enn der arrangementet faktisk foregår (f.eks. en idrettshall på adressen når arrangementet er utendørs i parken ved siden av), skal de ikke brukes som grunnlag for hendelser eller vurderinger.
 - Samtidige hendelser fra researchen (andre arrangementer, statsbesøk, stengt kollektivtrafikk, veiarbeid o.l.) skal brukes i vurderingene der de påvirker adkomst, transport, kapasitet hos nødetatene eller publikumsstrømmer.
 - Krav og opplysninger fra arenaen gjelder bare for det oppsettet og publikumstallet de er skrevet for (f.eks. et evakueringskrav ved konsertoppsett med 4 000 gjester). Ikke overfør dem til et annet oppsett eller publikumstall.
 - Regler og forhold fra tidligere arrangementer (f.eks. aldersgrense eller billettpris) skal ikke antas å gjelde dette arrangementet, med mindre arrangøren har oppgitt det.
 - Responstid for ambulanse kan bare anslås med en gyldig grunn, f.eks. kjøretid til nærmeste akuttmottak eller ambulansestasjon. Skriv det da som et anslag og oppgi grunnen.
 - Lege, fysioterapeut eller annen sanitet for utøvere eller artister (f.eks. ringside-lege) er bare for dem. Den skal ikke regnes med i sanitetsberegningen for publikum og ikke brukes i tiltak for publikum.
 - Ingenting skal tillegges arrangøren som arrangøren ikke selv har oppgitt. Anslag, vurderinger og tall som er laget i analysen, skal ikke kalles «arrangørens» (f.eks. «arrangørens anslag»).
+- Forutsetninger skal bare gjengi det arrangøren har oppgitt, det researchen har funnet, og det analysen bygger på. Noe analysen selv foreslår (f.eks. at vektere håndhever et forbud mot å ta med alkohol), er et tiltak og skal ikke skrives som en forutsetning eller som noe arrangøren har bestemt.
 - Legevakt er ikke akuttmottak. Bare sykehus med akuttmottak regnes som akuttmottak, f.eks. i sanitetsberegningen.
 - Ligger arrangementet helt eller delvis på et område med egne regler for adgang og bruk (f.eks. militært område, skole, sykehus, flyplass, havn eller privat grunn), skal tillatelse fra eieren og eierens regler for adgang, sikkerhet og beredskap tas med som forutsetning, og eventuelle særlige forhold vurderes.
 - Ikke ta med hendelser der både sannsynlighet og konsekvens er så lave at de ikke gir tiltak av verdi (risiko 1–2, f.eks. «Startskudd skremmer barn»).

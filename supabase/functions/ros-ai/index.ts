@@ -13,7 +13,7 @@ import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
   KATEGORIER, FASER as FASER_LISTE, FASER_LOP,
 } from "./mal.ts";
-import { beregn, omregn, profilVerktoy, DELTAKERSANITET } from "./sanitet.ts";
+import { beregn, omregn, medBemanning, profilVerktoy, DELTAKERSANITET } from "./sanitet.ts";
 import { NIVAER, undertype, idrettKontekst } from "./idrett.ts";
 import * as Lop from "./lop.ts";
 import * as Bmm from "./bmm.ts";
@@ -542,7 +542,7 @@ function eventContext(row: any) {
     e.tidspunkt && `Tidspunkt / åpningstider: ${e.tidspunkt}`,
     e.publikum && `Forventet publikum totalt (maks samtidig, alle grupper): ${e.publikum}`,
     e.malgruppe && `Målgruppe / alder: ${e.malgruppe}`,
-    e.alkohol && `Alkohol: ${e.alkohol}`,
+    e.alkohol && `Alkoholservering: ${e.alkohol}${/^Ingen/i.test(e.alkohol) ? " (valget gjelder skjenking; arrangøren har ikke sagt noe om publikum som tar med egen alkohol)" : ""}`,
     e.elementer?.length && `Elementer på arrangementet: ${e.elementer.join(", ")}`,
     e.befaring && `Befaring av stedet: ${e.befaring}`,
     e.erfaring && `Gjennomført tidligere: ${e.erfaring}`,
@@ -556,7 +556,8 @@ function eventContext(row: any) {
   const r = row.research ?? {};
   const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : e.arrtype === LOP_TYPE ? "Løpet og deltakerne" : e.arrtype === BMM_TYPE ? "Arrangementet og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
   if (deler.some(([k]) => r[k]?.tekst)) {
-    out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)");
+    out.push("", "## Research fra nettsøk (bruk dette i vurderingene, men vær kritisk til kildene)",
+      "Researchen ble laget før arrangøren fylte ut detaljene. Der anslag i researchen (f.eks. demografi, alkohol og rusbruk) strider mot det arrangøren har oppgitt over, gjelder arrangørens opplysninger.");
     for (const [k, t] of deler) if (r[k]?.tekst) out.push(`### ${t}`, r[k].tekst);
   }
   const mangler = deler.filter(([k]) => r.mangler?.includes(k)).map(([, t]) => t.toLowerCase());
@@ -965,7 +966,7 @@ async function analyser(userId: string, body: any) {
       kundevalg.begrunnelse = str(v.begrunnelse, 1000);
       if (!kundevalg.begrunnelse) throw new HttpError(400, "Begrunn hvorfor sanitetsbemanningen avviker fra anbefalingen.");
     }
-    row.sanitet = { ...row.sanitet, kundevalg };
+    row.sanitet = medBemanning({ ...row.sanitet, kundevalg }, row.event.publikum, row.event.dato_fra);
   }
   // Arrangørens valg for deltakersanitet (løp, ritt og renn)
   const erLop = row.event.arrtype === LOP_TYPE && row.profiler?.deltakersanitet;
@@ -1010,7 +1011,7 @@ async function analyser(userId: string, body: any) {
         : "Ta med alle hendelser som er relevante for nettopp dette arrangementet: 6–12 hendelser for disse kategoriene. Det er bedre med litt for mange enn for få. ") +
       (gruppe.includes("Vær og klima") ? "Hver naturfare som researchen om stedet nevner (flom, overvann, snøsmelting, skred o.l.) skal være en egen hendelse, " +
         "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 6–12. " : "") +
-      "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i. " +
+      "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i: bruk steder arrangøren eller researchen nevner, ett navn per sted, og ikke lag egne områder for utstyr arrangøren ikke har nevnt. Velg område og fase som passer hendelsen (f.eks. montering av tivoli i tivoliområdet, oppheng av pynt i opprigg). " +
       "Dekk alle kategoriene i gruppen som er relevante for arrangementet.",
     tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe, faserFor(row.event)) },
     maxTokens: 12000,
@@ -1078,7 +1079,9 @@ async function analyser(userId: string, body: any) {
       context: ctx,
       prompt: `Områdenavn brukt i analysen:\n${alleOmrader.map((o) => `- ${o}`).join("\n")}\n\n` +
         "Slå sammen områdenavn som betyr det samme stedet til ett kort og tydelig navn (f.eks. «Startområdet ved Huseby leir», «Startområdet Huseby leir» og " +
-        "«Startområdet (Huseby leir)» blir «Startområdet ved Huseby leir», og ulike beskrivelser av hele løypa blir «Løypa»). Steder som er ulike, skal ikke slås sammen.\n\n" +
+        "«Startområdet (Huseby leir)» blir «Startområdet ved Huseby leir», og ulike beskrivelser av hele løypa blir «Løypa»). Steder som er ulike, skal ikke slås sammen. " +
+        "Navn som viser til det samme anlegget eller stedet, skal også bli ett område (f.eks. «Gassbur og aggregat» og «Grusplassen med adkomst og gassbur» blir «Gassburet»). " +
+        "Navnet skal ikke ta med utstyr eller steder arrangøren ikke har nevnt (f.eks. aggregat når arrangøren har oppgitt fast strøm).\n\n" +
         "Her er de uønskede hendelsene i analysen:\n\n" +
         hendelser.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}`).join("\n") +
         "\n\nFinn hendelser som beskriver SAMME scenario (samme hovedårsak og samme type utfall for samme gruppe mennesker), selv om de er formulert " +
@@ -1217,6 +1220,7 @@ async function oppsummer(userId: string, body: any) {
     context: eventContext(row),
     prompt: "Steg 3 av 3: Her er den ferdige analysen:\n\n" + tabell + "\n\n" + fakta + "\n\n" +
       "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), de største risikoene, forutsetninger og avgrensninger. " +
+      "Forutsetninger gjengir bare det arrangøren har oppgitt, det researchen har funnet og det analysen bygger på; tiltak som analysen foreslår, skal ikke skrives som forutsetninger. " +
       "Har arrangøren valgt en annen sanitetsbemanning enn anbefalt, vurder avviket kort under forutsetninger. " +
       "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. " +
       "Avslutt med konkrete neste steg for arrangøren.",
@@ -1244,7 +1248,7 @@ async function oppsummer(userId: string, body: any) {
 // Feiler kontrollen, blir analysen likevel ferdig, og feilen noteres for admin.
 // ---------------------------------------------------------------------------
 const KONTROLL_DELER = ["sammendrag", "akseptert_risikoniva", "forutsetninger", "avgrensninger", "neste_steg", "hendelse"];
-const KONTROLL_FELT = ["tekst", "hendelse", "arsak", "begrunnelse", "kommentar", "risikoreduserende", "konsekvensreduserende"];
+const KONTROLL_FELT = ["tekst", "hendelse", "arsak", "begrunnelse", "kommentar", "risikoreduserende", "konsekvensreduserende", "fase", "omrade"];
 const TOOL_KONTROLL = {
   name: "kontroll",
   input_schema: {
@@ -1284,6 +1288,7 @@ async function kontroll(userId: string, body: any) {
   const analyse = [
     `Sammendrag: ${r.sammendrag}`, `Akseptert risikonivå: ${r.akseptert_risikoniva}`,
     ...(["forutsetninger", "avgrensninger", "neste_steg"] as const).map((k) => `${k}:\n${(r[k] ?? []).map((x: string, i: number) => `  ${i + 1}. ${x}`).join("\n")}`),
+    `Faser: ${faserFor(row.event).join(", ")}`, `Områder: ${(r.omrader ?? []).join("; ")}`,
     "Hendelser:",
     ...hs.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}\n  Årsak: ${h.arsak}\n  Begrunnelse: ${h.begrunnelse}\n` +
       `  Risikoreduserende:\n${tl(h.risikoreduserende)}\n  Konsekvensreduserende:\n${tl(h.konsekvensreduserende)}\n  Kommentar: ${h.kommentar}`),
@@ -1300,6 +1305,8 @@ async function kontroll(userId: string, body: any) {
         "2) Tekst som strider mot andre deler av analysen, f.eks. et antall ambulanser eller sanitetspersonell som ikke stemmer med sanitetsvurderingen, eller et tiltak som motsier et annet.\n" +
         "3) Tidslogikk som ikke går opp, f.eks. at publikum skal være borte før noe starter når arrangementet varer lenger.\n" +
         "4) Åpenbare skrivefeil (f.eks. tre like bokstaver på rad eller feilstavede fagord).\n" +
+        "5) Tekst som tillegger arrangøren noe arrangøren ikke har oppgitt (f.eks. en forutsetning om et forbud eller en ordning arrangøren ikke har nevnt), og begrunnelser som bygger på anslag fra researchen der arrangøren har oppgitt noe annet. Skriv om teksten slik at den holder seg til det arrangøren har oppgitt.\n" +
+        "6) Fase eller område som ikke passer hendelsen (f.eks. oppheng av julepynt i fase Nedrigg, eller montering av tivoli i et annet område enn tivoliområdet). Bruk da felt «fase» eller «omrade», og bare fasene og områdene som står i analysen.\n" +
         "Skriv hele den rettede teksten for feltet, med samme stil, lengde og regler som før (upersonlig, besluttede tiltak i presens passiv). " +
         "Ikke endre noe som er riktig, ikke forbedre stil eller ordvalg, ikke legg til nye fakta, og ikke endre tall for sannsynlighet, konsekvens eller antall hendelser i hver sone. " +
         "Ta bare med reelle feil, høyst 20 rettelser, de viktigste først. Den rettede teksten skal ikke være lengre enn originalen, og grunnen skal være én kort setning. " +
@@ -1334,6 +1341,12 @@ async function kontroll(userId: string, body: any) {
           if (ny.length < 3 || ny === h[felt]) continue;
           logg.push({ del, nr, felt, grunn, for: h[felt] });
           h[felt] = felt === "kommentar" ? rettSone(ny, h.sone, h.sone_etter) : ny;
+        } else if (felt === "fase" || felt === "omrade") {
+          // Bare faser og områder som finnes i analysen.
+          const ny = str(x?.ny_tekst, 100);
+          const lov = felt === "fase" ? faserFor(row.event) : (r.omrader ?? []);
+          if (!lov.includes(ny) || ny === h[felt]) continue;
+          logg.push({ del, nr, felt, grunn, for: h[felt] }); h[felt] = ny;
         } else continue;
         hs[i] = h;
       }
