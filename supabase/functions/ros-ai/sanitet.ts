@@ -231,12 +231,12 @@ export const DELTAKERSANITET = {
     grunnlag: { type: "string", description: "Kort om det vurderingen bygger på: antall deltakere, distanse, terreng, vær, nivå og eventuelle kjente tall fra tidligere år" },
     poster: {
       type: "array",
-      description: "Sanitetsposter: start, mål og langs løypa. Plasser dem der det er flest skader eller lengst til vei, og ved matestasjoner der det passer. " +
+      description: "Sanitetsposter: start, mål og langs løypa. Plasser dem der det er flest skader eller lengst til vei, og ved matstasjoner der det passer. " +
         "Hjertestartere står i utstyret for posten der de plasseres. Mobile enheter (f.eks. sykkel, ATV, scooter eller båt) tas med som egne poster der løypa går langt fra vei.",
       items: {
         type: "object",
         properties: {
-          sted: { type: "string", description: "F.eks. «Målområdet» eller «Matestasjon ved 25 km»" },
+          sted: { type: "string", description: "F.eks. «Målområdet» eller «Matstasjon ved 25 km»" },
           bemanning: { type: "string", description: "F.eks. «1 lege, 2 sykepleiere, 4 førstehjelpere»" },
           utstyr: { type: "string", description: "F.eks. hjertestarter, varmetelt, kjøling, båre" },
         },

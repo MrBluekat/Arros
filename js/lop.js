@@ -12,7 +12,7 @@
     { id: "trase", navn: "Hvor traseen går", type: "tekst", lokasjon: true },
     { id: "vei", navn: "Offentlig vei i traseen", type: "valg", valg: ["Ikke på offentlig vei", "Helt stengt for trafikk", "Delvis stengt", "Åpen for trafikk", "Blandet"] },
     { id: "tidsgrense", navn: "Tidsgrense", type: "tekst", ph: "F.eks. 6 timer, eller tidsgrense ved 30 km" },
-    { id: "matestasjoner", navn: "Antall matestasjoner", type: "tall" },
+    { id: "matestasjoner", navn: "Antall matstasjoner", type: "tall" },
     { id: "tillegg", navn: "Tilleggsløp (barneløp, kortere distanser)", type: "tekst", ph: "F.eks. barneløp 2 km med ca. 200 barn, fra start til Majorstuen" },
   ];
   const UNDERTYPER = [

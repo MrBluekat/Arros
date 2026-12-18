@@ -28,7 +28,7 @@ export const FELLES: LopFelt[] = [
   { id: "trase", navn: "Hvor traseen går" },
   { id: "vei", navn: "Offentlig vei i traseen" },
   { id: "tidsgrense", navn: "Tidsgrense" },
-  { id: "matestasjoner", navn: "Antall matestasjoner" },
+  { id: "matestasjoner", navn: "Antall matstasjoner" },
   { id: "tillegg", navn: "Tilleggsløp (barneløp, kortere distanser)" },
 ];
 
@@ -185,7 +185,7 @@ export function lopKontekst(l: any): string[] {
   linjer.push(
     `- Fasene for denne typen arrangement er: ${FASER_LOP.join(", ")}. «Start» er oppstilling og start, «Målgang og tømming» er målgang og når deltakere og publikum forlater området.`,
     "- Tilleggsløp (f.eks. barneløp eller kortere distanser) skal vurderes med egne hendelser der de har egen trasé, eget start- eller målområde eller andre deltakere, og de skal dekkes av deltakersaniteten.",
-    "- Arrangementet foregår langs en trasé. Vurder hendelser både i startområdet, langs løypa, ved matestasjonene og i målområdet, og bruk dem som områder.",
+    "- Arrangementet foregår langs en trasé. Vurder hendelser både i startområdet, langs løypa, ved matstasjonene og i målområdet, og bruk dem som områder.",
     "- Bruk kategorien «Deltakere og løype» for skade, kollaps og sykdom hos deltakere (også varme, kulde og drukning), deltakere som blir borte eller går feil, " +
       "kollisjoner mellom deltakere, feil i løypemerkingen og deltakere som må tas ut av løypa.",
     "- Barn som DELTAR i et løp (f.eks. barneløp): alle hendelser for dem, også barn som blir borte i løypa eller ved målgang, hører under «Deltakere og løype». " +
@@ -195,9 +195,9 @@ export function lopKontekst(l: any): string[] {
       "nødetatenes framkommelighet når veier er stengt, og transport av deltakere til og fra start.",
     "- Kategoriene «Utøvere og konkurranse» og «Supportere og rivalisering» brukes ikke.",
     "- Kategorien «Scene og artister» brukes bare når det er scene, konsert eller underholdning med artister.",
-    "- Bruk fagord som løype eller trasé, startområde, målområde, matestasjon, løypevakter, funksjonærer, tidtaking, tidsgrense, brutt løp og " +
+    "- Bruk fagord som løype eller trasé, startområde, målområde, matstasjon, løypevakter, funksjonærer, tidtaking, tidsgrense, brutt løp og " +
       "følgekjøretøy bak siste deltaker. Scene-ord som scenegrav og scenebarrikader brukes bare der det faktisk er en scene. " +
-      "Skriv alltid «matestasjon», også i områdenavn og når arrangøren selv skriver «matstasjon».",
+      "Skriv alltid «matstasjon», også i områdenavn, aldri «matestasjon».",
     "- Særforbundets regler (f.eks. Friidrettsforbundet, Sykkelforbundet, Skiforbundet eller Triatlonforbundet) og tillatelse fra politi og vegeier " +
       "for bruk av offentlig vei er forutsetninger; nevn dem uten å gjengi detaljene.",
     "- Tiltak viser til løypevakter og funksjonærer, samband langs løypa, oversikt over hvem som er ute i løypa (tidtaking og startnummer), " +

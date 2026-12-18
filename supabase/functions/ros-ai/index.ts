@@ -956,9 +956,9 @@ async function analyser(userId: string, body: any) {
       "Følg reglene for S og K i instruksen: S og K skal gjelde samme utfall, del hendelser med svært ulike utfall i to, og la " +
       "publikums- og artistprofilen veie tungt i S. Begrunnelsen skal vise hva i profil, research eller svar som ligger bak S. " +
       (gruppe.includes("Brann og eksplosjon") && row.event.arrtype === LOP_TYPE
-        ? "Lag 3–8 konkrete brannhendelser etter reglene for brann og brannvern: én hendelse per sted eller kilde (startområde, målområde, telt, matestasjoner, kjøretøy, aggregat, gass, boder, el-anlegg osv.), og bare de som faktisk kan forekomme på dette arrangementet. "
+        ? "Lag 3–8 konkrete brannhendelser etter reglene for brann og brannvern: én hendelse per sted eller kilde (startområde, målområde, telt, matstasjoner, kjøretøy, aggregat, gass, boder, el-anlegg osv.), og bare de som faktisk kan forekomme på dette arrangementet. "
         : gruppe.includes("Deltakere og løype")
-        ? "Lag 8–14 konkrete hendelser for deltakerne langs hele traseen (start, løypa, matestasjoner og mål), med de faste scenariene i malen. "
+        ? "Lag 8–14 konkrete hendelser for deltakerne langs hele traseen (start, løypa, matstasjoner og mål), med de faste scenariene i malen. "
         : gruppe.includes("Brann og eksplosjon")
         ? "Lag 8–14 konkrete brannhendelser etter reglene for brann og brannvern: én hendelse per sted eller kilde (scene, tribune, telt, kjøretøy, aggregat, gass, boder, pyro, el-anlegg, avfall, camping osv.), og bare de som kan forekomme på dette arrangementet. "
         : gruppe.includes("HMS under opprigg, avvikling og nedrigg")
@@ -1605,7 +1605,7 @@ const ORDRETTING: [RegExp, string][] = [
   [/\bAksess\b/g, "Adkomst"], [/\baksess\b/g, "adkomst"],
   [/\bfotogrøft(en)?\b/g, "scenegrav$1"], [/\bfrontsperre(n|r|ne)?\b/g, "scenebarrikade$1"],
 ];
-const ORDRETTING_LOP: [RegExp, string][] = [[/\bMatstasjon/g, "Matestasjon"], [/\bmatstasjon/g, "matestasjon"]];
+const ORDRETTING_LOP: [RegExp, string][] = [[/\bMatestasjon/g, "Matstasjon"], [/\bmatestasjon/g, "matstasjon"]];
 const TALLORD: Record<string, number> = { ingen: 0, null: 0, én: 1, en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9, ti: 10 };
 
 function kvalitetssjekk(result: any, event: any, tall: { fr: any; et: any }) {
