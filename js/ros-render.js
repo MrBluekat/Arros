@@ -187,7 +187,7 @@
         <div class="panel fact"><span class="small">Publikum (maks samtidig)</span><strong>${Number(e.publikum || 0).toLocaleString("nb-NO")}</strong></div>
         <div class="panel fact"><span class="small">Miljø</span><strong>${esc(e.miljo)}</strong></div>
         ${e.malgruppe ? `<div class="panel fact"><span class="small">Målgruppe</span><strong>${esc(e.malgruppe)}</strong></div>` : ""}
-        ${e.alkohol ? `<div class="panel fact"><span class="small">Alkohol</span><strong>${esc(e.alkohol)}</strong></div>` : ""}
+        ${e.alkohol ? `<div class="panel fact"><span class="small">Alkoholservering</span><strong>${esc(e.alkohol)}</strong></div>` : ""}
         ${e.befaring ? `<div class="panel fact"><span class="small">Befaring</span><strong>${esc(e.befaring)}</strong></div>` : ""}
       </div>
       ${e.artister?.length ? `<p class="small" style="margin-top:0.7rem">Artister: ${e.artister.map(esc).join(" · ")}</p>` : ""}

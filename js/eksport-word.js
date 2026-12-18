@@ -113,7 +113,7 @@
       ["Ansvarlig selskap", e.ansvarlig_selskap], ["Ansvarlig person", e.ansvarlig_person], ["Type", typeTxt], ["Dato", periode],
       ["Sted", [e.adresse?.tekst, e.omrade, e.adresse?.kommune ? e.adresse.kommune + " kommune" : ""].filter(Boolean).join(", ")],
       ["Publikum (maks samtidig)", e.publikum ? Number(e.publikum).toLocaleString("nb-NO") : ""], ["Miljø", e.miljo],
-      ["Målgruppe", e.malgruppe], ["Alkohol", e.alkohol], ["Befaring", e.befaring],
+      ["Målgruppe", e.malgruppe], ["Alkoholservering", e.alkohol], ["Befaring", e.befaring],
       ["Artister", e.artister?.length ? e.artister.join(", ") : ""],
       ...((sp) => sp ? [[e.lop ? "Løpet" : "Idrett eller gren", sp.gren], [e.lop ? "Deltakere" : "Utøvere / deltakere", Number(sp.utovere || 0).toLocaleString("nb-NO")], ["Nivå", sp.niva],
         ["Program", sp.program], ...(sp.ekstra || []).map((f) => [f.navn, f.verdi])] : [])(e.idrett || e.lop),
