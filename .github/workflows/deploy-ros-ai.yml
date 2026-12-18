@@ -1,0 +1,33 @@
+# Legger ut AI-funksjonen ros-ai til Supabase når koden i supabase/functions/ros-ai endres på main.
+# Krever repository secret SUPABASE_ACCESS_TOKEN (personlig token begrenset til Arros-prosjektet).
+name: Legg ut ros-ai
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/ros-ai/**"
+      - ".github/workflows/deploy-ros-ai.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ros-ai
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: mmxavsenbszjvtssrwuv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Legg ut funksjonen
+        run: supabase functions deploy ros-ai --project-ref "$PROJECT_REF" --use-api
