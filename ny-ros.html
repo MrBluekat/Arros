@@ -106,12 +106,13 @@
           <div class="hint" id="h-omrade">Valgfritt, men viktig når adressen bare er den nærmeste. Navnet på parken eller området hjelper Arros å finne tidligere arrangementer og hendelser akkurat der.</div>
         </div>
         <div class="field">
-          <label>Hvor foregår arrangementet? *</label>
+          <label id="l-miljo">Hvor foregår arrangementet? *</label>
           <div class="chips" id="f-miljo">
             <label><input type="radio" name="miljo" value="Innendørs">Innendørs</label>
             <label><input type="radio" name="miljo" value="Utendørs">Utendørs</label>
             <label><input type="radio" name="miljo" value="Under tak / midlertidig konstruksjon">Under tak / midlertidig konstruksjon</label>
           </div>
+          <div class="hint hidden" id="h-miljo">Kryss av for alt som passer, f.eks. både innendørs og utendørs når arrangementet er i en hall og på området utenfor.</div>
         </div>
 
         <div class="section-label">3 · Dato</div>
@@ -292,9 +293,26 @@
       $("box-annen").classList.toggle("hidden", r.value !== "Annet");
       if (sport) oppsettSport(r.value);
       settLokasjon(r.value === Lop.TYPE);
+      settMiljo(r.value === Bmm.TYPE);
       settTidEksempel();
       ({ Musikkarrangement: $("f-artist"), Idrettsarrangement: $("f-iu"), [Lop.TYPE]: $("f-iu"), [Bmm.TYPE]: $("f-iu"), Annet: $("f-annen") })[r.value].focus();
     }));
+
+    // Byfest, messe og marked kan foregå både inne og ute, så der kan flere valg krysses av.
+    function settMiljo(flere) {
+      document.querySelectorAll('input[name="miljo"]').forEach((i) => {
+        const type = flere ? "checkbox" : "radio";
+        if (i.type === type) return;
+        if (!flere) i.checked = false;
+        i.type = type;
+      });
+      $("l-miljo").textContent = flere ? "Hvor foregår arrangementet? Velg alt som passer *" : "Hvor foregår arrangementet? *";
+      $("h-miljo").classList.toggle("hidden", !flere);
+    }
+    const miljoVerdi = () => {
+      const v = [...document.querySelectorAll('input[name="miljo"]:checked')].map((i) => i.value);
+      return v.length ? v.map((x, i) => (i ? x.toLowerCase() : x)).join(v.length > 2 ? ", " : " og ").replace(/, ([^,]*)$/, " og $1") : undefined;
+    };
 
     // For løp er stedet startområdet, og «Område på stedet» er traseen. Da skrives stedet bare én gang.
     const LOK = {
@@ -468,7 +486,7 @@
       if ($("f-artist").value.trim()) { addArtist($("f-artist").value); $("f-artist").value = ""; }
       const arrtype = document.querySelector('input[name="arrtype"]:checked')?.value;
       arrtypeNaa = arrtype || "";
-      const miljo = document.querySelector('input[name="miljo"]:checked')?.value;
+      const miljo = miljoVerdi();
       const g = {
         navn: $("f-navn").value.trim(), ansvarlig_selskap: $("f-selskap").value.trim(), ansvarlig_person: $("f-ansvarlig").value.trim(), arrtype, annen_type: $("f-annen").value.trim(), artister: [...artister],
         idrett: arrtype === "Idrettsarrangement" ? sportData() : undefined,

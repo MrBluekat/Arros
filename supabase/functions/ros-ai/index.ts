@@ -59,6 +59,12 @@ const PRICE = { in: 2, out: 10, cw: 2.5, cr: 0.1, search: 0.01 };
 const DISCLAIMER_VERSION = "2026-12-07.2";
 const ALLOWED_ORIGINS = ["https://arros.events", "https://www.arros.events", "https://mrbluekat.github.io"];
 const MILJO = ["Innendørs", "Utendørs", "Under tak / midlertidig konstruksjon"];
+// Byfest, messe og marked kan krysse av for flere, f.eks. «Innendørs og utendørs». Gyldige kombinasjoner skrives i fast rekkefølge.
+const MILJO_GYLDIG = new Set(
+  [1, 2, 3, 4, 5, 6, 7].map((m) => MILJO.filter((_, i) => m & (1 << i)))
+    .map((v) => v.map((x, i) => (i ? x.toLowerCase() : x)).join(v.length > 2 ? ", " : " og ").replace(/, ([^,]*)$/, " og $1")),
+);
+const flereMiljo = (m: string) => !MILJO.includes(m);
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -482,7 +488,7 @@ function cleanGrunnlag(g: any) {
       lat: num(a.lat), lon: num(a.lon), kilde: str(a.kilde, 40),
     },
     omrade: str(g.omrade, 200),
-    miljo: MILJO.includes(g.miljo) ? g.miljo : "",
+    miljo: MILJO.includes(g.miljo) || (g.arrtype === BMM_TYPE && MILJO_GYLDIG.has(g.miljo)) ? g.miljo : "",
     dato_fra: str(g.dato_fra, 10),
     dato_til: str(g.dato_til, 10) || str(g.dato_fra, 10),
     tidspunkt: str(g.tidspunkt, 120),
@@ -530,6 +536,8 @@ function eventContext(row: any) {
     `Sted: ${e.adresse.tekst}${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""} (lat ${e.adresse.lat.toFixed(4)}, lon ${e.adresse.lon.toFixed(4)})`,
     e.omrade && `Område på stedet (oppgitt av arrangøren): ${e.omrade}. Adressen over er nærmeste adresse; selve arrangementet foregår i dette området.`,
     `Innendørs/utendørs: ${e.miljo}`,
+    flereMiljo(e.miljo) && `Arrangementet foregår flere steder (${e.miljo.toLowerCase()}). Vurder hendelser for hver del, og publikumsflyten mellom dem ` +
+      "(innganger og utganger mellom hall og uteområde, kø, rømning ut i et uteområde med mye folk, og vær som driver publikum inn).",
     `Dato: ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""}`,
     e.tidspunkt && `Tidspunkt / åpningstider: ${e.tidspunkt}`,
     e.publikum && `Forventet publikum totalt (maks samtidig, alle grupper): ${e.publikum}`,
@@ -744,7 +752,7 @@ async function researchSteg(userId: string, body: any) {
       `medier. Ta med hva som skjedde, når, og hvorfor. Lokale aviser er gode kilder. Finn også kjente farer og forhold: flom og overvann, skred ` +
       `(kvikkleire, jord-, stein- og snøskred), stormflo, vind og eksponering, terreng, nærhet til vann, jernbane eller sterkt trafikkert vei, ` +
       `adkomst og kapasitet, avstand til nærmeste sykehus og legevakt, og tidligere hendelser på eller ved stedet. NVE, kommunen og lokale ` +
-      `medier er gode kilder. ${e.miljo === "Innendørs" ? "Finn også det som er kjent om bygget (kapasitet, rømning, tidligere hendelser). " : ""}${felles}`,
+      `medier er gode kilder. ${/innendørs/i.test(e.miljo) ? "Finn også det som er kjent om bygget (kapasitet, rømning, tidligere hendelser). " : ""}${felles}`,
     dato: `Arrangementet er ${ukedag(e.dato_fra)}${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""} på ${e.adresse.tekst}` +
       `${e.adresse.kommune ? ", " + e.adresse.kommune : ""}. Beskriv typisk vær og klima på stedet på denne tiden av året (temperatur, nedbør, ` +
       `vind, dagslys og mørke, snø og is, varme), og om datoen er en helligdag, i en ferie, 17. mai eller i russetiden. ` +
@@ -1587,7 +1595,7 @@ async function redigerTekst(userId: string, body: any) {
       ["malgruppe", 200], ["alkohol", 60], ["befaring", 60], ["tidspunkt", 120]];
     for (const [k, max] of tekstfelt) if (k in inn) e[k] = str(inn[k], max);
     if (!e.navn) throw new HttpError(400, "Arrangementet må ha et navn.");
-    if ("miljo" in inn) { if (!MILJO.includes(inn.miljo)) throw new HttpError(400, "Ugyldig valg for innendørs/utendørs."); e.miljo = inn.miljo; }
+    if ("miljo" in inn) { if (!MILJO.includes(inn.miljo) && !(e.arrtype === BMM_TYPE && MILJO_GYLDIG.has(inn.miljo))) throw new HttpError(400, "Ugyldig valg for innendørs/utendørs."); e.miljo = inn.miljo; }
     if ("publikum" in inn) { const n = Math.round(num(inn.publikum)); if (n < 1) throw new HttpError(400, "Oppgi publikumstall."); e.publikum = n; }
     if ("dato_fra" in inn || "dato_til" in inn) {
       const fra = str(inn.dato_fra ?? e.dato_fra, 10), til = str(inn.dato_til ?? e.dato_til, 10) || fra;
