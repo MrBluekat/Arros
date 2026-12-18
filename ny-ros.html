@@ -8,10 +8,28 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121801">
+<link rel="stylesheet" href="css/style.css?v=2026121802">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
+  <dialog id="befaring-dialog" class="wide" aria-labelledby="befaring-tittel">
+    <div class="panel-body befaring-tekst">
+      <h2 id="befaring-tittel">Hva menes med sikkerhetsbefaring?</h2>
+        <p>At noen med ansvar for sikkerheten har gått gjennom området og sett på:</p>
+        <ul>
+          <li>innganger og utganger, og hvor mange de har plass til;</li>
+          <li>rømningsveier og hvor publikum kan samles ved en evakuering;</li>
+          <li>adkomst for ambulanse, brannbil og politi;</li>
+          <li>underlaget, og om det finnes skråninger, vann eller andre farer i terrenget;</li>
+          <li>plassering av scene, barrikader, strøm og andre installasjoner;</li>
+          <li>hvor folk kan bli stående tett, for eksempel ved inngangen, foran scenen og ved toaletter og barer;</li>
+          <li>hvordan området ser ut i mørket, og hvordan det tåler regn og vind.</li>
+        </ul>
+        <p>Helst gjøres befaringen sammen med de som skal ha ansvar for sikkerheten på arrangementsdagen.</p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="primary" id="befaring-ok">OK</button></div>
+    </div>
+  </dialog>
+
   <header class="topbar">
     <a class="brand" href="panel.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros</a>
     <div class="topbar-spacer"></div>
@@ -156,20 +174,7 @@
                 <option value="Nei, ikke befart ennå">Nei, ikke befart ennå</option>
                 <option value="Ikke aktuelt, kjent sted fra tidligere arrangementer">Ikke aktuelt, vi kjenner stedet godt fra tidligere arrangementer</option>
               </select>
-              <details class="hint befaring-info">
-                <summary>Hva menes med sikkerhetsbefaring?</summary>
-                <p>At noen med ansvar for sikkerheten har gått gjennom området og sett på:</p>
-                <ul>
-                  <li>innganger og utganger, og hvor mange de har plass til;</li>
-                  <li>rømningsveier og hvor publikum kan samles ved en evakuering;</li>
-                  <li>adkomst for ambulanse, brannbil og politi;</li>
-                  <li>underlaget, og om det finnes skråninger, vann eller andre farer i terrenget;</li>
-                  <li>plassering av scene, barrikader, strøm og andre installasjoner;</li>
-                  <li>hvor folk kan bli stående tett, for eksempel ved inngangen, foran scenen og ved toaletter og barer;</li>
-                  <li>hvordan området ser ut i mørket, og hvordan det tåler regn og vind.</li>
-                </ul>
-                <p>Helst gjøres befaringen sammen med de som skal ha ansvar for sikkerheten på arrangementsdagen.</p>
-              </details>
+              <button type="button" class="befaring-lenke befaring-info" id="btn-befaring">Hva menes med sikkerhetsbefaring?</button>
             </div>
             <div class="field">
               <label for="f-erf">Er arrangementet gjennomført før?</label>
@@ -377,6 +382,10 @@
       p.classList.toggle("hidden", !s);
       if (s) p.textContent = `✓ ${s.tekst}${s.kommune && !s.tekst.includes(s.kommune) ? " (" + s.kommune + ")" : ""}`;
     });
+
+    // Forklaring av sikkerhetsbefaring i et eget vindu, så skjemaet ikke flytter seg.
+    $("btn-befaring").onclick = () => $("befaring-dialog").showModal();
+    $("befaring-ok").onclick = () => $("befaring-dialog").close();
 
     $("f-fra").addEventListener("change", (e) => { if (!$("f-til").value || $("f-til").value < e.target.value) $("f-til").value = e.target.value; });
 
