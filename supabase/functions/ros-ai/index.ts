@@ -1092,15 +1092,18 @@ async function tiltak(userId: string, body: any) {
   const liste = (hs: any[]) => hs.map((h) =>
     `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}. Uten tiltak: S=${h.s}, K=${h.k}.`).join("\n");
 
+  // Vurderinger som ble ferdige i et tidligere forsøk (lagret i result._tiltak), lages ikke på nytt.
+  const lagret: Record<string, any> = row.result?._tiltak ?? {};
+  const gjenstar = hendelser.filter((h) => !lagret[h.nr]);
   // Bolker kjøres parallelt for å holde hvert kall kort (maks ca. 10 samtidige kall).
-  const storrelse = Math.max(5, Math.ceil(hendelser.length / 10));
+  const storrelse = Math.max(5, Math.ceil(gjenstar.length / 10));
   const bolker: any[][] = [];
-  for (let i = 0; i < hendelser.length; i += storrelse) bolker.push(hendelser.slice(i, i + storrelse));
+  for (let i = 0; i < gjenstar.length; i += storrelse) bolker.push(gjenstar.slice(i, i + storrelse));
   const alle = `Alle hendelsene i analysen (for helhet):\n${liste(hendelser)}`;
   const ctxTiltak = eventContext(row) + "\n\n" + alle;
   const forvarming = bolker.length > 1 ? await forvarm(ctxTiltak, TOOL_TILTAK) : null;
 
-  const svar = await Promise.all(bolker.map((b) => claude({
+  const svar = await Promise.allSettled(bolker.map((b) => claude({
     context: ctxTiltak,
     prompt: "Steg 2 av 3: Foreslå tiltak og vurder restrisiko for disse hendelsene:\n\n" + liste(b) + "\n\n" +
       "For hver hendelse: 2–4 risikoreduserende tiltak (forebyggende, senker sannsynlighet) og 2–4 konsekvensreduserende " +
@@ -1116,10 +1119,17 @@ async function tiltak(userId: string, body: any) {
 
   let usage = row.usage;
   if (forvarming) usage = addUsage(usage, forvarming, "tiltak_forvarming");
-  const map = new Map<number, any>();
+  const map = new Map<number, any>(Object.entries(lagret).map(([k, v]) => [Number(k), v]));
+  const iBolk = new Set(gjenstar.map((h) => h.nr));
   for (const s of svar) {
-    usage = addUsage(usage, s.usage, "tiltak");
-    for (const v of s.input.vurderinger ?? []) map.set(Math.round(num(v.nr)), v);
+    if (s.status === "fulfilled") {
+      usage = addUsage(usage, s.value.usage, "tiltak");
+      for (const v of s.value.input.vurderinger ?? []) { const n = Math.round(num(v.nr)); if (iBolk.has(n)) map.set(n, v); }
+    } else {
+      const u = (s.reason as any)?.usages;
+      if (u?.length) usage = addUsage(usage, sumUsage(u), "tiltak");
+      console.error("Tiltaksbolk feilet", s.reason instanceof Error ? s.reason.message : s.reason);
+    }
   }
   const rens = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) }))
     .filter((t: any) => t.tiltak).slice(0, 6);
@@ -1135,10 +1145,12 @@ async function tiltak(userId: string, body: any) {
       risiko_etter: s2 * k2, sone_etter: sone(s2, k2), kommentar: rettSone(str(v.kommentar, 600), h.sone, sone(s2, k2)) };
   });
   if (mangler.length) {
-    await save(row.id, { usage });
-    throw new HttpError(502, `AI-en ga ikke tiltak for hendelse ${mangler.join(", ")}. Prøv igjen.`);
+    // De ferdige vurderingene lagres, så et nytt forsøk bare lager tiltak for hendelsene som mangler.
+    await save(row.id, { result: { ...row.result, _tiltak: Object.fromEntries(map) }, usage });
+    throw new HttpError(502, `AI-en ga ikke tiltak for hendelse ${mangler.join(", ")}. Trykk «Prøv igjen» for å fullføre dem.`);
   }
-  await save(row.id, { result: { ...row.result, hendelser: oppdatert }, status: "oppsummerer", usage });
+  const { _tiltak: _ferdig, ...resultUten } = row.result ?? {};
+  await save(row.id, { result: { ...resultUten, hendelser: oppdatert }, status: "oppsummerer", usage });
   return { status: "oppsummerer" };
 }
 
@@ -1243,11 +1255,13 @@ async function kontroll(userId: string, body: any) {
         "1) Tekst som strider mot det arrangøren har oppgitt: tidspunkter og åpningstider, datoer, steder og navn på steder, antall publikum og deltakere, distanser, og det arrangøren har svart på oppfølgingsspørsmålene.\n" +
         "2) Tekst som strider mot andre deler av analysen, f.eks. et antall ambulanser eller sanitetspersonell som ikke stemmer med sanitetsvurderingen, eller et tiltak som motsier et annet.\n" +
         "3) Tidslogikk som ikke går opp, f.eks. at publikum skal være borte før noe starter når arrangementet varer lenger.\n" +
+        "4) Åpenbare skrivefeil (f.eks. tre like bokstaver på rad eller feilstavede fagord).\n" +
         "Skriv hele den rettede teksten for feltet, med samme stil, lengde og regler som før (upersonlig, besluttede tiltak i presens passiv). " +
         "Ikke endre noe som er riktig, ikke forbedre stil eller ordvalg, ikke legg til nye fakta, og ikke endre tall for sannsynlighet, konsekvens eller antall hendelser i hver sone. " +
+        "Ta bare med reelle feil, høyst 20 rettelser, de viktigste først. Den rettede teksten skal ikke være lengre enn originalen, og grunnen skal være én kort setning. " +
         "Hendelser som beskriver samme scenario, skal ikke rettes, men listes under dubletter. Er alt i orden, svar med tomme lister.",
       tool: TOOL_KONTROLL,
-      maxTokens: 8000,
+      maxTokens: 16000,
       cache: false,
     });
     usage = addUsage(usage, v.usage, "kontroll");
@@ -1607,11 +1621,11 @@ function kvalitetssjekk(result: any, event: any, tall: { fr: any; et: any }) {
   };
   const tiltak = (xs: any[]) => (xs ?? []).map((x) => ({ ...x, tiltak: rett(x.tiltak) }));
   const hendelser = (result.hendelser ?? []).map((h: any) => ({
-    ...h, hendelse: rett(h.hendelse), arsak: rett(h.arsak), begrunnelse: rett(h.begrunnelse), kommentar: rett(h.kommentar),
+    ...h, hendelse: rett(h.hendelse), arsak: rett(h.arsak), begrunnelse: rett(h.begrunnelse), kommentar: rett(h.kommentar), omrade: rett(h.omrade),
     risikoreduserende: tiltak(h.risikoreduserende), konsekvensreduserende: tiltak(h.konsekvensreduserende),
   }));
   const ut = {
-    ...result, hendelser,
+    ...result, hendelser, omrader: (result.omrader ?? []).map(rett),
     sammendrag: rett(result.sammendrag), akseptert_risikoniva: rett(result.akseptert_risikoniva),
     forutsetninger: (result.forutsetninger ?? []).map(rett), avgrensninger: (result.avgrensninger ?? []).map(rett), neste_steg: (result.neste_steg ?? []).map(rett),
   };

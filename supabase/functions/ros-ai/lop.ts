@@ -196,7 +196,8 @@ export function lopKontekst(l: any): string[] {
     "- Kategoriene «Utøvere og konkurranse» og «Supportere og rivalisering» brukes ikke.",
     "- Kategorien «Scene og artister» brukes bare når det er scene, konsert eller underholdning med artister.",
     "- Bruk fagord som løype eller trasé, startområde, målområde, matestasjon, løypevakter, funksjonærer, tidtaking, tidsgrense, brutt løp og " +
-      "følgekjøretøy bak siste deltaker. Scene-ord som scenegrav og scenebarrikader brukes bare der det faktisk er en scene.",
+      "følgekjøretøy bak siste deltaker. Scene-ord som scenegrav og scenebarrikader brukes bare der det faktisk er en scene. " +
+      "Skriv alltid «matestasjon», også i områdenavn og når arrangøren selv skriver «matstasjon».",
     "- Særforbundets regler (f.eks. Friidrettsforbundet, Sykkelforbundet, Skiforbundet eller Triatlonforbundet) og tillatelse fra politi og vegeier " +
       "for bruk av offentlig vei er forutsetninger; nevn dem uten å gjengi detaljene.",
     "- Tiltak viser til løypevakter og funksjonærer, samband langs løypa, oversikt over hvem som er ute i løypa (tidtaking og startnummer), " +
