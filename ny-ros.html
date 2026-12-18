@@ -8,24 +8,14 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121802">
+<link rel="stylesheet" href="css/style.css?v=2026121803">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
   <dialog id="befaring-dialog" class="wide" aria-labelledby="befaring-tittel">
     <div class="panel-body befaring-tekst">
       <h2 id="befaring-tittel">Hva menes med sikkerhetsbefaring?</h2>
-        <p>At noen med ansvar for sikkerheten har gått gjennom området og sett på:</p>
-        <ul>
-          <li>innganger og utganger, og hvor mange de har plass til;</li>
-          <li>rømningsveier og hvor publikum kan samles ved en evakuering;</li>
-          <li>adkomst for ambulanse, brannbil og politi;</li>
-          <li>underlaget, og om det finnes skråninger, vann eller andre farer i terrenget;</li>
-          <li>plassering av scene, barrikader, strøm og andre installasjoner;</li>
-          <li>hvor folk kan bli stående tett, for eksempel ved inngangen, foran scenen og ved toaletter og barer;</li>
-          <li>hvordan området ser ut i mørket, og hvordan det tåler regn og vind.</li>
-        </ul>
-        <p>Helst gjøres befaringen sammen med de som skal ha ansvar for sikkerheten på arrangementsdagen.</p>
+      <div id="befaring-innhold"></div>
       <div class="row" style="justify-content:flex-end"><button type="button" class="primary" id="befaring-ok">OK</button></div>
     </div>
   </dialog>
@@ -384,7 +374,53 @@
     });
 
     // Forklaring av sikkerhetsbefaring i et eget vindu, så skjemaet ikke flytter seg.
-    $("btn-befaring").onclick = () => $("befaring-dialog").showModal();
+    // Innholdet tilpasses arrangementstypen. Ny type: legg inn en liste i BEFARING (se MALER.md).
+    const BEFARING = {
+      Musikkarrangement: [
+        "innganger og utganger, og hvor mange de har plass til",
+        "rømningsveier og hvor publikum kan samles ved en evakuering",
+        "adkomst for ambulanse, brannbil og politi",
+        "plassering av scene, scenebarrikader, miksepult, strøm og andre installasjoner",
+        "hvor folk kan bli stående tett, for eksempel ved inngangen, foran scenen og ved toaletter og barer",
+        "underlaget, og om det finnes skråninger, vann eller andre farer i terrenget",
+        "hvordan området ser ut i mørket, og hvordan det tåler regn og vind",
+      ],
+      Idrettsarrangement: [
+        "innganger og utganger, og hvor mange de har plass til",
+        "rømningsveier og hvor publikum kan samles ved en evakuering",
+        "adkomst for ambulanse, brannbil og politi",
+        "tribuner, ståplasser og sperringer mellom publikum og banen",
+        "skillet mellom hjemme- og bortesupportere, og hvor hver gruppe kommer inn og går ut",
+        "hvor folk kan bli stående tett, for eksempel ved inngangene, kioskene og toalettene, og når arenaen tømmes",
+        "hvordan anlegget ser ut i mørket, og hvordan det tåler regn, vind og glatt føre",
+      ],
+      [Lop.TYPE]: [
+        "startområdet og målområdet: plass, sperringer og hvor publikum står",
+        "hele traseen: underlag, bratte partier, vann og kryssinger med vei og jernbane",
+        "hvor ambulanse og redning kommer fram langs traseen, og hvor skadde kan hentes ut",
+        "plassering av matestasjoner, sanitetsposter og hjertestartere",
+        "mobildekning og samband der traseen går i terreng",
+        "hvor folk kan bli stående tett, for eksempel ved start, ved mål og på populære punkter langs traseen",
+        "hvordan traseen er i mørket og i dårlig vær, særlig i terreng og på fjellet",
+      ],
+      Annet: [
+        "innganger og utganger, og hvor mange de har plass til",
+        "rømningsveier og hvor publikum kan samles ved en evakuering",
+        "adkomst for ambulanse, brannbil og politi",
+        "plassering av telt, scener, boder, strøm og andre installasjoner",
+        "hvor folk kan bli stående tett, for eksempel ved inngangen, ved aktiviteter og ved toaletter",
+        "underlaget, og om det finnes skråninger, vann eller andre farer i terrenget",
+        "hvordan området ser ut i mørket, og hvordan det tåler regn og vind",
+      ],
+    };
+    const BEFARING_SLUTT = { [Lop.TYPE]: "Helst gås eller kjøres hele traseen, sammen med de som skal ha ansvar for sikkerheten og sanitetstjenesten på arrangementsdagen." };
+    $("btn-befaring").onclick = () => {
+      const type = BEFARING[arrtypeNaa] ? arrtypeNaa : "Annet";
+      $("befaring-innhold").innerHTML = `<p>En sikkerhetsbefaring betyr at noen med ansvar for sikkerheten har gått gjennom ${type === Lop.TYPE ? "start, mål og traseen" : "området"} og sett på dette:</p>` +
+        `<ul>${BEFARING[type].map((x, i, a) => `<li>${esc(x)}${i < a.length - 1 ? ";" : "."}</li>`).join("")}</ul>` +
+        `<p>${esc(BEFARING_SLUTT[type] || "Helst gjøres befaringen sammen med de som skal ha ansvar for sikkerheten på arrangementsdagen.")}</p>`;
+      $("befaring-dialog").showModal();
+    };
     $("befaring-ok").onclick = () => $("befaring-dialog").close();
 
     $("f-fra").addEventListener("change", (e) => { if (!$("f-til").value || $("f-til").value < e.target.value) $("f-til").value = e.target.value; });
