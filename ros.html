@@ -256,8 +256,7 @@
           $t("t-hjelp").textContent = "Endringene lagres i analysen. Hendelsene og tiltakene regnes ikke ut på nytt.";
           const tall = (k, n) => `<div class="field"><label for="td-${k}">${n}</label><input id="td-${k}" data-ds="${k}" type="number" min="0" max="500" inputmode="numeric"></div>`;
           boks.innerHTML = `<div class="t-profil">
-            ${tall("forstehjelpere", "Førstehjelpere")}${tall("sykepleiere", "Sykepleiere")}${tall("leger", "Leger")}${tall("ambulanser", "Ambulanser")}${tall("hjertestartere", "Hjertestartere")}
-            <div class="field"><label for="td-mobile_enheter">Mobile enheter</label><input id="td-mobile_enheter" data-ds="mobile_enheter" maxlength="300"></div>
+            ${tall("forstehjelpere", "Førstehjelpere")}${tall("sykepleiere", "Sykepleiere")}${tall("leger", "Leger")}${tall("ambulanser", "Ambulanser")}
             <div class="field"><label for="td-grunnlag">Grunnlag</label><textarea id="td-grunnlag" data-ds="grunnlag" maxlength="600" rows="3"></textarea></div>
             <div class="field"><label for="td-begrunnelse">Begrunnelse</label><textarea id="td-begrunnelse" data-ds="begrunnelse" maxlength="1000" rows="3"></textarea></div>
           </div>

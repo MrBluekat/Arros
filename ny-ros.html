@@ -702,7 +702,7 @@
     // ---------- Steg 3: sanitet for deltakerne (løp, ritt og renn) ----------
     // Egen vurdering, ikke DSB-beregning. Arrangøren kan legge den til grunn eller oppgi egen bemanning.
     // Anbefalingen oppdateres med svarene på spørsmålene når analysen starter; arrangørens eget valg beholdes.
-    const DS_FELT = [["forstehjelpere", "Førstehjelpere"], ["sykepleiere", "Sykepleiere"], ["leger", "Leger"], ["ambulanser", "Ambulanser"], ["hjertestartere", "Hjertestartere"]];
+    const DS_FELT = [["forstehjelpere", "Førstehjelpere"], ["sykepleiere", "Sykepleiere"], ["leger", "Leger"], ["ambulanser", "Ambulanser"]];
     let deltaker = null;
     function renderDeltaker(ds) {
       deltaker = ds && ds.poster ? ds : null;
@@ -717,10 +717,9 @@
           </div>
           ${deltaker.grunnlag ? `<p class="small" style="margin:0.4rem 0 0">${esc(deltaker.grunnlag)}</p>` : ""}
           <p class="small sanitet-publikum"><strong>Dette er en faglig vurdering, ikke en beregning. Den endelige saniteten for deltakerne må ta hensyn til terreng, vær, bebyggelse og avstand til vei langs hele traseen, og den skal samordnes med politiet og helsetjenesten (AMK og kommunen) før arrangementet.</strong></p>
-          <div class="sanitet-tall fem">
+          <div class="sanitet-tall">
             ${DS_FELT.map(([k, n]) => `<div><span class="num">${esc(deltaker[k])}</span><span>${n.toLowerCase()}</span></div>`).join("")}
           </div>
-          ${deltaker.mobile_enheter ? `<p class="small"><strong>Mobile enheter:</strong> ${esc(deltaker.mobile_enheter)}</p>` : ""}
           <details class="sanitet-detaljer"><summary>Se postene og begrunnelsen</summary>
             <table class="rt san-tabell"><thead><tr><th>Post</th><th>Bemanning</th><th>Utstyr</th></tr></thead><tbody>
             ${deltaker.poster.map((x) => `<tr><td>${esc(x.sted)}</td><td>${esc(x.bemanning)}</td><td>${esc(x.utstyr)}</td></tr>`).join("")}

@@ -421,7 +421,7 @@ function cleanLop(i: any) {
 }
 
 // Arrangørens valg for deltakersanitet i steg 3 (som for DSB-beregningen: anbefalt, færre eller flere).
-const DS_TALL = ["forstehjelpere", "sykepleiere", "leger", "ambulanser", "hjertestartere"] as const;
+const DS_TALL = ["forstehjelpere", "sykepleiere", "leger", "ambulanser"] as const;
 function cleanDeltakerValg(v: any) {
   if (!v || typeof v !== "object") return undefined;
   const valg = ["anbefalt", "faerre", "flere"].includes(v.valg) ? v.valg : "anbefalt";
@@ -444,8 +444,8 @@ function rensDeltakersanitet(d: any) {
     grunnlag: str(d.grunnlag, 600),
     poster: (Array.isArray(d.poster) ? d.poster : []).slice(0, 20).map((x: any) => ({ sted: str(x?.sted, 120), bemanning: str(x?.bemanning, 200), utstyr: str(x?.utstyr, 200) }))
       .filter((x: any) => x.sted),
-    forstehjelpere: n(d.forstehjelpere), sykepleiere: n(d.sykepleiere), leger: n(d.leger), ambulanser: n(d.ambulanser), hjertestartere: n(d.hjertestartere),
-    mobile_enheter: str(d.mobile_enheter, 300), begrunnelse: str(d.begrunnelse, 1000),
+    forstehjelpere: n(d.forstehjelpere), sykepleiere: n(d.sykepleiere), leger: n(d.leger), ambulanser: n(d.ambulanser),
+    begrunnelse: str(d.begrunnelse, 1000),
   };
 }
 
@@ -565,14 +565,14 @@ function eventContext(row: any) {
   const ds = row.profiler?.deltakersanitet;
   if (ds) {
     out.push("", "## Sanitet for deltakerne (egen vurdering, i tillegg til sanitet for publikum)",
-      `Anbefalt: ${ds.leger} leger, ${ds.sykepleiere} sykepleiere, ${ds.forstehjelpere} førstehjelpere, ${ds.ambulanser} ambulanser, ` +
-        `${ds.hjertestartere} hjertestartere. Mobile enheter: ${ds.mobile_enheter}.`,
+      `Anbefalt: ${ds.leger} leger, ${ds.sykepleiere} sykepleiere, ${ds.forstehjelpere} førstehjelpere og ${ds.ambulanser} ambulanser. ` +
+        "Hjertestartere og mobile enheter står ved postene under.",
       ...(ds.poster ?? []).map((x: any) => `- ${x.sted}: ${x.bemanning}${x.utstyr ? ` (${x.utstyr})` : ""}`),
       `Begrunnelse: ${ds.begrunnelse}`);
     const kv = ds.kundevalg;
     if (kv) out.push(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen for deltakerne til grunn."
       : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt for deltakerne: ${kv.leger} leger, ${kv.sykepleiere} sykepleiere, ` +
-        `${kv.forstehjelpere} førstehjelpere, ${kv.ambulanser} ambulanser og ${kv.hjertestartere} hjertestartere. Begrunnelse: ${kv.begrunnelse}`);
+        `${kv.forstehjelpere} førstehjelpere og ${kv.ambulanser} ambulanser. Begrunnelse: ${kv.begrunnelse}`);
   }
   const qs = row.questions ?? [];
   const as = row.answers ?? {};
@@ -842,7 +842,7 @@ async function detaljer(userId: string, body: any) {
         ? "Lag publikumsprofil etter DSB vedlegg 3 (for publikum langs løypa og i start og mål), deltakerprofil (én per gruppe deltakere, " +
           "f.eks. én per distanse når de er svært ulike) og en egen sanitetsvurdering for deltakerne (deltakersanitet), basert på arrangøren og researchen. " +
           "Deltakersaniteten er en faglig vurdering ut fra antall deltakere, distanse, terreng, vær og nivå; den skal dekke start, mål og løypa, " +
-          "med hjertestartere plassert slik at en deltaker med hjertestans kan nås raskt, og mobile enheter der løypa går langt fra vei. " +
+          "med hjertestartere plassert slik at en deltaker med hjertestans kan nås raskt (oppgis i utstyret for postene), og mobile enheter som egne poster der løypa går langt fra vei. " +
           "Har arrangøren oppgitt egen sanitet for deltakerne, skal den vurderes og tas med. Velg også"
         : idrett
         ? "Lag publikumsprofil etter DSB vedlegg 3" +
@@ -1241,7 +1241,7 @@ async function kontroll(userId: string, body: any) {
       prompt: "Her er den ferdige ROS-analysen:\n\n" + analyse + "\n\n" +
         "Kontroller analysen før den leveres til arrangøren. Finn og rett:\n" +
         "1) Tekst som strider mot det arrangøren har oppgitt: tidspunkter og åpningstider, datoer, steder og navn på steder, antall publikum og deltakere, distanser, og det arrangøren har svart på oppfølgingsspørsmålene.\n" +
-        "2) Tekst som strider mot andre deler av analysen, f.eks. et antall hjertestartere, ambulanser eller sanitetspersonell som ikke stemmer med sanitetsvurderingen, eller et tiltak som motsier et annet.\n" +
+        "2) Tekst som strider mot andre deler av analysen, f.eks. et antall ambulanser eller sanitetspersonell som ikke stemmer med sanitetsvurderingen, eller et tiltak som motsier et annet.\n" +
         "3) Tidslogikk som ikke går opp, f.eks. at publikum skal være borte før noe starter når arrangementet varer lenger.\n" +
         "Skriv hele den rettede teksten for feltet, med samme stil, lengde og regler som før (upersonlig, besluttede tiltak i presens passiv). " +
         "Ikke endre noe som er riktig, ikke forbedre stil eller ordvalg, ikke legg til nye fakta, og ikke endre tall for sannsynlighet, konsekvens eller antall hendelser i hver sone. " +

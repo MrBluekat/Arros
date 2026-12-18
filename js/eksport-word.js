@@ -240,9 +240,8 @@
     if (ds) {
       inn.push(h2("Sanitet for deltakerne"));
       inn.push(liten(`Egen vurdering, i tillegg til sanitet for publikum.${ds.grunnlag ? " " + ds.grunnlag : ""}`));
-      inn.push(tabell([hode(["Førstehjelpere / sanitet", "Ambulanser", "Leger", "Sykepleiere", "Hjertestartere"]),
-        new TableRow({ cantSplit: true, children: [ds.forstehjelpere, ds.ambulanser, ds.leger, ds.sykepleiere, ds.hjertestartere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
-      if (ds.mobile_enheter) inn.push(p(`Mobile enheter: ${ds.mobile_enheter}`, { spacing: { before: 160, after: 120 } }));
+      inn.push(tabell([hode(["Førstehjelpere / sanitet", "Ambulanser", "Leger", "Sykepleiere"]),
+        new TableRow({ cantSplit: true, children: [ds.forstehjelpere, ds.ambulanser, ds.leger, ds.sykepleiere].map((x) => celle(String(x ?? ""), { midt: true, fet: true, str: 28 })) })]));
       if (ds.poster?.length) inn.push(tabell([hode(["Post", "Bemanning", "Utstyr"], [30, 35, 35]),
         ...ds.poster.map((x) => new TableRow({ cantSplit: true, children: [celle(x.sted), celle(x.bemanning), celle(x.utstyr)] }))]));
       if (ds.begrunnelse) inn.push(p(ds.begrunnelse, { spacing: { before: 160, after: 120 } }));
@@ -250,7 +249,7 @@
       const kv = ds.kundevalg;
       if (kv) inn.push(p(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
         : `Arrangøren planlegger ${kv.valg === "faerre" ? "færre" : "flere"} enn anbefalt: ${kv.forstehjelpere} førstehjelpere, ${kv.sykepleiere} sykepleiere, ` +
-          `${kv.leger} leger, ${kv.ambulanser} ambulanser og ${kv.hjertestartere} hjertestartere. Begrunnelse: ${kv.begrunnelse}`, { spacing: { before: 120, after: 120 } }));
+          `${kv.leger} leger og ${kv.ambulanser} ambulanser. Begrunnelse: ${kv.begrunnelse}`, { spacing: { before: 120, after: 120 } }));
     }
 
     // Forutsetninger

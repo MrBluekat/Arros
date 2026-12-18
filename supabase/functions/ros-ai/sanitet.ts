@@ -231,7 +231,8 @@ export const DELTAKERSANITET = {
     grunnlag: { type: "string", description: "Kort om det vurderingen bygger på: antall deltakere, distanse, terreng, vær, nivå og eventuelle kjente tall fra tidligere år" },
     poster: {
       type: "array",
-      description: "Sanitetsposter: start, mål og langs løypa. Plasser dem der det er flest skader eller lengst til vei, og ved matestasjoner der det passer.",
+      description: "Sanitetsposter: start, mål og langs løypa. Plasser dem der det er flest skader eller lengst til vei, og ved matestasjoner der det passer. " +
+        "Hjertestartere står i utstyret for posten der de plasseres. Mobile enheter (f.eks. sykkel, ATV, scooter eller båt) tas med som egne poster der løypa går langt fra vei.",
       items: {
         type: "object",
         properties: {
@@ -246,11 +247,9 @@ export const DELTAKERSANITET = {
     sykepleiere: heltall("Totalt antall sykepleiere for deltakerne"),
     leger: heltall("Totalt antall leger for deltakerne"),
     ambulanser: heltall("Ambulanser som er satt av til deltakerne (egne eller avtalt med AMK)"),
-    hjertestartere: heltall("Antall hjertestartere langs løypa og i start og mål"),
-    mobile_enheter: { type: "string", description: "Mobile enheter som når fram i løypa, f.eks. sykkel, ATV, scooter eller båt. «Ingen» hvis det ikke trengs" },
     begrunnelse: { type: "string", description: "Hvorfor dette er nok, med vekt på hvor lang tid det tar før hjelp når fram til en deltaker med hjertestans eller alvorlig skade" },
   },
-  required: ["grunnlag", "poster", "forstehjelpere", "sykepleiere", "leger", "ambulanser", "hjertestartere", "mobile_enheter", "begrunnelse"],
+  required: ["grunnlag", "poster", "forstehjelpere", "sykepleiere", "leger", "ambulanser", "begrunnelse"],
 };
 
 // Profilverktøyet tilpasset arrangementstypen. Idrett får lag- og/eller deltakerprofil i stedet for artistprofil.

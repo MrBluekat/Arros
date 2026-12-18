@@ -97,22 +97,20 @@
     return `<div class="panel" style="margin-bottom:1rem"><div class="panel-head"><span>Sanitet for deltakerne</span><span class="small">Egen vurdering ${redKnapp(opts, "deltakersanitet")}</span></div>
       <div class="panel-body">
         ${ds.grunnlag ? `<p class="small" style="margin-top:0">${esc(ds.grunnlag)}</p>` : ""}
-        <div class="sanitet-tall fem">
+        <div class="sanitet-tall">
           <div><span class="num">${esc(ds.forstehjelpere)}</span><span>førstehjelpere / sanitet</span></div>
           <div><span class="num">${esc(ds.ambulanser)}</span><span>ambulanser</span></div>
           <div><span class="num">${esc(ds.leger)}</span><span>leger</span></div>
           <div><span class="num">${esc(ds.sykepleiere)}</span><span>sykepleiere</span></div>
-          <div><span class="num">${esc(ds.hjertestartere)}</span><span>hjertestartere</span></div>
         </div>
-        ${ds.mobile_enheter ? `<p class="small" style="margin-top:0.7rem"><strong>Mobile enheter:</strong> ${esc(ds.mobile_enheter)}</p>` : ""}
         ${ds.poster?.length ? `<div class="table-wrap" style="margin-top:0.7rem"><table class="rt"><thead><tr><th>Post</th><th>Bemanning</th><th>Utstyr</th></tr></thead><tbody>
           ${ds.poster.map((x) => `<tr><td>${esc(x.sted)}</td><td>${esc(x.bemanning)}</td><td>${esc(x.utstyr)}</td></tr>`).join("")}</tbody></table></div>` : ""}
         ${ds.begrunnelse ? `<p class="small" style="margin-top:0.7rem">${esc(ds.begrunnelse)}</p>` : ""}
         <p class="small" style="margin-top:0.7rem"><strong>${esc(DS_MERKNAD)}</strong></p>
         ${(kv => !kv ? "" : `<p style="margin-top:0.7rem">${kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
           : `Arrangøren planlegger <strong>${kv.valg === "faerre" ? "færre" : "flere"}</strong> enn anbefalt: <strong>${esc(kv.forstehjelpere)}</strong> førstehjelpere, ` +
-            `<strong>${esc(kv.sykepleiere)}</strong> sykepleiere, <strong>${esc(kv.leger)}</strong> leger, <strong>${esc(kv.ambulanser)}</strong> ambulanser og ` +
-            `<strong>${esc(kv.hjertestartere)}</strong> hjertestartere. Begrunnelse: ${esc(kv.begrunnelse)}`}</p>`)(ds.kundevalg)}
+            `<strong>${esc(kv.sykepleiere)}</strong> sykepleiere, <strong>${esc(kv.leger)}</strong> leger og <strong>${esc(kv.ambulanser)}</strong> ambulanser. ` +
+            `Begrunnelse: ${esc(kv.begrunnelse)}`}</p>`)(ds.kundevalg)}
       </div></div>`;
   }
 
