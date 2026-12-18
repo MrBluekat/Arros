@@ -828,6 +828,11 @@ async function detaljer(userId: string, body: any) {
         "med mindre det allerede er oppgitt. Lokal kunnskap finnes ofte ikke på nettet.\n" +
         "- Hvert spørsmål skal være kort (helst under 20 ord), skrevet i enkelt og naturlig språk, og spørre om ÉN ting. " +
         "Ikke slå sammen flere steder, tiltak eller forhold i samme spørsmål; still heller to spørsmål. Bruk bare fagord som passer arrangementstypen.\n" +
+        "- Skriv slik en arrangør selv ville spurt en kollega: vanlige ord, verb framfor substantiver, og ingen tunge sammensetninger. " +
+        "Unngå ord som «terskler», «beslutningspunkter», «kapasitet», «tiltaksplan» og «prosedyre» i spørsmålet; spør heller hva dere har bestemt, " +
+        "hvem som gjør hva, eller hva som skjer hvis noe skjer. Eksempel: «Har dere bestemt når rennet skal forkortes eller avlyses på grunn av vær?» " +
+        "(ikke «Hvilke vær- og siktterskler er fastsatt for å endre, forkorte eller avlyse rennet?»). Det samme gjelder forklaringen under (hvorfor): " +
+        "én kort, enkel setning, f.eks. «Kulde, vind og dårlig sikt på fjellet kan gjøre det farlig for deltakerne.»\n" +
         "- Bruk ja_nei BARE for rene ja/nei-spørsmål («Er det …», «Finnes det …», «Skal det …»). Spør du om hva, hvilke, " +
         "hvordan eller hvor mye, bruk tekst (eller tall). Ikke kombiner et åpent spørsmål og et ja/nei-spørsmål i samme spørsmål.\n" +
         "- Bruk ja_nei eller valg der det passer. Ikke ta med alternativer som «Vet ikke», «Ukjent», «Ikke avklart» eller " +
