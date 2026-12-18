@@ -8,7 +8,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121805">
+<link rel="stylesheet" href="css/style.css?v=2026121901">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -191,6 +191,10 @@
           </div>
           <div class="row" style="justify-content:flex-end;margin-top:0.5rem">
             <button class="primary" type="submit" id="btn-2">Neste: oppfølgingsspørsmål</button>
+          </div>
+          <div id="jobb-2" class="jobber hidden" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <div><strong id="jobb-2-tekst">Arros jobber …</strong><div class="sub" id="jobb-2-sub"></div></div>
           </div>
           <div id="err-2" class="error-text" style="text-align:right"></div>
         </div>
@@ -601,6 +605,21 @@
       const c = card.querySelector(".el-count"); c.hidden = !n; c.textContent = n;
     }));
 
+    // Statusfelt med spinner, tekst som skifter og tid som har gått, så kunden ser at siden jobber.
+    function visJobb(id) {
+      const boks = $(id), tekst = $(id + "-tekst"), sub = $(id + "-sub");
+      const start = Date.now(); let linjer = [], i = 0;
+      boks.classList.remove("hidden");
+      boks.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const tid = () => { const s = Math.round((Date.now() - start) / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+      const tegn = () => { sub.textContent = `${linjer.length ? linjer[i % linjer.length] + " " : ""}Tar vanligvis 1–2 minutter. Har gått ${tid()}.`; };
+      const t1 = setInterval(tegn, 1000), t2 = setInterval(() => { i++; tegn(); }, 6000);
+      return {
+        sett(t, l) { tekst.textContent = t; linjer = l || []; i = 0; tegn(); },
+        stopp() { clearInterval(t1); clearInterval(t2); boks.classList.add("hidden"); },
+      };
+    }
+
     // ---------- Steg 2: detaljer ----------
     $("step-2").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -616,18 +635,27 @@
       if (!(await bekreftSending("Dataene du har fylt inn sendes til AI."))) return;
 
       const btn = $("btn-2"); btn.disabled = true;
+      const jobb = visJobb("jobb-2");
       try {
-        btn.textContent = "Venter på research …";
-        const ok = researchPromise ? await researchPromise : true;
-        if (!ok) { err.textContent = "Researchen må fullføres først. Trykk «Prøv research på nytt»."; return; }
-        btn.textContent = "Arros lager spørsmål …";
+        btn.textContent = "Jobber …";
+        if (researchPromise) {
+          jobb.sett("Venter på at nettsøket blir ferdig …", ["Arros søker etter stedet, datoen og tidligere hendelser."]);
+          const ok = await researchPromise;
+          if (!ok) { err.textContent = "Researchen må fullføres først. Trykk «Prøv research på nytt»."; return; }
+        }
+        jobb.sett("Arros lager oppfølgingsspørsmål …", [
+          "Leser gjennom det du har skrevet og researchen.",
+          "Lager publikumsprofil etter DSB-veilederen.",
+          "Regner ut anbefalt sanitet.",
+          "Finner det som mangler for å lage en god analyse.",
+        ]);
         const res = await Auth.ros("detaljer", { id: analysisId, detaljer: d });
         renderSanitet(res.sanitet);
         renderDeltaker(res.deltakersanitet);
         renderQuestions(res.questions);
         show(3);
       } catch (ex) { err.textContent = ex.message; }
-      finally { btn.disabled = false; btn.textContent = "Neste: oppfølgingsspørsmål"; }
+      finally { jobb.stopp(); btn.disabled = false; btn.textContent = "Neste: oppfølgingsspørsmål"; }
     });
 
     // ---------- Steg 3: sanitet (DSB vedlegg 2, bilag B) ----------
