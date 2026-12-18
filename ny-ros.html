@@ -88,10 +88,12 @@
           <div id="sted-picked" class="picked hidden"></div>
           <div class="hint" id="h-sted">Velg fra listen, så Arros vet nøyaktig hvor det er. Arros undersøker flom, skred, vær og andre kjente farer på stedet.</div>
         </div>
-        <!-- Bare for løp, ritt og renn: målområdet, som oftest er det samme som start -->
+        <!-- Bare for løp, ritt og renn: andre startsteder og målområdet -->
         <div class="field hidden" id="box-mal">
-          <label class="check-line"><input type="checkbox" id="f-mal-samme" checked> Målområdet er det samme som startområdet</label>
-          <div class="autocomplete hidden" id="box-mal-sok" style="margin-top:0.5rem">
+          <label for="f-flerestart">Andre startsteder (valgfritt)</label>
+          <input id="f-flerestart" maxlength="200" placeholder="Når distansene starter ulike steder, f.eks. «25 km starter på Haugastøl»">
+          <label class="check-line" style="margin-top:0.8rem"><input type="checkbox" id="f-mal-samme"> Løpet går i mål samme sted som det starter</label>
+          <div class="autocomplete" id="box-mal-sok" style="margin-top:0.5rem">
             <label for="f-malsted">Målområde</label>
             <input id="f-malsted" maxlength="200" placeholder="Søk etter stedet der løpet går i mål" role="combobox" aria-autocomplete="list" aria-controls="mal-list">
             <ul id="mal-list" class="ac-list hidden" role="listbox"></ul>
@@ -232,7 +234,7 @@
   <script src="js/send-bekreft.js"></script>
   <script src="js/ansvar.js"></script>
   <script src="js/idrett.js"></script>
-  <script src="js/lop.js?v=2026121805"></script>
+  <script src="js/lop.js?v=2026121806"></script>
   <script src="js/elementer.js?v=2026121805"></script>
   <script>
     const $ = (id) => document.getElementById(id);
@@ -437,6 +439,7 @@
         d.ekstra.startsted = sted?.tekst || "";
         d.ekstra.malsted = samme ? "Samme som startområdet" : (malSted?.tekst || $("f-malsted").value.trim());
         d.ekstra.trase = $("f-omrade").value.trim();
+        d.ekstra.flere_start = $("f-flerestart").value.trim();
         pkt("startsted", "Startområde", sted);
         if (!samme) pkt("malsted", "Målområde", malSted);
       }
@@ -477,6 +480,8 @@
       }
       if (!(Number($("f-pub").value) >= 1)) return (err.textContent = "Oppgi forventet publikum totalt.");
       if (!sted) return (err.textContent = arrtype === Lop.TYPE ? "Velg startområdet fra listen." : "Velg en adresse eller et sted fra listen.");
+      if (arrtype === Lop.TYPE && !$("f-mal-samme").checked && !malSted)
+        return (err.textContent = "Velg målområdet fra listen, eller kryss av for at løpet går i mål samme sted som det starter.");
       if (!miljo) return (err.textContent = "Velg innendørs, utendørs eller under tak.");
       if (!g.dato_fra) return (err.textContent = "Velg dato.");
       if (g.dato_til < g.dato_fra) return (err.textContent = "Til-datoen kan ikke være før fra-datoen.");

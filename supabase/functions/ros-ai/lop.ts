@@ -24,6 +24,7 @@ export const FELLES: LopFelt[] = [
   { id: "lengste", navn: "Lengste distanse (km)" },
   { id: "start", navn: "Start" },
   { id: "startsted", navn: "Startområde" },
+  { id: "flere_start", navn: "Andre startsteder" },
   { id: "malsted", navn: "Målområde" },
   { id: "trase", navn: "Hvor traseen går" },
   { id: "vei", navn: "Offentlig vei i traseen" },
@@ -128,8 +129,8 @@ export function lokasjonPrompt(e: any, felles: string): string {
   const start = punkt(l, "startsted")?.tekst || verdi(l, "startsted") || e.adresse.tekst;
   const mal = punkt(l, "malsted")?.tekst || verdi(l, "malsted");
   const hoy = punkt(l, "hoyeste")?.tekst || verdi(l, "hoyeste");
-  const trase = verdi(l, "trase"), km = verdi(l, "lengste");
-  return `Undersøk traseen for ${l.undertype_navn.toLowerCase()} (${l.gren}): start ${start}${mal ? `, mål ${mal}` : ""}` +
+  const trase = verdi(l, "trase"), km = verdi(l, "lengste"), flere = verdi(l, "flere_start");
+  return `Undersøk traseen for ${l.undertype_navn.toLowerCase()} (${l.gren}): start ${start}${flere ? ` (andre startsteder: ${flere})` : ""}${mal ? `, mål ${mal}` : ""}` +
     `${hoy ? `, høyeste punkt ${hoy}` : ""}${trase ? `, traseen går ${trase}` : ""}${km ? `, lengste distanse ${km} km` : ""}. ` +
     `Kommune: ${e.adresse.kommune || "ukjent"}. Søk etter: ` +
     `1) tidligere løp, ritt og renn i samme område eller på samme trasé, og hendelser der (hjertestans, kollaps, heteslag, ulykker, deltakere som ble borte, ` +
@@ -147,8 +148,11 @@ export function datoTillegg(e: any): string {
   const l = e.lop;
   const hoy = punkt(l, "hoyeste")?.tekst || verdi(l, "hoyeste");
   const mal = punkt(l, "malsted")?.tekst || verdi(l, "malsted");
-  return ` Arrangementet er ${l.undertype_navn.toLowerCase()}, og deltakerne er ute i flere timer. Beskriv også typisk luftfuktighet, sol og vind, ` +
-    `siden de avgjør varmebelastningen (WBGT), og hvordan været kan være ulikt langs traseen${hoy ? `, særlig på høyeste punkt (${hoy})` : ""}` +
+  const varme = l.undertype === "ski"
+    ? "Beskriv også typisk vind, sikt, snøfokk og laveste temperatur, siden kulde og vind sammen avgjør faren for nedkjøling og frostskader, "
+    : "Beskriv også typisk luftfuktighet, sol og vind, siden de avgjør varmebelastningen (WBGT), ";
+  return ` Arrangementet er ${l.undertype_navn.toLowerCase()}, og deltakerne er ute i flere timer. ${varme}` +
+    `og hvordan været kan være ulikt langs traseen${hoy ? `, særlig på høyeste punkt (${hoy})` : ""}` +
     `${mal ? ` og ved målet (${mal})` : ""}. Ta med typisk vanntemperatur hvis det er svømming, og typisk kulde og vind hvis det er vinter.`;
 }
 // Terskler for vær (veiledende). Kilde: flaggsystemet til American College of Sports Medicine (ACSM) for løp i varme og kulde,
@@ -160,6 +164,16 @@ export const TERSKLER = "Fastsatte terskler for vær skal alltid være med, ente
   "gult 18–23 °C (økt risiko, deltakerne varsles), rødt 23–28 °C (utsatte deltakere bør bryte, alle senker tempoet), svart over 28 °C (løpet avlyses " +
   "eller gjøres frivillig), og hvitt under 10 °C (økt fare for nedkjøling). Nyere forskning tilsier at grensen for maraton kan ligge lavere enn 28 °C. " +
   "Skriv at verdiene er veiledende og fastsettes av arrangøren og medisinsk ansvarlig.";
+
+// Skirenn: kulde, vind og sikt i stedet for varme. FIS og Skiforbundet gjennomfører normalt ikke konkurranser når temperaturen
+// på det kaldeste stedet i løypa er under −20 °C, og vind gjør den effektive temperaturen lavere.
+export const TERSKLER_KULDE = "Fastsatte terskler for vær skal alltid være med, enten som egen hendelse eller som tiltak: målbare grenser og " +
+  "beslutningspunkter for når rennet endres, forkortes, utsettes eller avlyses, når beslutningen tas, og hvem som tar den (f.eks. rennleder sammen med " +
+  "medisinsk ansvarlig). Tersklene gjelder kulde, vind og sikt: temperatur målt på det kaldeste stedet i løypa, vindavkjøling (effektiv temperatur), " +
+  "vindstyrke på snaufjellet og sikt mellom merkene. Som veiledning gjennomføres konkurranser normalt ikke når temperaturen på det kaldeste stedet " +
+  "er under −20 °C (FIS og Skiforbundet), og grensen settes høyere ved sterk vind og for barn. Skriv at verdiene er veiledende og fastsettes av arrangøren " +
+  "og medisinsk ansvarlig. Varmeterskler og WBGT brukes ikke for skirenn.";
+export const tersklerFor = (undertypeId: string) => (undertypeId === "ski" ? TERSKLER_KULDE : TERSKLER);
 
 // Alle felter for en undertype: felles først, så de som hører til undertypen.
 export const alleFelter = (u: LopUndertype) => [...FELLES, ...u.felter];
@@ -179,7 +193,7 @@ export function lopKontekst(l: any): string[] {
   if (l.punkter?.length) linjer.push(`Punkter langs traseen: ${l.punkter.map((p: any) => `${p.navn}: ${p.tekst} (lat ${p.lat.toFixed(4)}, lon ${p.lon.toFixed(4)})`).join("; ")}`);
   linjer.push("", "Regler for denne typen arrangement:");
   linjer.push("- Hjertestans hos deltaker skal alltid være en egen uønsket hendelse.");
-  linjer.push(`- ${TERSKLER}`);
+  linjer.push(`- ${tersklerFor(u.id)}`);
   if (u.scenarier) linjer.push(`- Disse scenariene skal alltid vurderes som egne hendelser når de kan forekomme her: ${u.scenarier}.`);
   if (u.regler) linjer.push(`- ${u.regler}`);
   linjer.push(
@@ -191,6 +205,12 @@ export function lopKontekst(l: any): string[] {
     "- Barn som DELTAR i et løp (f.eks. barneløp): alle hendelser for dem, også barn som blir borte i løypa eller ved målgang, hører under «Deltakere og løype». " +
       "Kategorien «Barn og sårbare grupper» brukes bare for barn og sårbare i PUBLIKUM, f.eks. barn som kommer bort fra foreldrene langs løypa eller i trengselen ved start og mål. " +
       "Samme scenario skal ikke stå i begge kategoriene.",
+    "- Hver risiko skal stå i én kategori. Alt som rammer DELTAKERNE i løypa, hører under «Deltakere og løype»: også nedkjøling og frostskader, " +
+      "hjertestans, utmattelse, skader på grunn av føre eller snødekke, og kollisjon med scooter, løypemaskin eller følgekjøretøy. " +
+      "«Helse, rus og sanitet» brukes bare for publikum og mannskap, og for sanitetens egen kapasitet når den ikke gjelder en bestemt skade hos deltakere. " +
+      "«Personell og frivillige» brukes bare for skader og belastning hos mannskap og frivillige selv. «Vær og klima» brukes for selve været og naturfarene " +
+      "(uvær, snømangel, skred, flom), ikke for skadene de gir deltakerne. «Innganger, utganger og kø» og «Infrastruktur, strøm og samband» tar ikke med " +
+      "skader hos deltakere. Samme scenario skal aldri stå i to kategorier.",
     "- Bruk kategorien «Trafikk, adkomst og transport» for veistenging, kryssinger, kjøretøy inn i løypa, publikum som krysser løypa, " +
       "nødetatenes framkommelighet når veier er stengt, og transport av deltakere til og fra start.",
     "- Kategoriene «Utøvere og konkurranse» og «Supportere og rivalisering» brukes ikke.",

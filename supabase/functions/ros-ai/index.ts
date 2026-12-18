@@ -1657,7 +1657,7 @@ function kvalitetssjekk(result: any, event: any, tall: { fr: any; et: any }) {
   if (/legevakt\w*[^.]{0,40}akuttmottak|akuttmottak[^.]{0,40}legevakt/i.test(alleTekster)) funn.push("Legevakt og akuttmottak nevnes sammen. Sjekk at legevakt ikke er regnet som akuttmottak.");
   if (event?.arrtype === LOP_TYPE) {
     const alt = alleTekster + "\n" + hendelser.flatMap((h: any) => [...(h.risikoreduserende ?? []), ...(h.konsekvensreduserende ?? [])].map((t: any) => t.tiltak)).join("\n");
-    if (!/terskel|terskler|WBGT/i.test(alt)) funn.push("Analysen nevner ingen terskler for vær (f.eks. WBGT) for når løpet endres eller avlyses.");
+    if (!/terskel|terskler|WBGT/i.test(alt)) funn.push("Analysen nevner ingen terskler for vær (f.eks. WBGT, eller kulde og vind for skirenn) for når løpet endres eller avlyses.");
   }
   if (rettet) funn.push(`${rettet} tekstfelt fikk faste ordfeil rettet automatisk.`);
   return { ...ut, kvalitet: { funn, rettet, tidspunkt: new Date().toISOString() } };

@@ -8,6 +8,7 @@
     { id: "start", navn: "Start", type: "valg", valg: ["Fellesstart", "Puljer eller bølger", "Intervallstart", "Blandet"] },
     // Start, mål og trasé fylles inn under «Lokasjon» i steg 1 (lokasjon: true), så stedet bare skrives én gang.
     { id: "startsted", navn: "Startområde", type: "sted", lokasjon: true },
+    { id: "flere_start", navn: "Andre startsteder", type: "tekst", lokasjon: true },
     { id: "malsted", navn: "Målområde", type: "sted", lokasjon: true },
     { id: "trase", navn: "Hvor traseen går", type: "tekst", lokasjon: true },
     { id: "vei", navn: "Offentlig vei i traseen", type: "valg", valg: ["Ikke på offentlig vei", "Helt stengt for trafikk", "Delvis stengt", "Åpen for trafikk", "Blandet"] },
