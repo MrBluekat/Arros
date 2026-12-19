@@ -78,7 +78,7 @@
       $("kj-tabell").querySelector("tbody").innerHTML = liste.length ? liste.map((k) => {
         const [st, cls] = STATUS[k.status] || [k.status, ""];
         return `<tr><td class="n">${tidspunkt(tid(k))}</td><td>${esc(k.navn || "")} <span class="kunde-epost">· ${esc(k.epost || "Slettet konto")}${k.organisasjon ? " · " + esc(k.organisasjon) : ""}</span></td>
-          <td class="n">${k.antall ?? 1}</td><td class="n" title="${k.rabatt_ore ? "Rabatt " + kr(k.rabatt_ore) : ""}">${kr(k.total_ore)}${k.rabatt_ore ? ` <span class="kunde-epost">(−${kr(k.rabatt_ore)})</span>` : ""}${k.refundert_ore ? `<div class="refundert">Refundert ${kr(k.refundert_ore)}${k.analyser_trukket ? ` · ${k.analyser_trukket} analyse${k.analyser_trukket > 1 ? "r" : ""} trukket tilbake` : ""}</div>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
+          <td class="n">${k.produkt === "engelsk" ? `<span title="Tillegg: engelske sammendrag til én analyse">${10 * (k.antall ?? 1)} eng. sammendrag</span>` : k.antall ?? 1}</td><td class="n" title="${k.rabatt_ore ? "Rabatt " + kr(k.rabatt_ore) : ""}">${kr(k.total_ore)}${k.rabatt_ore ? ` <span class="kunde-epost">(−${kr(k.rabatt_ore)})</span>` : ""}${k.refundert_ore ? `<div class="refundert">Refundert ${kr(k.refundert_ore)}${k.analyser_trukket ? ` · ${k.analyser_trukket} ${k.produkt === "engelsk" ? "sammendrag" : "analyse" + (k.analyser_trukket > 1 ? "r" : "")} trukket tilbake` : ""}</div>` : ""}</td><td class="mono">${esc(k.rabattkode || "–")}</td>
           <td>${LEV[k.leverandor] || k.leverandor}</td><td><span class="badge ${cls}">${st}</span></td></tr>`;
       }).join("") : `<tr><td colspan="7" class="muted">${alleKjop.length ? "Ingen kjøp passer filteret." : "Ingen kjøp ennå."}</td></tr>`;
     }
@@ -112,22 +112,23 @@
       if (!liste.length) return melding("Ingen kjøp å eksportere med dette filteret.", "error");
       try {
         const X = await lastXlsx();
-        const hode = ["Tidspunkt (norsk tid)", "Kjøps-ID", "Kunde", "E-post", "Organisasjon", "Antall analyser", "Pris eks. mva", "Rabatt", "Netto eks. mva", "Mva", "Totalt inkl. mva", "Refundert", "Rabattkode", "Betalt med", "Status", "Betalingsreferanse"];
+        const hode = ["Tidspunkt (norsk tid)", "Kjøps-ID", "Kunde", "E-post", "Organisasjon", "Produkt", "Antall analyser", "Pris eks. mva", "Rabatt", "Netto eks. mva", "Mva", "Totalt inkl. mva", "Refundert", "Rabattkode", "Betalt med", "Status", "Betalingsreferanse"];
         const rader = liste.map((k) => {
           const netto = k.total_ore - k.mva_ore;
-          return [excelTid(tid(k)), k.id, k.navn || "", k.epost || "Slettet konto", k.organisasjon || "", k.antall ?? 1,
+          return [excelTid(tid(k)), k.id, k.navn || "", k.epost || "Slettet konto", k.organisasjon || "",
+            k.produkt === "engelsk" ? `${10 * (k.antall ?? 1)} engelske sammendrag` : "ROS-analyse", k.produkt === "engelsk" ? 0 : k.antall ?? 1,
             (netto + k.rabatt_ore) / 100, k.rabatt_ore / 100, netto / 100, k.mva_ore / 100, k.total_ore / 100, (k.refundert_ore || 0) / 100,
             k.rabattkode || "", LEV[k.leverandor] || k.leverandor, (STATUS[k.status] || [k.status])[0], k.betaling_ref || ""];
         });
         const betalt = liste.filter((k) => k.status === "betalt");
         const s = (f) => betalt.reduce((a, k) => a + f(k), 0) / 100;
-        const sumRad = ["Sum betalt", "", "", "", "", betalt.reduce((a, k) => a + (k.antall ?? 1), 0),
+        const sumRad = ["Sum betalt", "", "", "", "", "", betalt.reduce((a, k) => a + (k.produkt === "engelsk" ? 0 : k.antall ?? 1), 0),
           s((k) => k.total_ore - k.mva_ore + k.rabatt_ore), s((k) => k.rabatt_ore), s((k) => k.total_ore - k.mva_ore), s((k) => k.mva_ore), s((k) => k.total_ore), s((k) => k.refundert_ore || 0), "", "", "", ""];
         const ark = X.utils.aoa_to_sheet([hode, ...rader, [], sumRad]);
         const n = rader.length;
         for (let i = 1; i <= n; i++) { const c = ark[X.utils.encode_cell({ r: i, c: 0 })]; c.t = "n"; c.z = "dd.mm.yyyy hh:mm"; }
-        for (let i = 1; i <= n + 2; i++) for (let c = 6; c <= 11; c++) { const cel = ark[X.utils.encode_cell({ r: i, c })]; if (cel && cel.t === "n") cel.z = "#,##0.00"; }
-        ark["!cols"] = [18, 38, 22, 28, 22, 10, 13, 11, 14, 11, 15, 11, 14, 13, 11, 30].map((w) => ({ wch: w }));
+        for (let i = 1; i <= n + 2; i++) for (let c = 7; c <= 12; c++) { const cel = ark[X.utils.encode_cell({ r: i, c })]; if (cel && cel.t === "n") cel.z = "#,##0.00"; }
+        ark["!cols"] = [18, 38, 22, 28, 22, 24, 10, 13, 11, 14, 11, 15, 11, 14, 13, 11, 30].map((w) => ({ wch: w }));
         ark["!autofilter"] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: n, c: hode.length - 1 } }) };
         const bok = X.utils.book_new();
         X.utils.book_append_sheet(bok, ark, "Kjøp");

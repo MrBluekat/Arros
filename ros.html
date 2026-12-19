@@ -11,7 +11,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121912">
+<link rel="stylesheet" href="css/style.css?v=2026121913">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -80,6 +80,11 @@
         <label><input type="radio" name="en-type" value="avvikling" checked> <span><strong>Under avviklingen</strong></span></label>
         <label id="en-type-rigg"><input type="radio" name="en-type" value="rigg"> <span><strong>Opp- og nedrigg</strong><br><span class="small muted" id="en-rigg-tekst" hidden></span></span></label>
       </div>
+      <div class="en-kjop" id="en-kjop" hidden>
+        <div><strong>Alle sammendragene er brukt.</strong><br><span class="small muted">Kjøp 10 engelske sammendrag til for denne analysen for 59 kr inkl. mva. Du betaler med kort, og sammendragene er klare med en gang.</span></div>
+        <button type="button" class="btn primary" id="en-kjop-knapp">Kjøp 10 til – 59 kr</button>
+      </div>
+      <p class="notice success" id="en-melding" hidden></p>
       <div class="jobber" id="en-jobber" hidden><span class="spinner" aria-hidden="true"></span><div><div>Skriver engelsk sammendrag …</div><div class="sub">Dette tar vanligvis 15–40 sekunder.</div></div></div>
       <p class="error" id="en-feil" role="alert"></p>
       <div class="row" style="justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.6rem">
@@ -195,6 +200,6 @@
   <script src="js/ros-render.js?v=2026121907"></script>
   <script src="js/eksport-word.js?v=2026121907"></script>
   <script src="js/send-bekreft.js"></script>
-  <script src="js/sider/ros.js?v=2026121907"></script>
+  <script src="js/sider/ros.js?v=2026121908"></script>
 </body>
 </html>

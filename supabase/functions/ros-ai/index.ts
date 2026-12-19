@@ -1908,7 +1908,7 @@ async function oppdaterSvar(userId: string, body: any) {
 // To typer: «avvikling» (artister, management, gjester) og «rigg» (opp- og nedrigg, ofte utenlandsk riggcrew).
 // AI-en skriver bare teksten på engelsk. Utvalget (de fem med høyest restrisiko i fasene), risikotall og sanitetstall
 // regnes ut her og lagres sammen med teksten, så et lagret sammendrag ser likt ut når det hentes fram igjen.
-// Sammendragene ligger i result.engelske. Taket teller alle som er laget.
+// Sammendragene ligger i result.engelske. Taket (5 + kjøpte i engelsk_ekstra) teller alle som er laget.
 const MAKS_ENGELSK = 5;
 const RIGGFASER = ["Opprigg", "Nedrigg"];
 const HMS_KATEGORI = "HMS under opprigg, avvikling og nedrigg";
@@ -1946,7 +1946,8 @@ async function engelsk(userId: string, body: any) {
   expectStatus(row, "ferdig");
   const type = body.type === "rigg" ? "rigg" : "avvikling";
   const lagret = (row.result?.engelske ?? []) as any[];
-  if (lagret.length >= MAKS_ENGELSK) throw new HttpError(409, `Du har laget ${MAKS_ENGELSK} engelske sammendrag for denne analysen, som er maks. De du har laget, kan fortsatt lastes ned.`);
+  const maks = MAKS_ENGELSK + (row.engelsk_ekstra ?? 0);
+  if (lagret.length >= maks) throw new HttpError(409, `Du har brukt alle ${maks} engelske sammendrag for denne analysen. Du kan kjøpe 10 til, og de du har laget, kan fortsatt lastes ned.`);
 
   const alle = (row.result?.hendelser ?? []) as any[];
   const utvalg = alle.filter((h) => (type === "rigg" ? erRigg(h) : !erRigg(h)));
@@ -2015,7 +2016,7 @@ async function engelsk(userId: string, body: any) {
   const engelske = [...lagret, nytt];
   const { engelsk: _gammel, ...resten } = row.result ?? {};
   await save(row.id, { result: { ...resten, engelske }, usage: addUsage(row.usage, usage, "engelsk") });
-  return { engelske, maks: MAKS_ENGELSK };
+  return { engelske, maks };
 }
 
 // Admin: kvalitetsfunn i de siste analysene.

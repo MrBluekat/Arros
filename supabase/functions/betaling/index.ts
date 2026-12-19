@@ -3,6 +3,7 @@
 //   pris            -> gjeldende pris (alle innloggede)
 //   sjekk_kode      -> pris med rabattkode
 //   kjop            -> gratis: gir analyse med en gang. Ellers: lager Stripe Checkout og returnerer url
+//   kjop_engelsk    -> tillegg: 10 engelske sammendrag til én analyse (fast pris, ingen rabattkoder)
 //   status          -> status for et kjøp (etter retur fra Stripe)
 //   admin_*         -> bare for admin: oversikt, pris, nye og endrede koder, aktiv/inaktiv, slett ubrukt kode
 // Hemmeligheter (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY
@@ -37,6 +38,9 @@ async function innstillinger() {
 }
 
 const MAKS_ANTALL = 50;
+// Tillegg: 10 engelske sammendrag til én analyse, fast pris inkl. mva.
+const ENGELSK_TOTAL_ORE = 5900;
+const ENGELSK_ANTALL = 10;
 const antallFra = (v: unknown) => Math.min(MAKS_ANTALL, Math.max(1, int(v) || 1));
 
 // Pris for antall analyser. Prosent gjelder hele kjøpet, kronebeløp trekkes én gang, og gratis gir én analyse gratis.
@@ -164,10 +168,46 @@ async function handle(req: Request, user: any, b: any) {
       return { url: s.url, kjop_id: kjop.id };
     }
 
+    case "kjop_engelsk": {
+      const analyseId = str(b.analyse_id, 60);
+      const { data: a } = await admin.from("ros_analyses").select("id, title, status, eksempel").eq("id", analyseId).eq("user_id", user.id).maybeSingle();
+      if (!a || a.eksempel) throw new HttpError(404, "Fant ikke analysen.");
+      if (a.status !== "ferdig") throw new HttpError(409, "Analysen må være ferdig før du kan kjøpe engelske sammendrag.");
+      const mva = Math.round(ENGELSK_TOTAL_ORE * inn.mva_prosent / (100 + inn.mva_prosent));
+      const netto = ENGELSK_TOTAL_ORE - mva;
+      const { data: kjop, error } = await admin.from("kjop").insert({
+        user_id: user.id, epost: user.email, navn: prof?.full_name ?? null, organisasjon: prof?.organization ?? null,
+        antall: 1, pris_ore_eks_mva: netto, rabatt_ore: 0, mva_ore: mva, total_ore: ENGELSK_TOTAL_ORE,
+        leverandor: "stripe", produkt: "engelsk", analyse_id: a.id,
+      }).select("id").single();
+      if (error) { console.error(error); throw new HttpError(500, "Kunne ikke registrere kjøpet."); }
+      const origin = req.headers.get("origin") ?? "";
+      const base = ALLOWED_ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : ALLOWED_ORIGINS[0];
+      const tilbake = `${base}/ros.html?id=${encodeURIComponent(a.id)}`;
+      const s = await stripe("checkout/sessions", {
+        mode: "payment",
+        locale: "nb",
+        customer_email: user.email,
+        client_reference_id: kjop.id,
+        "metadata[kjop_id]": kjop.id,
+        "payment_intent_data[metadata][kjop_id]": kjop.id,
+        "line_items[0][quantity]": "1",
+        "line_items[0][price_data][currency]": "nok",
+        "line_items[0][price_data][unit_amount]": String(ENGELSK_TOTAL_ORE),
+        "line_items[0][price_data][product_data][name]": `${ENGELSK_ANTALL} engelske sammendrag – Arros`,
+        "line_items[0][price_data][product_data][description]": `${ENGELSK_ANTALL} ekstra engelske sammendrag til analysen «${str(a.title, 120)}». ` +
+          `${(netto / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2 })} kr + ${inn.mva_prosent} % mva`,
+        success_url: `${tilbake}&betalt=${kjop.id}`,
+        cancel_url: `${tilbake}&avbrutt=${kjop.id}`,
+      });
+      await admin.from("kjop").update({ ekstern_id: s.id }).eq("id", kjop.id);
+      return { url: s.url, kjop_id: kjop.id };
+    }
+
     case "status": {
-      const { data } = await admin.from("kjop").select("status, antall").eq("id", str(b.kjop_id, 60)).eq("user_id", user.id).maybeSingle();
+      const { data } = await admin.from("kjop").select("status, antall, produkt, analyse_id").eq("id", str(b.kjop_id, 60)).eq("user_id", user.id).maybeSingle();
       const { data: p2 } = await admin.from("profiles").select("ros_credits").eq("id", user.id).maybeSingle();
-      return { status: data?.status ?? "ukjent", antall: data?.antall ?? 1, ros_credits: p2?.ros_credits ?? 0 };
+      return { status: data?.status ?? "ukjent", antall: data?.antall ?? 1, produkt: data?.produkt ?? "analyse", ros_credits: p2?.ros_credits ?? 0 };
     }
   }
 
@@ -179,7 +219,7 @@ async function handle(req: Request, user: any, b: any) {
     case "admin_oversikt": {
       const [{ data: koder }, { data: kjop }] = await Promise.all([
         admin.from("rabattkoder").select("*").order("created_at", { ascending: false }),
-        admin.from("kjop").select("id, created_at, betalt_at, epost, navn, organisasjon, antall, pris_ore_eks_mva, total_ore, mva_ore, rabatt_ore, rabattkode, leverandor, status, betaling_ref, refundert_ore, refundert_at, analyser_trukket")
+        admin.from("kjop").select("id, created_at, betalt_at, epost, navn, organisasjon, antall, produkt, pris_ore_eks_mva, total_ore, mva_ore, rabatt_ore, rabattkode, leverandor, status, betaling_ref, refundert_ore, refundert_at, analyser_trukket")
           .order("created_at", { ascending: false }).limit(5000),
       ]);
       return { innstillinger: inn, koder: koder ?? [], kjop: kjop ?? [], stripe: !!STRIPE_KEY };

@@ -575,22 +575,69 @@
             `<span class="row" style="gap:0.4rem"><button type="button" class="btn ghost" data-en-pdf="${esc(x.id)}">PDF</button>` +
             `<button type="button" class="btn ghost" data-en-word="${esc(x.id)}">Word</button></span></div>`;
         }).join("") : '<p class="small muted" style="margin:0">Du har ikke laget noen engelske sammendrag for denne analysen ennå.</p>';
-        const brukt = engelske().length, igjen = MAKS_ENGELSK - brukt;
-        $("en-teller").textContent = `${brukt} av ${MAKS_ENGELSK} sammendrag brukt`;
+        const maks = MAKS_ENGELSK + (row.engelsk_ekstra || 0);
+        const brukt = engelske().length, igjen = maks - brukt;
+        $("en-teller").textContent = `${brukt} av ${maks} sammendrag brukt`;
         $("en-ok").disabled = igjen <= 0;
-        if (igjen <= 0) $("en-feil").textContent = `Du har laget ${MAKS_ENGELSK} sammendrag for denne analysen, som er maks. De over kan fortsatt lastes ned.`;
+        $("en-kjop").hidden = igjen > 0;
         const harRigg = (row.result?.hendelser || []).some(erRigg);
         const r = document.querySelector('input[name="en-type"][value="rigg"]');
         r.disabled = !harRigg; $("en-type-rigg").classList.toggle("deaktivert", !harRigg);
         $("en-rigg-tekst").textContent = "Analysen har ingen hendelser i opp- eller nedrigg."; $("en-rigg-tekst").hidden = harRigg;
         if (!harRigg && r.checked) document.querySelector('input[name="en-type"][value="avvikling"]').checked = true;
       }
-      function apneEngelsk() {
+      function apneEngelsk(melding) {
         $("en-feil").textContent = ""; $("en-jobber").hidden = true;
+        $("en-melding").hidden = !melding; $("en-melding").textContent = melding || "";
         visEngelske();
         $("engelsk").showModal();
       }
       $("en-avbryt").addEventListener("click", () => $("engelsk").close());
+
+      // Tilleggskjøp: 10 engelske sammendrag til (59 kr inkl. mva) via Stripe. Betalingen registreres av stripe-webhook.
+      async function betaling(body) {
+        const { data: { session } } = await sb.auth.getSession();
+        const res = await fetch(ARROS_CONFIG.supabaseUrl + "/functions/v1/betaling", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: ARROS_CONFIG.supabaseKey, Authorization: "Bearer " + session.access_token },
+          body: JSON.stringify(body),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || "Noe gikk galt. Prøv igjen.");
+        return j;
+      }
+      $("en-kjop-knapp").addEventListener("click", async () => {
+        const knapp = $("en-kjop-knapp"); knapp.disabled = true; $("en-feil").textContent = "";
+        try {
+          const r = await betaling({ action: "kjop_engelsk", analyse_id: row.id });
+          location.href = r.url;
+        } catch (e) { $("en-feil").textContent = e.message; knapp.disabled = false; }
+      });
+      // Tilbake fra Stripe: vent på at betalingen er registrert, hent nytt tak og åpne vinduet.
+      async function etterKjopEngelsk() {
+        const q = new URLSearchParams(location.search);
+        const betalt = q.get("betalt"), avbrutt = q.get("avbrutt");
+        if (!betalt && !avbrutt) return;
+        history.replaceState(null, "", "ros.html?id=" + encodeURIComponent(row.id));
+        if (avbrutt) return apneEngelsk("Kjøpet ble avbrutt. Du er ikke belastet.");
+        apneEngelsk("Bekrefter betalingen …");
+        for (let i = 0; i < 12; i++) {
+          try {
+            const r = await betaling({ action: "status", kjop_id: betalt });
+            if (r.status === "betalt") {
+              const { data } = await sb.from("ros_analyses").select("engelsk_ekstra").eq("id", row.id).maybeSingle();
+              row.engelsk_ekstra = data?.engelsk_ekstra ?? row.engelsk_ekstra;
+              await visEngelske();
+              $("en-melding").textContent = "Takk! Betalingen er mottatt, og du har fått 10 nye engelske sammendrag til denne analysen.";
+              return;
+            }
+          } catch { /* prøv igjen */ }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+        $("en-melding").hidden = true;
+        $("en-feil").textContent = "Betalingen er ikke bekreftet ennå. Last siden på nytt om litt, og ta kontakt hvis sammendragene ikke dukker opp.";
+      }
+      if (row && row.status === "ferdig" && user && row.user_id === user.id) etterKjopEngelsk();
       const filnavnEn = (x, ext) => `${x.type === "rigg" ? "Rigging safety summary" : "Event safety summary"} ${String(row.title || "event").replace(/[^\p{L}\p{N} _.-]+/gu, "").trim()}.${ext}`;
       $("en-ok").addEventListener("click", async () => {
         const type = document.querySelector('input[name="en-type"]:checked').value;
