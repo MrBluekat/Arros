@@ -170,6 +170,8 @@
       document.querySelectorAll("[data-kjop]").forEach((b) => (b.hidden = p?.role === "admin" || (p?.ros_credits ?? 0) < 1));
       const n = p?.role === "admin" ? "Ubegrenset (admin)" : String(p?.ros_credits ?? 0);
       $("acc-credits").textContent = n;
+      // Kjøpte engelske sammendrag ligger i en pott på kontoen og kan brukes på alle analysene.
+      $("acc-engelsk").textContent = String(p?.engelsk_kreditt ?? 0);
       const c = p?.role === "admin" ? 0 : (p?.ros_credits ?? 0);
       $("til-gode").hidden = c < 1;
       $("til-gode").textContent = c === 1 ? "Du har 1 analyse til gode" : `Du har ${c} analyser til gode`;
