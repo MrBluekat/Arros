@@ -171,7 +171,10 @@
       const n = p?.role === "admin" ? "Ubegrenset (admin)" : String(p?.ros_credits ?? 0);
       $("acc-credits").textContent = n;
       // Kjøpte engelske sammendrag ligger i en pott på kontoen og kan brukes på alle analysene.
-      $("acc-engelsk").textContent = String(p?.engelsk_kreditt ?? 0);
+      // Vises bare når kunden har kjøpte sammendrag til gode.
+      const en = p?.engelsk_kreditt ?? 0;
+      $("acc-engelsk").textContent = String(en);
+      $("acc-engelsk-dt").hidden = $("acc-engelsk-dd").hidden = en < 1;
       const c = p?.role === "admin" ? 0 : (p?.ros_credits ?? 0);
       $("til-gode").hidden = c < 1;
       $("til-gode").textContent = c === 1 ? "Du har 1 analyse til gode" : `Du har ${c} analyser til gode`;
