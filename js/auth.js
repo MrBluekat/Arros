@@ -16,7 +16,7 @@
     over_request_rate_limit: "For mange forsøk. Vent litt og prøv igjen.",
     email_address_invalid: "E-postadressen ser ikke gyldig ut.",
     validation_failed: "Sjekk at feltene er riktig fylt ut.",
-    provider_disabled: "Innlogging med Google er ikke slått på ennå.",
+    provider_disabled: "Denne innloggingsmåten er ikke slått på ennå. Bruk e-post og passord.",
     same_password: "Det nye passordet må være forskjellig fra det gamle.",
   };
 

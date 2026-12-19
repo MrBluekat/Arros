@@ -15,6 +15,7 @@
       $("form-login").classList.toggle("hidden", reg);
       $("form-register").classList.toggle("hidden", !reg);
       $("google-label").textContent = reg ? "Registrer med Google" : "Fortsett med Google";
+      $("vipps-label").textContent = reg ? "Registrer med Vipps" : "Fortsett med Vipps";
       history.replaceState(null, "", reg ? "#registrer" : location.pathname);
     }
     $("tab-login").onclick = () => tab("login");
@@ -39,6 +40,18 @@
       });
       if (error) notice(Auth.message(error), "error");
     };
+
+    // ---------- Vipps (vises bare når vippsLogin er slått på i js/config.js) ----------
+    if (window.ARROS_CONFIG?.vippsLogin) {
+      $("vipps-btn").hidden = false;
+      $("vipps-btn").onclick = async () => {
+        const { error } = await sb.auth.signInWithOAuth({
+          provider: "custom:vipps",
+          options: { redirectTo: Auth.url("panel.html"), scopes: "openid name email" },
+        });
+        if (error) notice(Auth.message(error), "error");
+      };
+    }
 
     // ---------- Logg inn ----------
     $("form-login").addEventListener("submit", async (e) => {
@@ -167,7 +180,7 @@
       } else if (urlError) {
         const e = urlError.replace(/\+/g, " ");
         notice(/exchange external code/i.test(e)
-          ? "Innlogging med Google feilet på serveren (" + e + "). Prøv igjen, eller bruk e-post og passord."
+          ? "Innloggingen feilet på serveren (" + e + "). Prøv igjen, eller bruk e-post og passord."
           : "Innloggingen fungerte ikke: " + e, "error");
         history.replaceState(null, "", location.pathname);
       }

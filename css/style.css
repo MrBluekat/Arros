@@ -313,6 +313,10 @@ footer.site-footer .container { display: flex; justify-content: space-between; f
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .google-btn { width: 100%; background: var(--panel); font-weight: 600; }
 .google-btn svg { width: 18px; height: 18px; }
+/* Vipps-oransje etter Vipps MobilePay sin profil. Vises bare når vippsLogin er slått på. */
+.vipps-btn { width: 100%; margin-top: 0.5rem; background: #ff5b24; border-color: #ff5b24; color: #fff; font-weight: 700; }
+.vipps-btn:hover { background: #e94e1a; border-color: #e94e1a; color: #fff; }
+.vipps-btn[hidden] { display: none; }
 .notice {
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);

@@ -31,7 +31,7 @@
       $("acc-email").textContent = user.email;
       $("acc-org").textContent = p?.organization || "–";
       const provider = user.app_metadata?.provider;
-      $("acc-provider").textContent = provider === "google" ? "Google" : "E-post og passord";
+      $("acc-provider").textContent = provider === "google" ? "Google" : /vipps/i.test(provider || "") ? "Vipps" : "E-post og passord";
       // Endre passord bare for kontoer med e-post og passord (ikke Google).
       $("pw-btn").hidden = !(user.identities || [{ provider }]).some((i) => i.provider === "email");
       visKreditt(p);
