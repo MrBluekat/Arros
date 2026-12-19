@@ -162,8 +162,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
-  <script src="js/ros-render.js?v=2026121806"></script>
-  <script src="js/eksport-word.js?v=2026121806"></script>
+  <script src="js/ros-render.js?v=2026121901"></script>
+  <script src="js/eksport-word.js?v=2026121901"></script>
   <script src="js/send-bekreft.js"></script>
   <script>
     (async () => {
@@ -326,14 +326,14 @@
             ${felt2("sted", "Sted *", "", 'maxlength="200"')}${felt2("omrade", "Område på stedet", "", 'maxlength="200"')}${felt2("kommune", "Kommune", "", 'maxlength="100"')}
             ${felt2("publikum", "Publikum (maks samtidig) *", "", 'type="number" min="1"')}
             <div class="field"><label for="ta-miljo">Miljø</label><select id="ta-miljo">${[...new Set(["Innendørs", "Utendørs", "Under tak / midlertidig konstruksjon", ...(e.arrtype === "Byfest, messe og marked" ? ["Innendørs og utendørs", "Innendørs og under tak / midlertidig konstruksjon", "Utendørs og under tak / midlertidig konstruksjon", "Innendørs, utendørs og under tak / midlertidig konstruksjon"] : []), e.miljo].filter(Boolean))].map((m) => `<option>${m}</option>`).join("")}</select></div>
-            ${felt2("malgruppe", "Målgruppe", "", 'maxlength="200"')}${felt2("alkohol", "Alkoholservering", "", 'maxlength="60"')}${felt2("befaring", "Befaring", "", 'maxlength="60"')}
+            ${felt2("malgruppe", "Målgruppe", "", 'maxlength="200"')}${felt2("aldersgrense", "Aldersgrense", "", 'maxlength="60"')}${felt2("alkohol", "Alkoholservering", "", 'maxlength="60"')}${felt2("befaring", "Befaring", "", 'maxlength="60"')}
           </div>`;
           const sett = (id, v) => { const el = $t("ta-" + id); if (el) el.value = v ?? ""; };
           sett("navn", e.navn); sett("selskap", e.ansvarlig_selskap); sett("person", e.ansvarlig_person);
           sett("artister", (e.artister || []).join(", ")); sett("type", e.annen_type);
           sett("fra", e.dato_fra); sett("til", e.dato_til); sett("tid", e.tidspunkt);
           sett("sted", e.adresse?.tekst); sett("omrade", e.omrade); sett("kommune", e.adresse?.kommune); sett("publikum", e.publikum);
-          sett("miljo", e.miljo); sett("malgruppe", e.malgruppe); sett("alkohol", e.alkohol); sett("befaring", e.befaring);
+          sett("miljo", e.miljo); sett("malgruppe", e.malgruppe); sett("aldersgrense", e.aldersgrense); sett("alkohol", e.alkohol); sett("befaring", e.befaring);
         } else {
           $t("t-tittel").textContent = "Rediger " + LISTE_TITTEL[felt].toLowerCase();
           $t("t-hjelp").textContent = felt === "neste_steg" ? "Neste steg kommer ikke med i eksporten." : "Ett punkt per linje.";
@@ -364,7 +364,7 @@
           const g = (id) => $t("ta-" + id)?.value.trim() ?? "";
           verdi = { navn: g("navn"), ansvarlig_selskap: g("selskap"), ansvarlig_person: g("person"), dato_fra: g("fra"), dato_til: g("til") || g("fra"),
             tidspunkt: g("tid"), sted: g("sted"), omrade: g("omrade"), kommune: g("kommune"), publikum: Number(g("publikum")), miljo: g("miljo"),
-            malgruppe: g("malgruppe"), alkohol: g("alkohol"), befaring: g("befaring") };
+            malgruppe: g("malgruppe"), aldersgrense: g("aldersgrense"), alkohol: g("alkohol"), befaring: g("befaring") };
           if (row.event.arrtype === "Musikkarrangement") verdi.artister = g("artister").split(",").map((x) => x.trim()).filter(Boolean);
           else if (![ "Idrettsarrangement", "Løp, ritt og renn", "Byfest, messe og marked" ].includes(row.event.arrtype)) verdi.annen_type = g("type");
           if (!verdi.navn) return ($t("t-feil").textContent = "Arrangementet må ha et navn.");

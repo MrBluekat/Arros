@@ -511,6 +511,7 @@ function cleanDetaljer(d: any) {
     publikum: Math.max(0, Math.round(num(d.publikum))),
     malgruppe: str(d.malgruppe, 200),
     alkohol: str(d.alkohol, 60),
+    aldersgrense: str(d.aldersgrense, 60),
     elementer: Array.isArray(d.elementer) ? d.elementer.map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 50) : [],
     befaring: str(d.befaring, 60),
     erfaring: str(d.erfaring, 60),
@@ -542,6 +543,7 @@ function eventContext(row: any) {
     e.tidspunkt && `Tidspunkt / åpningstider: ${e.tidspunkt}`,
     e.publikum && `Forventet publikum totalt (maks samtidig, alle grupper): ${e.publikum}`,
     e.malgruppe && `Målgruppe / alder: ${e.malgruppe}`,
+    e.aldersgrense && `Aldersgrense: ${e.aldersgrense}`,
     e.alkohol && `Alkoholservering: ${e.alkohol}${/^Ingen/i.test(e.alkohol) ? " (valget gjelder skjenking; arrangøren har ikke sagt noe om publikum som tar med egen alkohol)" : ""}`,
     e.elementer?.length && `Elementer på arrangementet: ${e.elementer.join(", ")}`,
     e.befaring && `Befaring av stedet: ${e.befaring}`,
@@ -851,7 +853,7 @@ async function detaljer(userId: string, body: any) {
       prompt: "Still 5–8 oppfølgingsspørsmål som du trenger svar på for å lage en god ROS-analyse for dette arrangementet. " +
         "Bruk researchen (artister, stedet, datoen og samtidige hendelser) til å stille målrettede spørsmål. Prioriter det viktigste.\n" +
         "REGLER:\n- Ikke spør om noe arrangøren allerede har oppgitt over: type, artister, sted, innendørs/utendørs, dato, " +
-        "publikumstall, målgruppe, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
+        "publikumstall, målgruppe, aldersgrense, alkohol/skjenking, befaring, om det er gjennomført før, elementene som er krysset av, " +
         "sikkerhetsorganisasjon eller beskrivelsen. For idrettsarrangement gjelder det også undertype, idrett, antall utøvere, nivå, " +
         "program og de ekstra feltene under «Mal for idrettsarrangement». For løp, ritt og renn gjelder det også undertype, antall deltakere, nivå, " +
         "program og feltene under «Mal for løp, ritt og renn». For byfest, messe og marked gjelder det også undertype, antall boder eller stands, inngang, " +
@@ -1605,7 +1607,7 @@ async function redigerTekst(userId: string, body: any) {
     const e = { ...row.event };
     const inn = v ?? {};
     const tekstfelt: [string, number][] = [["navn", 150], ["ansvarlig_selskap", 150], ["ansvarlig_person", 150], ["annen_type", 150], ["omrade", 200],
-      ["malgruppe", 200], ["alkohol", 60], ["befaring", 60], ["tidspunkt", 120]];
+      ["malgruppe", 200], ["aldersgrense", 60], ["alkohol", 60], ["befaring", 60], ["tidspunkt", 120]];
     for (const [k, max] of tekstfelt) if (k in inn) e[k] = str(inn[k], max);
     if (!e.navn) throw new HttpError(400, "Arrangementet må ha et navn.");
     if ("miljo" in inn) { if (!MILJO.includes(inn.miljo) && !(e.arrtype === BMM_TYPE && MILJO_GYLDIG.has(inn.miljo))) throw new HttpError(400, "Ugyldig valg for innendørs/utendørs."); e.miljo = inn.miljo; }

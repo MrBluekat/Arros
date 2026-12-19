@@ -46,7 +46,7 @@ export const UNDERTYPER: BmmUndertype[] = [
     ],
     research: "Søk etter lokalet eller hallen (godkjent antall personer, rømningsveier, tidligere hendelser) og tidligere utgaver av messen: " +
       "brann, evakuering, skader under opprigg og nedrigg, trengsel og tyveri.",
-    scenarier: "brann i stand, dekorasjon eller elektrisk utstyr; rømning fra full hall der gangene mellom standene er smale; trengsel i gangene og ved populære stands; " +
+    scenarier: "brann i stand, dekorasjon eller elektrisk utstyr; gasslekkasje eller CO-forgiftning når det brukes gass i hallen; rømning fra full hall der gangene mellom standene er smale; trengsel i gangene og ved populære stands; " +
       "ulykker under opprigg og nedrigg når mange utstillere, trucker og lifter jobber samtidig; fallende gjenstander fra stands og rigg; overbelastede strømkurser; " +
       "skader fra eksponater, maskiner eller demonstrasjoner; tyveri fra stands; hjertestans hos publikum eller utstiller",
     faktorA: "Klassisk musikk (klassisk) ved rolig publikum som går rundt. Faktor B: Innendørs (innendors), eller Midlertidig bygning utendørs (midl_bygning) i telt",
@@ -65,7 +65,7 @@ export const UNDERTYPER: BmmUndertype[] = [
     research: "Søk etter tidligere utgaver av markedet og lignende markeder i byen: brann i boder, gasslekkasjer, fall på glatt føre, boder som blåste over, " +
       "matforgiftning, lommetyveri og trengsel.",
     scenarier: "brann eller eksplosjon i gass i matbod; brann som sprer seg fra én bod til nabobodene; fall på glatt underlag; bod eller telt som blåser over; " +
-      "matforgiftning; kjøretøy som kjører inn i markedsområdet; trengsel i smale passasjer mellom bodene; elektriske ulykker og strømbrudd; " +
+      "gasslekkasje eller CO-forgiftning når matboder med gass står innendørs; matforgiftning; kjøretøy som kjører inn i markedsområdet; trengsel i smale passasjer mellom bodene; elektriske ulykker og strømbrudd; " +
       "barn som kommer bort; lommetyveri",
     faktorA: "Klassisk musikk (klassisk) ved spredt og rolig publikum, eller Musikkfestival (festival) når det går over flere dager med scener. " +
       "Faktor B: Gatearrangement (gate) i gater og på torg, ellers Utendørs for øvrig (ute_ovrig)",

@@ -161,6 +161,17 @@
               </select>
             </div>
             <div class="field">
+              <label for="f-alder">Aldersgrense</label>
+              <select id="f-alder"><option value="">Velg …</option>
+                <option>Ingen aldersgrense</option>
+                <option>13 år</option>
+                <option>16 år</option>
+                <option>18 år</option>
+                <option>20 år</option>
+                <option>Annen aldersgrense (skriv i beskrivelsen)</option>
+              </select>
+            </div>
+            <div class="field">
               <label for="f-bef">Er stedet befart med tanke på sikkerhet?</label>
               <select id="f-bef"><option value="">Velg …</option>
                 <option value="Ja, sikkerhetsbefaring gjennomført">Ja, sikkerhetsbefaring er gjennomført</option>
@@ -625,7 +636,7 @@
       e.preventDefault();
       const err = $("err-2"); err.textContent = "";
       const d = {
-        publikum: Number($("f-pub").value), malgruppe: $("f-mal").value.trim(), alkohol: $("f-alk").value,
+        publikum: Number($("f-pub").value), malgruppe: $("f-mal").value.trim(), alkohol: $("f-alk").value, aldersgrense: $("f-alder").value,
         befaring: $("f-bef").value, erfaring: $("f-erf").value,
         elementer: Elementer.valgte($("f-elementer")),
         organisasjon: $("f-org").value.trim(), beskrivelse: $("f-besk").value.trim(),

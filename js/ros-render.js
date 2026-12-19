@@ -33,6 +33,19 @@
     return c;
   }
 
+  // Tall i sammendraget (skrevet av AI-en da analysen ble laget) som ikke lenger stemmer med hendelsene,
+  // f.eks. etter at kunden har endret S og K, slettet eller lagt til hendelser. Samme sjekk som i kvalitetssjekken på serveren.
+  const TALLORD = { ingen: 0, null: 0, én: 1, en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9, ti: 10 };
+  function sammendragAvvik(tekst, hs, before, after) {
+    if (!tekst || !hs.length) return false;
+    const tall = (x) => (/^\d+$/.test(x) ? Number(x) : TALLORD[x.toLowerCase()]);
+    const soner = new Set([before.rød, before.gul, before.grønn, after.rød, after.gul, after.grønn]);
+    const reSone = /\b(\d+|ingen|null|én|ett|to|tre|fire|fem|seks|sju|syv|åtte|ni|ti)\s+(?:hendelser?\s+)?(?:er\s+|ligger\s+)?(?:i\s+)?(rød|røde|gul|gule|grønn|grønne)\b/gi;
+    for (const m of tekst.matchAll(reSone)) { const n = tall(m[1]); if (n !== undefined && !soner.has(n)) return true; }
+    for (const m of tekst.matchAll(/\b(\d+)\s+(?:uønskede\s+)?hendelser\b/gi)) { const n = Number(m[1]); if (n !== hs.length && !soner.has(n)) return true; }
+    return false;
+  }
+
   function byCategory(hs) {
     const groups = new Map();
     hs.forEach((h) => { if (!groups.has(h.kategori)) groups.set(h.kategori, []); groups.get(h.kategori).push(h); });
@@ -185,6 +198,7 @@
         <div class="panel fact"><span class="small">Publikum (maks samtidig)</span><strong>${Number(e.publikum || 0).toLocaleString("nb-NO")}</strong></div>
         <div class="panel fact"><span class="small">Miljø</span><strong>${esc(e.miljo)}</strong></div>
         ${e.malgruppe ? `<div class="panel fact"><span class="small">Målgruppe</span><strong>${esc(e.malgruppe)}</strong></div>` : ""}
+        ${e.aldersgrense ? `<div class="panel fact"><span class="small">Aldersgrense</span><strong>${esc(e.aldersgrense)}</strong></div>` : ""}
         ${e.alkohol ? `<div class="panel fact"><span class="small">Alkoholservering</span><strong>${esc(e.alkohol)}</strong></div>` : ""}
         ${e.befaring ? `<div class="panel fact"><span class="small">Befaring</span><strong>${esc(e.befaring)}</strong></div>` : ""}
       </div>
@@ -199,6 +213,7 @@
     <section>
       <h2 class="h2-med-knapp"><span><span class="mono">${nr()}</span>Sammendrag</span>${redKnapp(opts, "sammendrag")}</h2>
       <div class="panel"><div class="panel-body">
+        ${opts.editable && sammendragAvvik(r.sammendrag, hs, before, after) ? `<div class="notice no-print sammendrag-avvik">Tallene i sammendraget stemmer ikke lenger med hendelsene. Nå er det ${hs.length} hendelser: ${before.rød} røde, ${before.gul} gule og ${before.grønn} grønne uten tiltak, og ${after.rød} røde, ${after.gul} gule og ${after.grønn} grønne etter tiltak. Sjekk teksten og forslaget til akseptert risikonivå, og rediger dem om nødvendig.</div>` : ""}
         <p>${esc(r.sammendrag)}</p>
         <div class="stat-row">
           <div class="panel stat"><span class="small">Uønskede hendelser</span><div class="num">${hs.length}</div></div>
