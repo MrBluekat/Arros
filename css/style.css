@@ -891,7 +891,9 @@ dialog.sted-dialog .panel-body { max-height: calc(100vh - 4rem); overflow: auto;
   .en-tabell th { text-align: left; font-size: 8pt; background: #f1f1f1; }
   .en-tabell th, .en-tabell td { border: 1px solid #ccc; padding: 0.9mm 1.5mm; vertical-align: top; }
   .en-tabell tr { break-inside: avoid; }
-  .en-tall { white-space: nowrap; text-align: center; width: 13mm; }
+  .en-tall { white-space: nowrap; text-align: center; width: 17mm; }
+  .en-tabell th:nth-child(3), .en-tabell th:nth-child(4) { text-align: center; white-space: normal; }
+  .en-forklaring { font-size: 7.5pt; color: #444; margin: 0.8mm 0 0 !important; }
   .en-risk { display: inline-block; min-width: 6mm; padding: 0.2mm 1mm; border-radius: 2mm; font-weight: 700; text-align: center; }
   .en-risk.z-grønn { background: #CFEEDD; } .en-risk.z-gul { background: #FBE7BF; } .en-risk.z-rød { background: #F6C9CA; }
   .en-sk { display: block; font-size: 7pt; color: #555; margin-top: 0.3mm; }

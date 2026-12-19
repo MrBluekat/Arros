@@ -415,6 +415,7 @@
       generert: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
     };
   }
+  const ENGELSK_SKALA = "Risk score = likelihood (L) × consequence (C), each rated from 1 (lowest) to 5 (highest). Green 1–4: low · yellow 5–11: medium · red 12–25: high.";
   const engelskOmfang = (o) => `${o.antall} hazards assessed across ${o.kategorier === 1 ? "1 category" : o.kategorier + " categories"}, ` +
     "using the method of the Norwegian Directorate for Civil Protection (DSB) guide for safety at major events. " +
     `Before measures: ${o.for.rod} red, ${o.for.gul} yellow and ${o.for.gronn} green. After measures: ${o.etter.rod} red, ${o.etter.gul} yellow and ${o.etter.gronn} green. ` +
@@ -437,10 +438,11 @@
       <p>${engelskOmfang(d.omfang)}</p>
       <h2>Key residual risks and how they are managed</h2>
       <table class="en-tabell">
-        <thead><tr><th>#</th><th>Event and key measures</th><th>Before</th><th>After</th></tr></thead>
+        <thead><tr><th>#</th><th>Event and key measures</th><th>Risk before measures</th><th>Risk after measures</th></tr></thead>
         <tbody>${d.topp.map((x) => `<tr><td>${x.nr}</td><td><strong>${esc(x.title)}</strong><br>${esc(x.explanation)}</td>
           <td class="en-tall">${pill(x.h.s, x.h.k)}</td><td class="en-tall">${pill(x.h.s_etter, x.h.k_etter)}</td></tr>`).join("")}</tbody>
       </table>
+      <p class="en-forklaring">${ENGELSK_SKALA}</p>
       ${d.sanitet ? `<h2>Medical cover</h2>
       <div class="en-san">
         <table class="en-tabell en-santab"><thead><tr><th></th><th>Recommended¹</th>${d.sanitet.planlagt ? "<th>Planned</th>" : ""}${d.deltakere ? "<th>Participants²</th>" : ""}</tr></thead>
@@ -450,11 +452,10 @@
       ${t.security_organisation ? `<h2>Security organisation</h2><p>${esc(t.security_organisation)}</p>` : ""}
       <footer class="en-fot">
         Summary of the Norwegian risk and vulnerability analysis (ROS), prepared ${esc(d.generert)} with Arros. The full Norwegian analysis is the governing document.
-        Risk = likelihood (L, 1–5) × consequence (C, 1–5): green 1–4, yellow 5–11, red 12–25.
         ${d.sanitet ? `¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${esc(d.sanitet.poeng)} points).` : ""}${d.deltakere ? " ² Separate recommendation for participants." : ""}
       </footer>
     </div>`;
   }
 
-  window.RosRender = { report, forside, engelskArk, engelskData, engelskOmfang, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
+  window.RosRender = { report, forside, engelskArk, engelskData, engelskOmfang, ENGELSK_SKALA, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
 })();

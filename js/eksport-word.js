@@ -336,12 +336,13 @@
     inn.push(h2("About the event"), para(t.event_summary));
     inn.push(h2("Risk assessment at a glance"), para(window.RosRender.engelskOmfang(d.omfang)));
     inn.push(h2("Key residual risks and how they are managed"));
-    inn.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: [450, 7350, 1200, 1200], rows: [
-      new TableRow({ tableHeader: true, children: [hode("#"), hode("Event and key measures"), hode("Before"), hode("After")] }),
+    inn.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: [450, 6950, 1400, 1400], rows: [
+      new TableRow({ tableHeader: true, children: [hode("#"), hode("Event and key measures"), hode("Risk before measures"), hode("Risk after measures")] }),
       ...d.topp.map((x) => new TableRow({ cantSplit: true, children: [celle(String(x.nr)),
         celle([para([run(x.title, { bold: true })], { spacing: { after: 20 } }), para(x.explanation, { spacing: { after: 0 } })]),
         risiko(x.h.s, x.h.k), risiko(x.h.s_etter, x.h.k_etter)] })),
     ] }));
+    inn.push(para([run(window.RosRender.ENGELSK_SKALA, { size: 15, color: "444444" })], { spacing: { before: 40, after: 40 } }));
 
     if (d.sanitet) {
       inn.push(h2("Medical cover"));
@@ -358,7 +359,7 @@
     }
     if (t.security_organisation) inn.push(h2("Security organisation"), para(t.security_organisation));
     const fot = "Summary of the Norwegian risk and vulnerability analysis (ROS), prepared " + d.generert +
-      " with Arros. The full Norwegian analysis is the governing document. Risk = likelihood (L, 1–5) × consequence (C, 1–5): green 1–4, yellow 5–11, red 12–25." +
+      " with Arros. The full Norwegian analysis is the governing document." +
       (d.sanitet ? ` ¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${d.sanitet.poeng} points).` : "") +
       (d.deltakere ? " ² Separate recommendation for participants." : "");
     inn.push(new Paragraph({ spacing: { before: 200 }, border: { top: { style: BorderStyle.SINGLE, size: 4, color: "CCCCCC", space: 2 } },
