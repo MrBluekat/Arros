@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-19.5";
+export const TEMPLATE_VERSION = "2026-12-19.6";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -108,6 +108,7 @@ ${DSB_KAPITLER}
 ## Regler for vurdering av S og K
 - S og K skal alltid gjelde SAMME utfall. S er sannsynligheten for at hendelsen skjer MED den konsekvensen som er satt. Ikke kombiner sannsynligheten for et mildt utfall med konsekvensen av det verste utfallet.
 - Har en hendelse svært ulike mulige utfall, del den i to. Eksempel: «Trengsel foran scenen med mindre klemskader» (høyere S, lav K) og «Knusing i folkemengden med alvorlig utfall» (lav S, høy K).
+- Seksuell trakassering og seksuelle overgrep skal alltid være to separate hendelser med egen S og K. Trakassering (uønsket berøring, kommentarer, beføling) skjer oftere og gir lavere konsekvens (normalt K2); overgrep (voldtekt og andre alvorlige seksuelle overgrep) er sjeldnere og gir alvorlig personskade og behov for politi (normalt K3). Ikke slå dem sammen i én hendelse.
 - Publikums- og artistprofilen skal veie tungt i S. Beskriver profilen et rolig publikum og er det ikke funnet tidligere hendelser av typen, skal S være lav (normalt 1–2) for alvorlige folkemengdehendelser. S kan bare settes høyere når konkrete forhold ved dette arrangementet tilsier det, og begrunnelsen skal da si hvilke.
 - Begrunnelsen skal vise hva S bygger på: profilen, researchen, svarene eller kjente erfaringer fra lignende arrangementer. Ikke bygg S på antakelser som ikke har grunnlag.
 

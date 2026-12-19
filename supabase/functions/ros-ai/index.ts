@@ -1126,10 +1126,11 @@ async function analyser(userId: string, body: any) {
         hendelser.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}`).join("\n") +
         "\n\nFinn hendelser som beskriver SAMME scenario (samme hovedårsak og samme type utfall for samme gruppe mennesker), selv om de er formulert " +
         "ulikt, ligger i ulike kategorier eller er lagt til ulike steder der risikoen er den samme (f.eks. «Nedkjøling hos løpere i regn» i løypa og «Kaldt vær gir nedkjøling» ved mål, " +
-        "eller «Fallende portal» i to kategorier). Typiske dubletter på tvers av kategorier: trakassering eller overgrep under «Kriminalitet, vold og overgrep» og under «Barn og sårbare grupper»; " +
+        "eller «Fallende portal» i to kategorier). Typiske dubletter på tvers av kategorier: seksuell trakassering både under «Kriminalitet, vold og overgrep» og under «Barn og sårbare grupper» (det samme gjelder overgrep); " +
         "besvimelser, uvelhet og dehydrering i full sal under «Publikum og folkemengde», «Helse, rus og sanitet», «Mat, drikke og hygiene» og «Infrastruktur» (varme og ventilasjon); " +
         "samme forhold (f.eks. samtidig bruk av lokalet) under HMS og under trafikk. For hver slik gruppe: behold den som er best formulert, og list resten under fjern. " +
         "Ett scenario som bevisst er delt i et mildt og et alvorlig utfall (f.eks. «Trengsel med mindre skader» og «Knusing med alvorlig utfall»), er IKKE duplikater. " +
+        "Seksuell trakassering og seksuelle overgrep er IKKE duplikater av hverandre; bare to hendelser om samme av dem er det. " +
         "Hendelser i ulike faser, med vesentlig ulikt utfall, eller der stedet gir vesentlig ulik risiko, er IKKE duplikater. Naturfarer med ulik årsak (f.eks. overvann og flom i vassdrag " +
         "eller innsjø, eller flom og skred) er heller IKKE duplikater. Brann på ulike steder eller fra ulike kilder (f.eks. scene, tribune, kjøretøy, gass) " +
         "er IKKE duplikater, og heller ikke HMS-hendelser i ulike faser. Er det ingen duplikater, svar med tom liste.",
@@ -1265,9 +1266,9 @@ async function fjernDubletter(ctx: string, hs: any[]) {
     prompt: "Her er de uønskede hendelsene i analysen:\n\n" +
       hs.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}. S${h.s}×K${h.k}. Begrunnelse: ${h.begrunnelse}`).join("\n") +
       "\n\nFinn grupper av hendelser som beskriver SAMME scenario: samme hovedårsak og samme type utfall for samme gruppe mennesker, også når de står i ulike kategorier " +
-      "eller er formulert ulikt. Typiske eksempler: trakassering eller overgrep under «Kriminalitet, vold og overgrep» og under «Barn og sårbare grupper»; besvimelser, uvelhet og " +
+      "eller er formulert ulikt. Typiske eksempler: seksuell trakassering både under «Kriminalitet, vold og overgrep» og under «Barn og sårbare grupper» (det samme gjelder overgrep); besvimelser, uvelhet og " +
       "dehydrering i full sal under publikum, helse, mat eller ventilasjon; samme forhold (f.eks. samtidig bruk av lokalet) under HMS og under trafikk.\n" +
-      "Dette er IKKE dubletter: ett scenario som bevisst er delt i et mildt og et alvorlig utfall; hendelser i ulike faser; steder som gir vesentlig ulik risiko; " +
+      "Dette er IKKE dubletter: ett scenario som bevisst er delt i et mildt og et alvorlig utfall; seksuell trakassering og seksuelle overgrep (to ulike hendelser); hendelser i ulike faser; steder som gir vesentlig ulik risiko; " +
       "naturfarer med ulik årsak; brann fra ulike kilder eller på ulike steder; HMS-hendelser i ulike faser. Ta bare med klare dubletter. Er det ingen, svar med tom liste.",
     tool: TOOL_DUBLETTER,
     maxTokens: 4000,
