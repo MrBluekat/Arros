@@ -408,12 +408,20 @@
         planlagt, antall: kv && kv.ambulanser === undefined && kv.valg !== "anbefalt" ? kv.antall : null,
         enhet: !!an.egen_enhet, poeng: san.total },
       deltakere: row.profiler?.deltakersanitet ? [row.profiler.deltakersanitet].map((d) => [d.ambulanser, d.forstehjelpere, d.leger, d.sykepleiere].map(tall))[0] : null,
+      omfang: (() => {
+        const t = (f) => ({ rod: hs.filter((h) => h[f] === "rød").length, gul: hs.filter((h) => h[f] === "gul").length, gronn: hs.filter((h) => h[f] === "grønn").length });
+        return { antall: hs.length, kategorier: new Set(hs.map((h) => h.kategori)).size, for: t("sone"), etter: t("sone_etter") };
+      })(),
       generert: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
     };
   }
+  const engelskOmfang = (o) => `${o.antall} hazards assessed across ${o.kategorier === 1 ? "1 category" : o.kategorier + " categories"}, ` +
+    "using the method of the Norwegian Directorate for Civil Protection (DSB) guide for safety at major events. " +
+    `Before measures: ${o.for.rod} red, ${o.for.gul} yellow and ${o.for.gronn} green. After measures: ${o.etter.rod} red, ${o.etter.gul} yellow and ${o.etter.gronn} green. ` +
+    "The five events below have the highest remaining risk after measures.";
   function engelskArk(row) {
     const d = engelskData(row), t = d.tekst;
-    const pill = (s, k) => `<span class="en-risk z-${sonePa(s, k)}">${s * k}</span> <span class="en-sk">L${s}×C${k}</span>`;
+    const pill = (s, k) => `<span class="en-risk z-${sonePa(s, k)}">${s * k}</span><span class="en-sk">L${s}×C${k}</span>`;
     const fakta = [["Type", `${d.type}${d.miljo ? " · " + d.miljo : ""}`], ["Venue", d.sted], ["Date", d.periode],
       ["Expected attendance", d.publikum], ["Organiser", d.arrangor], ["Responsible", d.ansvarlig]].filter((x) => x[1]);
     const sanRader = d.sanitet ? [["Ambulances", 0], ["First aiders", 1], ["Doctors", 2], ["Nurses", 3]] : [];
@@ -425,9 +433,11 @@
       <dl class="en-fakta">${fakta.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <h2>About the event</h2>
       <p>${esc(t.event_summary)}</p>
-      <h2>Five highest residual risks</h2>
+      <h2>Risk assessment at a glance</h2>
+      <p>${engelskOmfang(d.omfang)}</p>
+      <h2>Key residual risks and how they are managed</h2>
       <table class="en-tabell">
-        <thead><tr><th>#</th><th>Event and key measures</th><th>Before</th><th>After measures</th></tr></thead>
+        <thead><tr><th>#</th><th>Event and key measures</th><th>Before</th><th>After</th></tr></thead>
         <tbody>${d.topp.map((x) => `<tr><td>${x.nr}</td><td><strong>${esc(x.title)}</strong><br>${esc(x.explanation)}</td>
           <td class="en-tall">${pill(x.h.s, x.h.k)}</td><td class="en-tall">${pill(x.h.s_etter, x.h.k_etter)}</td></tr>`).join("")}</tbody>
       </table>
@@ -439,12 +449,12 @@
       </div>` : ""}
       ${t.security_organisation ? `<h2>Security organisation</h2><p>${esc(t.security_organisation)}</p>` : ""}
       <footer class="en-fot">
-        Summary of the Norwegian risk and vulnerability analysis (ROS) for this event, prepared ${esc(d.generert)} with Arros. The full Norwegian analysis is the governing document.
+        Summary of the Norwegian risk and vulnerability analysis (ROS), prepared ${esc(d.generert)} with Arros. The full Norwegian analysis is the governing document.
         Risk = likelihood (L, 1–5) × consequence (C, 1–5): green 1–4, yellow 5–11, red 12–25.
         ${d.sanitet ? `¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${esc(d.sanitet.poeng)} points).` : ""}${d.deltakere ? " ² Separate recommendation for participants." : ""}
       </footer>
     </div>`;
   }
 
-  window.RosRender = { report, forside, engelskArk, engelskData, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
+  window.RosRender = { report, forside, engelskArk, engelskData, engelskOmfang, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
 })();

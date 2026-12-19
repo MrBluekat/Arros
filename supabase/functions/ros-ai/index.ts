@@ -1927,7 +1927,8 @@ const toppRestrisiko = (hs: any[]) => [...hs].sort((a, b) =>
 
 async function fingeravtrykk(row: any) {
   const r = row.result ?? {};
-  const grunnlag = JSON.stringify([row.event, row.sanitet, row.answers, r.sammendrag, r.hendelser]);
+  // «v2» = versjonen av instruksen; endres den, lages sammendragene på nytt neste gang.
+  const grunnlag = JSON.stringify(["v2", row.event, row.sanitet, row.answers, r.sammendrag, r.hendelser]);
   const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(grunnlag));
   return [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -1948,13 +1949,16 @@ async function engelsk(userId: string, body: any) {
   const { input, usage } = await claude({
     context: eventContext(row),
     prompt: "Lag et ENGELSK sammendrag av den ferdige ROS-analysen. Det skal få plass på én A4-side sammen med tabeller som nettsiden lager selv, " +
-      "og leses av internasjonale samarbeidspartnere (artister, crew, leverandører, gjester). Skriv på klart, nøkternt britisk engelsk, upersonlig, uten markdown.\n\n" +
+      "og leses av engelskspråklige samarbeidspartnere: særlig artister og deres management og crew, men også leverandører og gjester. " +
+      "Formålet er at de skal forstå arrangementet og se at det ligger en grundig risikovurdering og et godt planverk bak. " +
+      "Skriv på klart, nøkternt britisk engelsk, upersonlig, uten markdown. Tonen skal være rolig og profesjonell og bygge tillit gjennom konkrete fakta " +
+      "og tiltak, uten å overdrive eller bagatellisere risiko, og uten reklamespråk.\n\n" +
       `Norsk sammendrag fra analysen:\n${row.result?.sammendrag ?? ""}\n\n` +
       `De fem hendelsene med høyest restrisiko (etter tiltak), i denne rekkefølgen:\n${tabell}\n\n` +
       "Skriv:\n" +
       "- event_summary: hva arrangementet er, hvor og når, publikum og de viktigste forholdene som påvirker sikkerheten. Maks 70 ord.\n" +
-      "- hendelser: én per hendelse over, samme nr og samme rekkefølge. title: kort engelsk tittel (maks 8 ord). explanation: hva som kan skje " +
-      "og de viktigste tiltakene, maks 35 ord. Ikke skriv risikotall; de vises i en egen kolonne.\n" +
+      "- hendelser: én per hendelse over, samme nr og samme rekkefølge. title: kort engelsk tittel (maks 8 ord). explanation: kort hva som kan skje, " +
+      "og deretter hvordan det håndteres (de viktigste tiltakene), maks 35 ord. Ikke skriv risikotall; de vises i en egen kolonne.\n" +
       "- medical_summary: kort om sanitetsberedskapen for publikum (og for deltakerne hvis det finnes) og hvordan arrangøren planlegger bemanningen " +
       "i forhold til veilederens anbefaling, inkludert begrunnelsen hvis den avviker. Ikke gjenta antall personell; tallene vises i en egen tabell. " +
       "Avstand til akuttmottak kan nevnes som i faktor I/J. Maks 45 ord.\n" +
