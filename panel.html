@@ -30,7 +30,7 @@
         <div class="small mono" id="today"></div>
         <h1 id="greeting">Velkommen</h1>
       </div>
-      <button class="primary" type="button" data-new-ros>+ Ny ROS-analyse</button>
+      <button type="button" id="kontakt-btn">Kontakt Arros</button>
     </div>
 
     <div id="panel-notice" class="notice hidden" style="margin-bottom:1rem"></div>
@@ -70,7 +70,7 @@
           <h3>Lag ny ROS-analyse</h3>
           <p>Beskriv arrangementet, svar på oppfølgingsspørsmål og få en ferdig analyse.</p>
           <p class="til-gode" id="til-gode" hidden></p>
-          <button class="primary block" type="button" data-new-ros>Kom i gang</button>
+          <button class="primary block" type="button" data-new-ros>Ny ROS-analyse</button>
           <button type="button" class="lenke-knapp kjop-flere" data-kjop>Kjøp flere analyser</button>
         </div>
 
@@ -93,6 +93,23 @@
       </div>
     </div>
   </main>
+
+  <dialog id="kontakt-dialog" aria-labelledby="kontakt-tittel">
+    <form class="panel-body" id="kontakt-form" novalidate>
+      <h2 id="kontakt-tittel">Kontakt Arros</h2>
+      <p class="muted small">Spørsmål, tilbakemelding eller noe som ikke virker? Send en melding, så svarer vi på e-post.</p>
+      <div class="field"><label for="k-navn">Navn</label><input id="k-navn" name="navn" maxlength="120" autocomplete="name" required></div>
+      <div class="field"><label for="k-epost">E-post</label><input id="k-epost" name="epost" type="email" maxlength="200" autocomplete="email" required></div>
+      <div class="field"><label for="k-melding">Melding</label><textarea id="k-melding" name="melding" maxlength="5000" rows="6" required></textarea></div>
+      <div class="honning" aria-hidden="true"><label for="k-nettsted">Nettsted</label><input id="k-nettsted" name="nettsted" tabindex="-1" autocomplete="off"></div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" id="k-avbryt">Lukk</button>
+        <button type="submit" class="primary" id="k-send">Send melding</button>
+      </div>
+      <div class="error-text" id="k-feil" role="alert" style="text-align:right"></div>
+      <div class="ok-text hidden" id="k-ok" role="status" style="text-align:right">Takk! Meldingen er sendt, og du får svar på e-post.</div>
+    </form>
+  </dialog>
 
   <dialog id="pw-dialog" aria-labelledby="pw-tittel">
     <form class="panel-body" id="pw-form" novalidate>
@@ -161,6 +178,6 @@
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/ansvar.js"></script>
-  <script src="js/sider/panel.js?v=2026121903"></script>
+  <script src="js/sider/panel.js?v=2026121904"></script>
 </body>
 </html>

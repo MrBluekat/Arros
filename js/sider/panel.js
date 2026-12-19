@@ -271,3 +271,39 @@
       if (event === "SIGNED_OUT" && !window.__kontoSlettet) location.replace(Auth.url("logg-inn.html"));
     });
   
+
+    // ---------- Kontakt Arros (samme skjema og samme serverfunksjon som på forsiden) ----------
+    (() => {
+      const dlg = document.getElementById("kontakt-dialog"), f = document.getElementById("kontakt-form");
+      const feil = document.getElementById("k-feil"), ok = document.getElementById("k-ok"), knapp = document.getElementById("k-send");
+      document.getElementById("kontakt-btn").addEventListener("click", () => {
+        feil.textContent = ""; ok.classList.add("hidden");
+        const navn = document.getElementById("acc-name").textContent.trim(), epost = document.getElementById("acc-email").textContent.trim();
+        if (!f.navn.value && navn && navn !== "–") f.navn.value = navn;
+        if (!f.epost.value && epost.includes("@")) f.epost.value = epost;
+        dlg.showModal();
+        (f.navn.value ? f.melding : f.navn).focus();
+      });
+      document.getElementById("k-avbryt").addEventListener("click", () => dlg.close());
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        feil.textContent = ""; ok.classList.add("hidden");
+        const data = Object.fromEntries(new FormData(f));
+        if (!data.navn.trim()) { feil.textContent = "Skriv navnet ditt."; return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.epost.trim())) { feil.textContent = "Sjekk e-postadressen."; return; }
+        if (data.melding.trim().length < 5) { feil.textContent = "Skriv en melding."; return; }
+        knapp.disabled = true; knapp.textContent = "Sender …";
+        try {
+          const c = window.ARROS_CONFIG;
+          const res = await fetch(c.supabaseUrl + "/functions/v1/kontakt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", apikey: c.supabaseKey },
+            body: JSON.stringify(data),
+          });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(j.error || "Kunne ikke sende meldingen. Prøv igjen senere.");
+          f.melding.value = ""; ok.classList.remove("hidden");
+        } catch (e) { feil.textContent = e.message; }
+        finally { knapp.disabled = false; knapp.textContent = "Send melding"; }
+      });
+    })();
