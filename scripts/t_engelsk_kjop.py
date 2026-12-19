@@ -1,13 +1,13 @@
 import asyncio, subprocess, time, json
 from playwright.async_api import async_playwright
-ROW=json.load(open("/tmp/an/row.json")); ROW.update(user_id="u1", status="ferdig", id="test", engelsk_ekstra=0); ROW.setdefault("title","Julemarked")
+ROW=json.load(open("/tmp/an/row.json")); ROW.update(user_id="u1", status="ferdig", id="test"); ROW.setdefault("title","Julemarked")
 ROW.pop("logo_id",None); ROW["logo_data"]=None
 hs=ROW["result"]["hendelser"][:5]
 ROW["result"]["engelske"]=[{"id":f"e{i}","type":"avvikling","fp":"x","generert":"2026-12-19T06:00:00Z","event_summary":"x","hendelser":[],"omfang":None} for i in range(5)]
-STUB="""window.supabase={createClient:()=>{const ROW=%s; if(location.search.includes('betalt=')) ROW.engelsk_ekstra=10;
+STUB="""window.supabase={createClient:()=>{const ROW=%s; const POTT=location.search.includes('betalt=')?10:0;
 const user={id:'u1',email:'ola@x.no',app_metadata:{provider:'email'},user_metadata:{full_name:'Ola'}};
 function q(t){const s={select(){return s},eq(){return s},order(){return s},limit(){return s},update(){return s},insert:async()=>({error:null}),delete(){return s},
-maybeSingle:async()=>t==='ros_analyses'?{data:ROW,error:null}:{data:{full_name:'Ola',role:'user',color_mode:'light'},error:null},then(ok){return ok({data:[],error:null})}};return s}
+maybeSingle:async()=>t==='ros_analyses'?{data:ROW,error:null}:{data:{full_name:'Ola',role:'user',color_mode:'light',engelsk_kreditt:POTT},error:null},then(ok){return ok({data:[],error:null})}};return s}
 return{auth:{getSession:async()=>({data:{session:{user,access_token:'t'}}}),onAuthStateChange(){},signOut:async()=>({})},from:(t)=>q(t),
 functions:{invoke:async()=>({data:{}})}}}};""" % json.dumps(ROW)
 kall=[]

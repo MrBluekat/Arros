@@ -3,7 +3,7 @@
 //   pris            -> gjeldende pris (alle innloggede)
 //   sjekk_kode      -> pris med rabattkode
 //   kjop            -> gratis: gir analyse med en gang. Ellers: lager Stripe Checkout og returnerer url
-//   kjop_engelsk    -> tillegg: 10 engelske sammendrag til én analyse (fast pris, ingen rabattkoder)
+//   kjop_engelsk    -> tillegg: 10 engelske sammendrag på kontoen, til bruk på alle analyser (fast pris, ingen rabattkoder)
 //   status          -> status for et kjøp (etter retur fra Stripe)
 //   admin_*         -> bare for admin: oversikt, pris, nye og endrede koder, aktiv/inaktiv, slett ubrukt kode
 // Hemmeligheter (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY
@@ -38,7 +38,7 @@ async function innstillinger() {
 }
 
 const MAKS_ANTALL = 50;
-// Tillegg: 10 engelske sammendrag til én analyse, fast pris inkl. mva.
+// Tillegg: 10 engelske sammendrag på kontoen (felles for alle analysene), fast pris inkl. mva.
 const ENGELSK_TOTAL_ORE = 5900;
 const ENGELSK_ANTALL = 10;
 const antallFra = (v: unknown) => Math.min(MAKS_ANTALL, Math.max(1, int(v) || 1));
@@ -195,7 +195,7 @@ async function handle(req: Request, user: any, b: any) {
         "line_items[0][price_data][currency]": "nok",
         "line_items[0][price_data][unit_amount]": String(ENGELSK_TOTAL_ORE),
         "line_items[0][price_data][product_data][name]": `${ENGELSK_ANTALL} engelske sammendrag – Arros`,
-        "line_items[0][price_data][product_data][description]": `${ENGELSK_ANTALL} ekstra engelske sammendrag til analysen «${str(a.title, 120)}». ` +
+        "line_items[0][price_data][product_data][description]": `${ENGELSK_ANTALL} engelske sammendrag som kan brukes på alle analysene dine. ` +
           `${(netto / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2 })} kr + ${inn.mva_prosent} % mva`,
         success_url: `${tilbake}&betalt=${kjop.id}`,
         cancel_url: `${tilbake}&avbrutt=${kjop.id}`,

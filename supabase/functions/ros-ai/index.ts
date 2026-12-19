@@ -1920,7 +1920,7 @@ async function oppdaterSvar(userId: string, body: any) {
 // To typer: «avvikling» (artister, management, gjester) og «rigg» (opp- og nedrigg, ofte utenlandsk riggcrew).
 // AI-en skriver bare teksten på engelsk. Utvalget (de fem med høyest restrisiko i fasene), risikotall og sanitetstall
 // regnes ut her og lagres sammen med teksten, så et lagret sammendrag ser likt ut når det hentes fram igjen.
-// Sammendragene ligger i result.engelske. Taket (5 + kjøpte i engelsk_ekstra) teller alle som er laget.
+// Sammendragene ligger i result.engelske. 5 er inkludert per analyse; kjøpte ligger i en pott på kontoen (profiles.engelsk_kreditt).
 const MAKS_ENGELSK = 5;
 const RIGGFASER = ["Opprigg", "Nedrigg"];
 const HMS_KATEGORI = "HMS under opprigg, avvikling og nedrigg";
@@ -1957,8 +1957,15 @@ async function engelsk(userId: string, body: any) {
   expectStatus(row, "ferdig");
   const type = body.type === "rigg" ? "rigg" : "avvikling";
   const lagret = (row.result?.engelske ?? []) as any[];
-  const maks = MAKS_ENGELSK + (row.engelsk_ekstra ?? 0);
-  if (lagret.length >= maks) throw new HttpError(409, `Du har brukt alle ${maks} engelske sammendrag for denne analysen. Du kan kjøpe 10 til, og de du har laget, kan fortsatt lastes ned.`);
+  // De 5 første per analyse er inkludert. Deretter trekkes ett fra potten på kontoen (profiles.engelsk_kreditt), som gis tilbake hvis AI-en feiler.
+  let fraPott = false;
+  if (lagret.length >= MAKS_ENGELSK) {
+    const { data: ok, error } = await admin.rpc("bruk_engelsk_kreditt", { p_user: userId });
+    if (error) { console.error(error); throw new HttpError(500, "Kunne ikke sjekke sammendragene du har til gode."); }
+    if (!ok) throw new HttpError(402, `Du har brukt de ${MAKS_ENGELSK} inkluderte sammendragene for denne analysen og har ingen ekstra til gode. Du kan kjøpe 10 til, som kan brukes på alle analysene dine.`);
+    fraPott = true;
+  }
+  try {
 
   const alle = (row.result?.hendelser ?? []) as any[];
   const utvalg = alle.filter((h) => (type === "rigg" ? erRigg(h) : !erRigg(h)));
@@ -2024,10 +2031,15 @@ async function engelsk(userId: string, body: any) {
       antall: kv && kv.valg !== "anbefalt" && kv.ambulanser === undefined ? kv.antall ?? null : null,
       enhet: !!an?.egen_enhet, poeng: san.total, deltakere: fire(ds) } : null,
   };
-  const engelske = [...lagret, nytt];
+  const engelske = [...lagret, { ...nytt, fra_pott: fraPott }];
   const { engelsk: _gammel, ...resten } = row.result ?? {};
   await save(row.id, { result: { ...resten, engelske }, usage: addUsage(row.usage, usage, "engelsk") });
-  return { engelske, maks };
+  const { data: p } = await admin.from("profiles").select("engelsk_kreditt").eq("id", userId).maybeSingle();
+  return { engelske, engelsk_kreditt: p?.engelsk_kreditt ?? 0 };
+  } catch (e) {
+    if (fraPott) await admin.rpc("gi_tilbake_engelsk_kreditt", { p_user: userId });
+    throw e;
+  }
 }
 
 // Admin: kvalitetsfunn i de siste analysene.

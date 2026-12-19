@@ -558,6 +558,7 @@
       const erRigg = (h) => ["Opprigg", "Nedrigg"].includes(h.fase) || (h.kategori === "HMS under opprigg, avvikling og nedrigg" && h.fase === "Hele arrangementet");
       const ENGELSK_NAVN = { avvikling: "Under avviklingen", rigg: "Opp- og nedrigg" };
       const engelske = () => row.result?.engelske || [];
+      let engelskPott = null; // ekstra sammendrag til gode på kontoen (hentes første gang vinduet åpnes)
       // Samme fingeravtrykk som i ros-ai, så vi kan si fra hvis analysen er endret etter at et sammendrag ble laget.
       async function fingeravtrykk() {
         const r = row.result || {};
@@ -575,11 +576,17 @@
             `<span class="row" style="gap:0.4rem"><button type="button" class="btn ghost" data-en-pdf="${esc(x.id)}">PDF</button>` +
             `<button type="button" class="btn ghost" data-en-word="${esc(x.id)}">Word</button></span></div>`;
         }).join("") : '<p class="small muted" style="margin:0">Du har ikke laget noen engelske sammendrag for denne analysen ennå.</p>';
-        const maks = MAKS_ENGELSK + (row.engelsk_ekstra || 0);
-        const brukt = engelske().length, igjen = maks - brukt;
-        $("en-teller").textContent = `${brukt} av ${maks} sammendrag brukt`;
-        $("en-ok").disabled = igjen <= 0;
-        $("en-kjop").hidden = igjen > 0;
+        // 5 inkludert per analyse; utover det brukes potten på kontoen (kjøpte sammendrag, felles for alle analysene).
+        if (engelskPott === null) {
+          const { data } = await sb.from("profiles").select("engelsk_kreditt").eq("id", user.id).maybeSingle();
+          engelskPott = data?.engelsk_kreditt ?? 0;
+        }
+        const brukt = engelske().length, inklIgjen = Math.max(0, MAKS_ENGELSK - brukt);
+        $("en-teller").textContent = `${Math.min(brukt, MAKS_ENGELSK)} av ${MAKS_ENGELSK} inkluderte brukt` +
+          (engelskPott > 0 ? ` · ${engelskPott} ekstra til gode på kontoen` : "");
+        const kanLage = inklIgjen > 0 || engelskPott > 0;
+        $("en-ok").disabled = !kanLage;
+        $("en-kjop").hidden = kanLage;
         const harRigg = (row.result?.hendelser || []).some(erRigg);
         const r = document.querySelector('input[name="en-type"][value="rigg"]');
         r.disabled = !harRigg; $("en-type-rigg").classList.toggle("deaktivert", !harRigg);
@@ -625,10 +632,9 @@
           try {
             const r = await betaling({ action: "status", kjop_id: betalt });
             if (r.status === "betalt") {
-              const { data } = await sb.from("ros_analyses").select("engelsk_ekstra").eq("id", row.id).maybeSingle();
-              row.engelsk_ekstra = data?.engelsk_ekstra ?? row.engelsk_ekstra;
+              engelskPott = null; // hentes på nytt
               await visEngelske();
-              $("en-melding").textContent = "Takk! Betalingen er mottatt, og du har fått 10 nye engelske sammendrag til denne analysen.";
+              $("en-melding").textContent = "Takk! Betalingen er mottatt. Du har fått 10 engelske sammendrag til gode, og de kan brukes på alle analysene dine.";
               return;
             }
           } catch { /* prøv igjen */ }
@@ -647,6 +653,7 @@
           const res = await Auth.ros("engelsk", { id: row.id, type });
           const { engelsk: _gammel, ...resten } = row.result || {};
           row.result = { ...resten, engelske: res.engelske };
+          if (typeof res.engelsk_kreditt === "number") engelskPott = res.engelsk_kreditt;
         } catch (e) {
           $("en-feil").textContent = e.message || "Kunne ikke lage sammendraget.";
         } finally {
