@@ -582,8 +582,7 @@
         const harRigg = (row.result?.hendelser || []).some(erRigg);
         const r = document.querySelector('input[name="en-type"][value="rigg"]');
         r.disabled = !harRigg; $("en-type-rigg").classList.toggle("deaktivert", !harRigg);
-        $("en-rigg-tekst").textContent = harRigg ? "For riggcrew, teknikere og leverandører. Hendelser i opp- og nedrigg, sikkerhet på området og nødnumre."
-          : "Analysen har ingen hendelser i opp- eller nedrigg.";
+        $("en-rigg-tekst").textContent = "Analysen har ingen hendelser i opp- eller nedrigg."; $("en-rigg-tekst").hidden = harRigg;
         if (!harRigg && r.checked) document.querySelector('input[name="en-type"][value="avvikling"]').checked = true;
       }
       function apneEngelsk() {

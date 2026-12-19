@@ -71,14 +71,14 @@
 
   <dialog id="engelsk" class="wide" aria-labelledby="en-tittel">
     <form method="dialog" class="panel-body" novalidate>
-      <h2 id="en-tittel">Engelske sammendrag</h2>
+      <h2 id="en-tittel">Engelsk sammendrag</h2>
       <p class="small muted" style="margin:0 0 0.8rem">Ett A4-ark på engelsk med den viktigste informasjonen, til samarbeidspartnere som ikke leser norsk. AI-en skriver teksten på engelsk. Risikotall og sanitetstall hentes direkte fra analysen. Sammendragene lagres her, så du kan laste dem ned igjen senere.</p>
       <span class="label small muted" style="display:block;margin-bottom:0.3rem">Dine sammendrag</span>
       <div id="en-lagrede" class="en-lagrede"></div>
       <span class="label small muted" style="display:block;margin:1rem 0 0.3rem">Lag nytt sammendrag</span>
       <div class="en-typer">
-        <label><input type="radio" name="en-type" value="avvikling" checked> <span><strong>Under avviklingen</strong><br><span class="small muted">For artister, management, crew og gjester. Hendelser fra innslipp til tømming, sanitet og sikkerhetsorganisasjon.</span></span></label>
-        <label id="en-type-rigg"><input type="radio" name="en-type" value="rigg"> <span><strong>Opp- og nedrigg</strong><br><span class="small muted" id="en-rigg-tekst">For riggcrew, teknikere og leverandører. Hendelser i opp- og nedrigg, sikkerhet på området og nødnumre.</span></span></label>
+        <label><input type="radio" name="en-type" value="avvikling" checked> <span><strong>Under avviklingen</strong></span></label>
+        <label id="en-type-rigg"><input type="radio" name="en-type" value="rigg"> <span><strong>Opp- og nedrigg</strong><br><span class="small muted" id="en-rigg-tekst" hidden></span></span></label>
       </div>
       <div class="jobber" id="en-jobber" hidden><span class="spinner" aria-hidden="true"></span><div><div>Skriver engelsk sammendrag …</div><div class="sub">Dette tar vanligvis 15–40 sekunder.</div></div></div>
       <p class="error" id="en-feil" role="alert"></p>
@@ -195,6 +195,6 @@
   <script src="js/ros-render.js?v=2026121907"></script>
   <script src="js/eksport-word.js?v=2026121907"></script>
   <script src="js/send-bekreft.js"></script>
-  <script src="js/sider/ros.js?v=2026121906"></script>
+  <script src="js/sider/ros.js?v=2026121907"></script>
 </body>
 </html>
