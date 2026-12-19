@@ -187,6 +187,7 @@
         <div class="small">${esc(typeTxt)} · ${esc(stedTxt)} · ${esc(periode)}</div>
       </div>
       <div class="row no-print">
+        <button type="button" class="ghost" id="btn-engelsk" title="Ett A4-ark på engelsk">Engelsk sammendrag</button>
         <button type="button" class="primary" id="btn-eksport">Eksporter ROS-analyse</button>
       </div>
     </div>
@@ -376,5 +377,74 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
+  // ---------- Engelsk sammendrag (ett A4-ark) ----------
+  // Teksten kommer fra AI-en (row.result.engelsk); tall og utvalg hentes fra analysen her, så de alltid stemmer.
+  const EN_TYPE = { "Musikkarrangement": "Music event", "Idrettsarrangement": "Sports event", "Løp, ritt og renn": "Running, cycling or ski race",
+    "Byfest, messe og marked": "Town festival, fair or market" };
+  const EN_MILJO = { "Utendørs": "Outdoors", "Innendørs": "Indoors", "Under tak": "Under a roof" };
+  const datoEn = (d) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
+  const sonePa = (s, k) => (s * k >= 12 ? "rød" : s * k >= 5 ? "gul" : "grønn");
+  function engelskData(row) {
+    const e = row.event || {}, en = row.result?.engelsk || {};
+    const san = row.sanitet || {}, an = san.anbefaling || {}, kv = san.kundevalg;
+    const tall = (x) => (x === undefined || x === null || x === "" ? "–" : String(x));
+    const planlagt = !kv || kv.valg === "anbefalt" ? null : kv.ambulanser !== undefined
+      ? [kv.ambulanser, kv.forstehjelpere, kv.leger, kv.sykepleiere].map(tall) : null;
+    const hs = row.result?.hendelser || [];
+    const etterNr = new Map(hs.map((h) => [h.nr, h]));
+    return {
+      tittel: e.navn || row.title || "",
+      type: EN_TYPE[e.arrtype] || "Event",
+      miljo: String(e.miljo || "").split(/\s*(?:,|\bog\b|\+)\s*/i).filter(Boolean)
+        .map((m) => EN_MILJO[m.charAt(0).toUpperCase() + m.slice(1).toLowerCase()] || m).join(" and "),
+      sted: e.adresse?.tekst || "",
+      periode: e.dato_til && e.dato_til !== e.dato_fra ? `${datoEn(e.dato_fra)} – ${datoEn(e.dato_til)}` : datoEn(e.dato_fra),
+      publikum: e.publikum ? Number(e.publikum).toLocaleString("en-GB") : "",
+      arrangor: e.ansvarlig_selskap || "", ansvarlig: e.ansvarlig_person || "",
+      tekst: en,
+      topp: (en.hendelser || []).map((x) => ({ ...x, h: etterNr.get(x.nr) })).filter((x) => x.h),
+      sanitet: san.total === undefined ? null : {
+        anbefalt: [an.ambulanser, an.forstehjelpere, an.leger, an.sykepleiere].map(tall),
+        planlagt, antall: kv && kv.ambulanser === undefined && kv.valg !== "anbefalt" ? kv.antall : null,
+        enhet: !!an.egen_enhet, poeng: san.total },
+      deltakere: row.profiler?.deltakersanitet ? [row.profiler.deltakersanitet].map((d) => [d.ambulanser, d.forstehjelpere, d.leger, d.sykepleiere].map(tall))[0] : null,
+      generert: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+    };
+  }
+  function engelskArk(row) {
+    const d = engelskData(row), t = d.tekst;
+    const pill = (s, k) => `<span class="en-risk z-${sonePa(s, k)}">${s * k}</span> <span class="en-sk">L${s}×C${k}</span>`;
+    const fakta = [["Type", `${d.type}${d.miljo ? " · " + d.miljo : ""}`], ["Venue", d.sted], ["Date", d.periode],
+      ["Expected attendance", d.publikum], ["Organiser", d.arrangor], ["Responsible", d.ansvarlig]].filter((x) => x[1]);
+    const sanRader = d.sanitet ? [["Ambulances", 0], ["First aiders", 1], ["Doctors", 2], ["Nurses", 3]] : [];
+    return `<div class="en-ark">
+      <header class="en-topp">
+        <div><div class="en-over">Risk assessment · Summary</div><h1>${esc(d.tittel)}</h1></div>
+        ${row.logo_data ? `<img class="en-logo" src="${esc(row.logo_data)}" alt="">` : ""}
+      </header>
+      <dl class="en-fakta">${fakta.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      <h2>About the event</h2>
+      <p>${esc(t.event_summary)}</p>
+      <h2>Five highest residual risks</h2>
+      <table class="en-tabell">
+        <thead><tr><th>#</th><th>Event and key measures</th><th>Before</th><th>After measures</th></tr></thead>
+        <tbody>${d.topp.map((x) => `<tr><td>${x.nr}</td><td><strong>${esc(x.title)}</strong><br>${esc(x.explanation)}</td>
+          <td class="en-tall">${pill(x.h.s, x.h.k)}</td><td class="en-tall">${pill(x.h.s_etter, x.h.k_etter)}</td></tr>`).join("")}</tbody>
+      </table>
+      ${d.sanitet ? `<h2>Medical cover</h2>
+      <div class="en-san">
+        <table class="en-tabell en-santab"><thead><tr><th></th><th>Recommended¹</th>${d.sanitet.planlagt ? "<th>Planned</th>" : ""}${d.deltakere ? "<th>Participants²</th>" : ""}</tr></thead>
+          <tbody>${sanRader.map(([navn, i]) => `<tr><td>${navn}</td><td class="en-tall">${d.sanitet.anbefalt[i]}</td>${d.sanitet.planlagt ? `<td class="en-tall">${d.sanitet.planlagt[i]}</td>` : ""}${d.deltakere ? `<td class="en-tall">${d.deltakere[i]}</td>` : ""}</tr>`).join("")}</tbody></table>
+        <p>${esc(t.medical_summary)}${d.sanitet.antall ? ` Planned medical staff in total: ${esc(d.sanitet.antall)}.` : ""}${d.sanitet.enhet ? " A dedicated medical unit with extra equipment is recommended." : ""}</p>
+      </div>` : ""}
+      ${t.security_organisation ? `<h2>Security organisation</h2><p>${esc(t.security_organisation)}</p>` : ""}
+      <footer class="en-fot">
+        Summary of the Norwegian risk and vulnerability analysis (ROS) for this event, prepared ${esc(d.generert)} with Arros. The full Norwegian analysis is the governing document.
+        Risk = likelihood (L, 1–5) × consequence (C, 1–5): green 1–4, yellow 5–11, red 12–25.
+        ${d.sanitet ? `¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${esc(d.sanitet.poeng)} points).` : ""}${d.deltakere ? " ² Separate recommendation for participants." : ""}
+      </footer>
+    </div>`;
+  }
+
+  window.RosRender = { report, forside, engelskArk, engelskData, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
 })();

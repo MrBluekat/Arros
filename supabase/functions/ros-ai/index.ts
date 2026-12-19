@@ -1903,6 +1903,81 @@ async function oppdaterSvar(userId: string, body: any) {
   return { result, answers: nye, endret, kostnad_ore: kost, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
 }
 
+// ---------- Engelsk sammendrag (maks én A4-side) ----------
+// AI-en skriver bare teksten på engelsk. Hvilke hendelser som er med (de fem med høyest restrisiko), risikotall og
+// sanitetstall hentes fra analysen og settes inn av nettsiden, så de alltid stemmer med den norske analysen.
+// Svaret lagres i result.engelsk med et fingeravtrykk av analysen, og lages bare på nytt når analysen er endret.
+const TOOL_ENGELSK = {
+  name: "engelsk_sammendrag",
+  input_schema: {
+    type: "object",
+    properties: {
+      event_summary: { type: "string" },
+      hendelser: { type: "array", items: { type: "object", properties: {
+        nr: { type: "integer" }, title: { type: "string" }, explanation: { type: "string" } }, required: ["nr", "title", "explanation"] } },
+      medical_summary: { type: "string" },
+      security_organisation: { type: "string" },
+    },
+    required: ["event_summary", "hendelser", "medical_summary", "security_organisation"],
+  },
+};
+
+const toppRestrisiko = (hs: any[]) => [...hs].sort((a, b) =>
+  (b.risiko_etter ?? 0) - (a.risiko_etter ?? 0) || (b.risiko ?? 0) - (a.risiko ?? 0) || a.nr - b.nr).slice(0, 5);
+
+async function fingeravtrykk(row: any) {
+  const r = row.result ?? {};
+  const grunnlag = JSON.stringify([row.event, row.sanitet, row.answers, r.sammendrag, r.hendelser]);
+  const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(grunnlag));
+  return [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function engelsk(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const fp = await fingeravtrykk(row);
+  if (row.result?.engelsk?.fp === fp) return { engelsk: row.result.engelsk };
+
+  const hs = (row.result?.hendelser ?? []) as any[];
+  const topp = toppRestrisiko(hs);
+  const tabell = topp.map((h) =>
+    `${h.nr}. [${h.kategori}] ${h.hendelse}. Årsak: ${h.arsak}. Område: ${h.omrade || "-"}. ` +
+    `Før tiltak S${h.s}×K${h.k}=${h.risiko}, etter tiltak S${h.s_etter}×K${h.k_etter}=${h.risiko_etter}. ` +
+    `Risikoreduserende: ${(h.risikoreduserende ?? []).map((t: any) => t.tiltak).join("; ")}. ` +
+    `Konsekvensreduserende: ${(h.konsekvensreduserende ?? []).map((t: any) => t.tiltak).join("; ")}. Kommentar: ${h.kommentar || "-"}`).join("\n");
+  const { input, usage } = await claude({
+    context: eventContext(row),
+    prompt: "Lag et ENGELSK sammendrag av den ferdige ROS-analysen. Det skal få plass på én A4-side sammen med tabeller som nettsiden lager selv, " +
+      "og leses av internasjonale samarbeidspartnere (artister, crew, leverandører, gjester). Skriv på klart, nøkternt britisk engelsk, upersonlig, uten markdown.\n\n" +
+      `Norsk sammendrag fra analysen:\n${row.result?.sammendrag ?? ""}\n\n` +
+      `De fem hendelsene med høyest restrisiko (etter tiltak), i denne rekkefølgen:\n${tabell}\n\n` +
+      "Skriv:\n" +
+      "- event_summary: hva arrangementet er, hvor og når, publikum og de viktigste forholdene som påvirker sikkerheten. Maks 70 ord.\n" +
+      "- hendelser: én per hendelse over, samme nr og samme rekkefølge. title: kort engelsk tittel (maks 8 ord). explanation: hva som kan skje " +
+      "og de viktigste tiltakene, maks 35 ord. Ikke skriv risikotall; de vises i en egen kolonne.\n" +
+      "- medical_summary: kort om sanitetsberedskapen for publikum (og for deltakerne hvis det finnes) og hvordan arrangøren planlegger bemanningen " +
+      "i forhold til veilederens anbefaling, inkludert begrunnelsen hvis den avviker. Ikke gjenta antall personell; tallene vises i en egen tabell. " +
+      "Avstand til akuttmottak kan nevnes som i faktor I/J. Maks 45 ord.\n" +
+      "- security_organisation: sikkerhetsorganisasjonen slik arrangøren har beskrevet den (vaktselskap, antall vakter, verter, frivillige, roller). " +
+      "Bruk BARE det arrangøren selv har oppgitt i feltene eller svarene; ikke tiltak som analysen foreslår. Er ingenting oppgitt, skriv tom tekst. Maks 45 ord.\n" +
+      "Ikke legg til opplysninger som ikke står i analysen. Navn på steder, selskaper og personer beholdes som de er.",
+    tool: TOOL_ENGELSK,
+    maxTokens: 3000,
+    cache: false,
+  });
+  const etter = new Map(((input.hendelser ?? []) as any[]).map((x: any) => [Number(x.nr), x]));
+  const engelskData = {
+    fp, generert: new Date().toISOString(),
+    event_summary: str(input.event_summary, 900),
+    hendelser: topp.map((h) => ({ nr: h.nr, title: str(etter.get(h.nr)?.title, 120) || h.hendelse, explanation: str(etter.get(h.nr)?.explanation, 450) })),
+    medical_summary: str(input.medical_summary, 600),
+    security_organisation: str(input.security_organisation, 600),
+  };
+  const result = { ...row.result, engelsk: engelskData };
+  await save(row.id, { result, usage: addUsage(row.usage, usage, "engelsk") });
+  return { engelsk: engelskData };
+}
+
 // Admin: kvalitetsfunn i de siste analysene.
 async function adminKvalitet(userId: string) {
   const { data: p } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
@@ -1992,7 +2067,7 @@ Deno.serve(async (req) => {
 
     body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
-      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, kontroll, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport,
+      { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, kontroll, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport, engelsk,
         oppdater_svar: oppdaterSvar, admin_kvalitet: adminKvalitet };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");

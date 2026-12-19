@@ -11,7 +11,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121906">
+<link rel="stylesheet" href="css/style.css?v=2026121907">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -65,6 +65,25 @@
       <div class="row" style="justify-content:flex-end;gap:0.5rem;margin-top:0.6rem">
         <button type="button" class="btn ghost" id="e-avbryt">Avbryt</button>
         <button type="button" class="btn primary" id="e-ok">Eksporter</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="engelsk" aria-labelledby="en-tittel">
+    <form method="dialog" class="panel-body" novalidate>
+      <h2 id="en-tittel">Engelsk sammendrag</h2>
+      <p class="small muted" style="margin:0 0 0.8rem">Ett A4-ark på engelsk med den viktigste informasjonen: kort om arrangementet, de fem hendelsene med høyest restrisiko, sanitetsberedskapen og sikkerhetsorganisasjonen (hvis du har beskrevet den). Passer for internasjonale artister, crew, leverandører og samarbeidspartnere.</p>
+      <p class="small muted" style="margin:0 0 0.8rem">AI-en skriver teksten på engelsk. Risikotall og sanitetstall hentes direkte fra analysen. Sammendraget lages første gang du eksporterer, og lages på nytt bare hvis du har endret analysen siden.</p>
+      <span class="label small muted" style="display:block;margin-bottom:0.3rem">Format</span>
+      <div class="eksport-format">
+        <label><input type="radio" name="en-format" value="pdf" checked> PDF</label>
+        <label><input type="radio" name="en-format" value="word"> Word (.docx)</label>
+      </div>
+      <div class="jobber" id="en-jobber" hidden><span class="spinner" aria-hidden="true"></span><div><div>Skriver engelsk sammendrag …</div><div class="sub">Dette tar vanligvis 15–40 sekunder.</div></div></div>
+      <p class="error" id="en-feil" role="alert"></p>
+      <div class="row" style="justify-content:flex-end;gap:0.5rem;margin-top:0.6rem">
+        <button type="button" class="btn ghost" id="en-avbryt">Avbryt</button>
+        <button type="button" class="btn primary" id="en-ok">Eksporter</button>
       </div>
     </form>
   </dialog>
@@ -169,9 +188,9 @@
   <script src="js/vendor/supabase-js-2.120.1.js"></script>
   <script src="js/config.js?v=2026121901"></script>
   <script src="js/auth.js?v=2026121901"></script>
-  <script src="js/ros-render.js?v=2026121902"></script>
-  <script src="js/eksport-word.js?v=2026121902"></script>
+  <script src="js/ros-render.js?v=2026121903"></script>
+  <script src="js/eksport-word.js?v=2026121903"></script>
   <script src="js/send-bekreft.js"></script>
-  <script src="js/sider/ros.js?v=2026121904"></script>
+  <script src="js/sider/ros.js?v=2026121905"></script>
 </body>
 </html>

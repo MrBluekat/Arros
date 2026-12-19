@@ -39,11 +39,12 @@
         const egen = !!user && row.user_id === user.id;
         main.innerHTML = (row.eksempel ? '<div class="notice eksempel-merknad no-print">Dette er en eksempelanalyse laget med Arros. Artister, arrangør og ansvarlig person er oppdiktet.' +
           (egen ? " Du eier eksempelet og kan redigere det." : "") + "</div>" : "") + RosRender.report(row, { editable: egen });
-        if (!egen) main.querySelector("#btn-eksport")?.remove();
+        if (!egen) { main.querySelector("#btn-eksport")?.remove(); main.querySelector("#btn-engelsk")?.remove(); }
         main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
         document.getElementById("btn-ny-hendelse")?.addEventListener("click", () => apneNy());
         document.getElementById("btn-endre-svar")?.addEventListener("click", () => apneSvar());
         document.getElementById("btn-eksport")?.addEventListener("click", () => apneEksport());
+        document.getElementById("btn-engelsk")?.addEventListener("click", () => apneEngelsk());
         main.querySelectorAll("[data-tekst]").forEach((b) => b.addEventListener("click", () => apneTekst(b.dataset.tekst, b.dataset.indeks)));
         main.querySelectorAll('input[name="sorter-hendelser"]').forEach((r) => {
           r.checked = r.value === sortering;
@@ -550,6 +551,48 @@
         } catch (e) {
           $("e-feil").textContent = e.message || "Eksporten feilet.";
         } finally { knapper.forEach((b) => (b.disabled = false)); $("e-status").hidden = true; }
+      });
+
+      // ---------- Engelsk sammendrag (ett A4-ark, PDF eller Word) ----------
+      function apneEngelsk() {
+        $("en-feil").textContent = ""; $("en-jobber").hidden = true;
+        $("engelsk").showModal();
+      }
+      $("en-avbryt").addEventListener("click", () => $("engelsk").close());
+      const filnavnEn = (ext) => `Risk summary ${String(row.title || "event").replace(/[^\p{L}\p{N} _.-]+/gu, "").trim()}.${ext}`;
+      $("en-ok").addEventListener("click", async () => {
+        const format = document.querySelector('input[name="en-format"]:checked').value;
+        const valg = eksportValg();
+        const knapper = document.querySelectorAll("#engelsk button, #engelsk input"); knapper.forEach((b) => (b.disabled = true));
+        $("en-feil").textContent = ""; $("en-jobber").hidden = false;
+        try {
+          const [res] = await Promise.all([Auth.ros("engelsk", { id: row.id }), format === "word" ? lastDocx() : null]);
+          row.result = { ...row.result, engelsk: res.engelsk };
+          if (format === "word") {
+            const blob = await window.RosWord.engelsk(row, valg);
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob); a.download = filnavnEn("docx");
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            $("engelsk").close();
+          } else {
+            $("engelsk").close();
+            const ark = document.createElement("div");
+            ark.className = "en-utskrift"; ark.innerHTML = RosRender.engelskArk(row);
+            document.body.appendChild(ark);
+            const tittel = document.title;
+            document.title = filnavnEn("pdf").replace(/\.pdf$/, "");
+            const kl = ["skriv-engelsk", ...(valg.rammer ? [] : ["eks-uten-rammer"])];
+            document.body.classList.add(...kl);
+            document.body.style.setProperty("--eks-font", FONTER[valg.font]);
+            const rydd = () => { ark.remove(); document.title = tittel; document.body.classList.remove(...kl);
+              document.body.style.removeProperty("--eks-font"); window.removeEventListener("afterprint", rydd); };
+            window.addEventListener("afterprint", rydd);
+            setTimeout(() => window.print(), 50);
+          }
+        } catch (e) {
+          $("en-feil").textContent = e.message || "Kunne ikke lage sammendraget.";
+        } finally { knapper.forEach((b) => (b.disabled = false)); $("en-jobber").hidden = true; }
       });
 
       $("r-slett").addEventListener("click", () => {
