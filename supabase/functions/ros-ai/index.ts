@@ -586,6 +586,11 @@ function eventContext(row: any) {
     out.push("", `## Sanitetsberedskap (DSB vedlegg 2, bilag B)`,
       `Totalpoeng ${san.total}. Anbefalt: ${an.ambulanser} ambulanser, ${an.forstehjelpere} førstehjelpere, ${an.leger} leger, ${an.sykepleiere} sykepleiere` +
         `${an.egen_enhet ? ", egen enhet for sanitetsberedskap og ekstra utstyr" : ""}.`, ...(san.merknader ?? []).map((m: string) => `- ${m}`));
+    // Avstand og type akuttmottak fra beregningen, så resten av analysen bruker samme kjøretid og samme sykehus.
+    for (const l of (san.linjer ?? []).filter((x: any) => x.faktor === "I" || x.faktor === "J")) {
+      out.push(`Faktor ${l.faktor} (${l.navn}): ${l.valg}${l.begrunnelse ? `. ${l.begrunnelse}` : ""}`);
+    }
+    out.push("Når analysen omtaler avstand eller kjøretid til akuttmottak, skal den stemme med faktor I og J over. Bygger faktor I på et anslag, skal det omtales som et anslag, ikke som ukjent eller ikke funnet.");
     const kv = san.kundevalg;
     if (kv) out.push(kv.valg === "anbefalt" ? "Arrangøren legger anbefalingen til grunn."
       : `Arrangøren planlegger ${kv.valg === "faerre" ? "FÆRRE" : "FLERE"} enn anbefalt: ` + (kv.ambulanser !== undefined
@@ -1012,7 +1017,12 @@ async function analyser(userId: string, body: any) {
         ? "Lag 8–14 konkrete HMS-hendelser for mannskap, frivillige og innleide etter reglene for HMS, fordelt på opprigg, avvikling og nedrigg. "
         : "Ta med alle hendelser som er relevante for nettopp dette arrangementet: 6–12 hendelser for disse kategoriene. Det er bedre med litt for mange enn for få. ") +
       (gruppe.includes("Vær og klima") ? "Hver naturfare som researchen om stedet nevner (flom, overvann, snøsmelting, skred o.l.) skal være en egen hendelse, " +
-        "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 6–12. " : "") +
+        "også når den er sjelden, så lenge den kan ventes minst én gang per 50 år; se reglene for naturfarer. Disse kommer i tillegg til de 6–12. " +
+        (row.event.miljo === "Innendørs"
+          ? "Arrangementet er innendørs. Ta bare med vær som faktisk rammer publikum eller mannskap ute (kø, adkomst, tømming, lasting) eller bygget (f.eks. vann inn i bygget eller strømbrudd). " +
+            "Vær med samme virkning skal være én hendelse (f.eks. regn, kulde og vind mens publikum står i kø blir «Dårlig vær i køen før åpning»). " +
+            "Ikke ta med vær som ikke berører et innendørsarrangement (f.eks. torden eller storm når alle er inne). Hver naturfare er fortsatt én hendelse, men ikke flere for samme naturfare. "
+          : "") : "") +
       "Hold begrunnelse og årsak korte (én setning). Gi også områdene arrangementet deles inn i: bruk steder arrangøren eller researchen nevner, ett navn per sted, og ikke lag egne områder for utstyr arrangøren ikke har nevnt. Velg område og fase som passer hendelsen (f.eks. montering av tivoli i tivoliområdet, oppheng av pynt i opprigg). " +
       "Dekk alle kategoriene i gruppen som er relevante for arrangementet.",
     tool: { ...TOOL_HENDELSER, input_schema: medKategorier(TOOL_HENDELSER.input_schema, gruppe, faserFor(row.event)) },
@@ -1366,7 +1376,7 @@ async function kontroll(userId: string, body: any) {
       prompt: "Her er den ferdige ROS-analysen:\n\n" + analyse + "\n\n" +
         "Kontroller analysen før den leveres til arrangøren. Finn og rett:\n" +
         "1) Tekst som strider mot det arrangøren har oppgitt: tidspunkter og åpningstider, datoer, steder og navn på steder, antall publikum og deltakere, distanser, og det arrangøren har svart på oppfølgingsspørsmålene.\n" +
-        "2) Tekst som strider mot andre deler av analysen, f.eks. et antall ambulanser eller sanitetspersonell som ikke stemmer med sanitetsvurderingen, eller et tiltak som motsier et annet.\n" +
+        "2) Tekst som strider mot andre deler av analysen, f.eks. et antall ambulanser eller sanitetspersonell som ikke stemmer med sanitetsvurderingen, kjøretid eller avstand til akuttmottak som ikke stemmer med faktor I og J i sanitetsberegningen, eller et tiltak som motsier et annet.\n" +
         "3) Tidslogikk som ikke går opp, f.eks. at publikum skal være borte før noe starter når arrangementet varer lenger.\n" +
         "4) Åpenbare skrivefeil (f.eks. tre like bokstaver på rad eller feilstavede fagord).\n" +
         "5) Tekst som tillegger arrangøren noe arrangøren ikke har oppgitt (f.eks. en forutsetning om et forbud eller en ordning arrangøren ikke har nevnt), og begrunnelser som bygger på anslag fra researchen der arrangøren har oppgitt noe annet. Skriv om teksten slik at den holder seg til det arrangøren har oppgitt.\n" +
