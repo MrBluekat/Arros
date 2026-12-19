@@ -120,6 +120,13 @@
         [e.bmm ? "Inngang" : "Nivå", sp.niva], ["Program", sp.program], ...(sp.ekstra || []).map((f) => [f.navn, f.verdi])] : [])(e.idrett || e.lop || e.bmm),
     ].filter(([, v]) => v);
     inn.push(tabell(fakta.map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
+    // Stedsprofil fra «Mine steder», slik den var da analysen ble laget.
+    const spRader = RosRender.stedRader(e.sted_profil);
+    if (spRader.length) {
+      inn.push(h2(`Stedsprofil: ${e.sted_profil.navn}`));
+      inn.push(p("Beskrivelsen av stedet er lagret av arrangøren og brukt i analysen.", { run: { italics: true, size: 18 } }));
+      inn.push(tabell(spRader.map(([k, v]) => new TableRow({ cantSplit: true, children: [celle(k, { fet: true, bredde: 28, fyll: "F4F6F8" }), celle(v, { bredde: 72 })] }))));
+    }
 
     // Sammendrag
     const teller = (etter) => { const c = { rød: 0, gul: 0, grønn: 0 }; hs.forEach((h) => c[etter ? sone(h.s_etter, h.k_etter) : sone(h.s, h.k)]++); return c; };

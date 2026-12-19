@@ -46,6 +46,15 @@
     return false;
   }
 
+  // Stedsprofil fra «Mine steder» (kopiert inn i analysen). Samme felt og rekkefølge som js/steder.js.
+  const STED_FELT = [["omrader", "Områder på stedet"], ["kapasitet", "Godkjent kapasitet per oppsett"], ["innganger", "Innganger, utganger og rømningsveier"],
+    ["nodetater", "Adkomst for nødetatene"], ["tekniske", "Brannanlegg og tekniske anlegg"], ["ordninger", "Faste ordninger på stedet"],
+    ["utfordringer", "Kjente utfordringer og tidligere hendelser"], ["annet", "Annet om stedet"]];
+  function stedRader(sp) {
+    if (!sp) return [];
+    return [["Vanligvis", sp.miljo], ...STED_FELT.map(([id, navn]) => [navn, sp.felter?.[id]])].filter(([, v]) => v);
+  }
+
   function byCategory(hs) {
     const groups = new Map();
     hs.forEach((h) => { if (!groups.has(h.kategori)) groups.set(h.kategori, []); groups.get(h.kategori).push(h); });
@@ -207,6 +216,8 @@
         [e.lop ? "Deltakere" : e.bmm ? "Boder, stands eller utstillere" : "Utøvere / deltakere", e.bmm && !sp.utovere ? "" : Number(sp.utovere || 0).toLocaleString("nb-NO")],
         [e.bmm ? "Inngang" : "Nivå", sp.niva], ["Program", sp.program], ...(sp.ekstra || []).map((f) => [f.navn, f.verdi])].filter(([, v]) => v)
         .map(([k, v]) => `<div class="panel fact"><span class="small">${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}</div>` : "")(e.idrett || e.lop || e.bmm)}
+      ${(rader => rader.length ? `<div class="panel stedsprofil" style="margin-top:0.7rem"><div class="panel-head"><span>Stedsprofil: ${esc(e.sted_profil.navn)}</span><span class="small">Lagret av arrangøren</span></div>
+        <div class="panel-body"><dl class="kv">${rader.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div></div>` : "")(stedRader(e.sted_profil))}
       ${r.omrader?.length ? `<details class="klapp no-print" style="margin-top:0.7rem"><summary class="small">Områder i analysen (${r.omrader.length})</summary><p class="small">${r.omrader.map(esc).join(" · ")}</p></details>` : ""}
     </section>
 
@@ -365,5 +376,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD };
+  window.RosRender = { report, forside, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
 })();

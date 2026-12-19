@@ -154,9 +154,34 @@
     // Stedsøk
     StedSok.attach($("f-sted"), $("sted-list"), (s) => {
       sted = s;
+      // Velger kunden et annet sted selv, brukes ikke lenger den lagrede stedsprofilen.
+      if (lagretSted && (!s || s.lat !== lagretSted.adresse?.lat || s.lon !== lagretSted.adresse?.lon)) { lagretSted = null; $("f-lagret").value = ""; }
       const p = $("sted-picked");
       p.classList.toggle("hidden", !s);
       if (s) p.textContent = `✓ ${s.tekst}${s.kommune && !s.tekst.includes(s.kommune) ? " (" + s.kommune + ")" : ""}`;
+    });
+
+    // ---------- Lagrede steder («Mine steder» i kontrollpanelet) ----------
+    let lagretSted = null, mineSteder = [];
+    async function lastSteder() {
+      try { mineSteder = await Steder.liste(); } catch { mineSteder = []; }
+      $("box-lagret").hidden = !mineSteder.length;
+      $("h-steder-tips").classList.toggle("hidden", mineSteder.length > 0);
+      $("f-lagret").innerHTML = '<option value="">Nei, jeg beskriver stedet her</option>' +
+        mineSteder.map((st) => `<option value="${st.id}">${esc(st.navn)}${st.adresse?.tekst && st.adresse.tekst !== st.navn ? " – " + esc(st.adresse.tekst) : ""}</option>`).join("");
+    }
+    $("f-lagret").addEventListener("change", () => {
+      const st = mineSteder.find((x) => x.id === $("f-lagret").value);
+      lagretSted = st || null;
+      if (!st) return;
+      sted = st.adresse; $("f-sted").value = st.adresse?.tekst || "";
+      const p = $("sted-picked"); p.classList.remove("hidden");
+      p.textContent = `✓ ${st.adresse.tekst}${st.adresse.kommune && !st.adresse.tekst.includes(st.adresse.kommune) ? " (" + st.adresse.kommune + ")" : ""} · lagret sted «${st.navn}»`;
+      if (st.omrade && !$("f-omrade").value.trim()) $("f-omrade").value = st.omrade;
+      // Miljø fra profilen. Flere valg krysses bare av når arrangementstypen tillater det (byfest, messe og marked).
+      const valg = Steder.MILJO.filter((m) => (st.miljo || "").toLowerCase().includes(m.toLowerCase()));
+      const bokser = [...document.querySelectorAll('input[name="miljo"]')];
+      if (valg.length === 1 || bokser[0]?.type === "checkbox") bokser.forEach((i) => (i.checked = valg.includes(i.value)));
     });
 
     // Forklaring av sikkerhetsbefaring i et eget vindu, så skjemaet ikke flytter seg.
@@ -251,7 +276,7 @@
         idrett: arrtype === "Idrettsarrangement" ? sportData() : undefined,
         lop: arrtype === Lop.TYPE ? sportData() : undefined,
         bmm: arrtype === Bmm.TYPE ? sportData() : undefined,
-        adresse: sted, omrade: $("f-omrade").value.trim(), miljo, dato_fra: $("f-fra").value, dato_til: $("f-til").value || $("f-fra").value, tidspunkt: $("f-tid").value.trim(),
+        adresse: sted, omrade: $("f-omrade").value.trim(), miljo, sted_profil: lagretSted ? Steder.kopi(lagretSted) : undefined, dato_fra: $("f-fra").value, dato_til: $("f-til").value || $("f-fra").value, tidspunkt: $("f-tid").value.trim(),
       };
       if (!g.navn) return (err.textContent = "Gi arrangementet et navn.");
       if (!arrtype) return (err.textContent = "Velg type arrangement.");
@@ -678,6 +703,7 @@
       const user = await Auth.requireUser();
       if (!user) return;
       await Auth.loadProfile(); await Auth.syncTheme();
+      if (!analysisId) lastSteder();
       if (analysisId) {
         const { data: row } = await sb.from("ros_analyses").select("id,status,event,questions,answers,research,sanitet,profiler").eq("id", analysisId).maybeSingle();
         if (!row) { globalError("Fant ikke analysen."); analysisId = null; }

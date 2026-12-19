@@ -11,7 +11,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121904">
+<link rel="stylesheet" href="css/style.css?v=2026121905">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -85,12 +85,18 @@
           <div class="hint">Alle tilskuere samlet, også bortesupportere og andre grupper. Utøvere, deltakere, artister og personell kommer i tillegg.</div></div>
 
         <div class="section-label">2 · Lokasjon</div>
+        <div class="field" id="box-lagret" hidden>
+          <label for="f-lagret">Bruk et lagret sted</label>
+          <select id="f-lagret"><option value="">Nei, jeg beskriver stedet her</option></select>
+          <div class="hint">Stedet, området og beskrivelsen fra «Mine steder» blir med i analysen. Du kan fortsatt skrive inn det som bare gjelder dette arrangementet.</div>
+        </div>
         <div class="field autocomplete">
           <label for="f-sted" id="l-sted">Adresse eller sted *</label>
           <input id="f-sted" placeholder="Søk etter adresse, park, arena eller sted" role="combobox" aria-autocomplete="list" aria-controls="sted-list">
           <ul id="sted-list" class="ac-list hidden" role="listbox"></ul>
           <div id="sted-picked" class="picked hidden"></div>
           <div class="hint" id="h-sted">Velg fra listen, så Arros vet nøyaktig hvor det er. Arros undersøker flom, skred, vær og andre kjente farer på stedet.</div>
+          <div class="hint hidden" id="h-steder-tips">Har du flere arrangementer på samme sted? Under «Mine steder» i kontrollpanelet kan du beskrive stedet grundig én gang og velge det her neste gang. Det er valgfritt.</div>
         </div>
         <!-- Bare for løp, ritt og renn: andre startsteder og målområdet -->
         <div class="field hidden" id="box-mal">
@@ -249,6 +255,7 @@
   <script src="js/config.js?v=2026121901"></script>
   <script src="js/auth.js?v=2026121901"></script>
   <script src="js/sted-sok.js"></script>
+  <script src="js/steder.js?v=2026121901"></script>
   <script src="js/sanitet-skjema.js"></script>
   <script src="js/send-bekreft.js"></script>
   <script src="js/ansvar.js"></script>
@@ -256,6 +263,6 @@
   <script src="js/lop.js?v=2026121806"></script>
   <script src="js/bmm.js?v=2026121806"></script>
   <script src="js/elementer.js?v=2026121806"></script>
-  <script src="js/sider/ny-ros.js?v=2026121904"></script>
+  <script src="js/sider/ny-ros.js?v=2026121906"></script>
 </body>
 </html>

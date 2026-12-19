@@ -53,3 +53,10 @@ også når svaret er «trenger ingen endring».
 - [ ] Deploy `ros-ai` med alle filene, og sammenlign det som ligger i Supabase med filene her.
 - [ ] Test steg 1–3 og rapporten med Playwright før push.
 - [ ] Kjør én ekte analyse av typen og les gjennom spørsmål, hendelser og ordbruk.
+
+## Mine steder (stedsprofiler)
+
+Kunden kan lagre steder under «Mine steder» i kontrollpanelet (tabellen `steder`, bare eieren har tilgang). Det er valgfritt.
+Velger kunden et lagret sted i steg 1, sendes en kopi av profilen med som `event.sted_profil`. Kopien endres ikke når profilen endres senere.
+AI-en får profilen i konteksten som opplysninger fra arrangøren (går foran researchen), oppfølgingsspørsmålene spør ikke om det som står der,
+og researchen om stedet konsentrerer seg om det profilen ikke dekker. Feltene står i `js/steder.js`, `STED_FELT` i `ros-ai/index.ts` og `STED_FELT` i `js/ros-render.js`. Hold dem like.

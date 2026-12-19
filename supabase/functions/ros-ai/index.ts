@@ -65,6 +65,20 @@ const MILJO_GYLDIG = new Set(
     .map((v) => v.map((x, i) => (i ? x.toLowerCase() : x)).join(v.length > 2 ? ", " : " og ").replace(/, ([^,]*)$/, " og $1")),
 );
 const flereMiljo = (m: string) => !MILJO.includes(m);
+// Stedsprofil fra «Mine steder» (js/steder.js). Kopieres inn i analysen når den opprettes.
+const STED_FELT: [string, string][] = [
+  ["omrader", "Områder på stedet"], ["kapasitet", "Godkjent kapasitet per oppsett"], ["innganger", "Innganger, utganger og rømningsveier"],
+  ["nodetater", "Adkomst for nødetatene"], ["tekniske", "Brannanlegg og tekniske anlegg"], ["ordninger", "Faste ordninger på stedet"],
+  ["utfordringer", "Kjente utfordringer og tidligere hendelser"], ["annet", "Annet om stedet"],
+];
+function cleanStedProfil(p: any) {
+  if (!p || typeof p !== "object") return undefined;
+  const navn = str(p.navn, 150);
+  if (!navn) return undefined;
+  const inn = p.felter && typeof p.felter === "object" ? p.felter : {};
+  const felter = Object.fromEntries(STED_FELT.map(([id]) => [id, str(inn[id], 2000)]).filter(([, v]) => v));
+  return { id: str(p.id, 60), navn, omrade: str(p.omrade, 200), miljo: str(p.miljo, 80), oppdatert: str(p.oppdatert, 40), felter };
+}
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -495,6 +509,7 @@ function cleanGrunnlag(g: any) {
     idrett: arrtype === "Idrettsarrangement" ? cleanIdrett(g.idrett) : undefined,
     lop: arrtype === LOP_TYPE ? cleanLop(g.lop) : undefined,
     bmm: arrtype === BMM_TYPE ? cleanBmm(g.bmm) : undefined,
+    sted_profil: cleanStedProfil(g.sted_profil),
   };
   if (!out.navn) throw new HttpError(400, "Gi arrangementet et navn.");
   if (arrtype === "Annet" && !out.annen_type) throw new HttpError(400, "Beskriv hva slags arrangement det er.");
@@ -555,6 +570,15 @@ function eventContext(row: any) {
   if (e.arrtype === "Idrettsarrangement") out.push(...idrettKontekst(e.idrett));
   if (e.arrtype === LOP_TYPE) out.push(...Lop.lopKontekst(e.lop));
   if (e.arrtype === BMM_TYPE) out.push(...Bmm.bmmKontekst(e.bmm));
+  const sp = e.sted_profil;
+  if (sp) {
+    out.push("", `## Stedsprofil fra arrangøren: ${sp.navn}`,
+      "Arrangøren har lagret en grundig beskrivelse av stedet som brukes ved flere arrangementer. Den regnes som opplysninger fra arrangøren og går foran researchen. " +
+      "Strider researchen mot stedsprofilen (f.eks. kapasitet eller antall nødutganger), skal avviket stå under forutsetninger. Kapasitet for andre oppsett enn dette arrangementet " +
+      "skal ikke overføres. Det arrangøren har skrevet for dette arrangementet, går foran stedsprofilen.");
+    if (sp.miljo) out.push(`Vanligvis: ${sp.miljo}`);
+    for (const [id, navn] of STED_FELT) if (sp.felter?.[id]) out.push(`${navn}: ${sp.felter[id]}`);
+  }
   const r = row.research ?? {};
   const deler: [string, string][] = [["arrangement", e.arrtype === "Musikkarrangement" ? "Artister og publikum" : e.arrtype === "Idrettsarrangement" ? "Idretten og deltakerne" : e.arrtype === LOP_TYPE ? "Løpet og deltakerne" : e.arrtype === BMM_TYPE ? "Arrangementet og publikum" : "Arrangementstypen"], ["lokasjon", "Stedet"], ["dato", "Dato, årstid og vær"], ["samtidig", "Samtidige hendelser"]];
   if (deler.some(([k]) => r[k]?.tekst)) {
@@ -783,6 +807,10 @@ async function researchSteg(userId: string, body: any) {
     prompts.lokasjon = Lop.lokasjonPrompt(e, felles);
     prompts.dato += Lop.datoTillegg(e);
   }
+  if (e.sted_profil) {
+    prompts.lokasjon += ` Arrangøren har en stedsprofil for ${e.sted_profil.navn} (se over). Bruk ikke søk på det profilen allerede beskriver. ` +
+      "Prioriter tidligere hendelser, avbrudd og evakueringer på stedet, naturfarer og opplysninger som kan stride mot profilen (f.eks. kapasitet), og si fra om slike avvik.";
+  }
   const met = await varsel(e);
   if (met) prompts.dato += `\n\n${met}\nTa med varselet i oppsummeringen.`;
 
@@ -862,7 +890,7 @@ async function detaljer(userId: string, body: any) {
         "sikkerhetsorganisasjon eller beskrivelsen. For idrettsarrangement gjelder det også undertype, idrett, antall utøvere, nivå, " +
         "program og de ekstra feltene under «Mal for idrettsarrangement». For løp, ritt og renn gjelder det også undertype, antall deltakere, nivå, " +
         "program og feltene under «Mal for løp, ritt og renn». For byfest, messe og marked gjelder det også undertype, antall boder eller stands, inngang, " +
-        "program og feltene under «Mal for byfest, messe og marked». Spør bare om detaljer som faktisk mangler.\n" +
+        "program og feltene under «Mal for byfest, messe og marked». Det gjelder også alt som står i stedsprofilen fra arrangøren. Spør bare om detaljer som faktisk mangler.\n" +
         (besvart.length ? `- Disse er allerede besvart, og det skal ikke spørres om dem igjen, heller ikke med andre ord: ${besvart.join("; ")}.\n` : "") +
         "- Ikke spør om sanitetsbemanning; den håndteres for seg.\n" +
         "- Tyder researchen på at adressen hører til et bygg eller et annet sted enn der arrangementet foregår (f.eks. en hall når arrangementet er utendørs), " +

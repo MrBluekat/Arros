@@ -307,3 +307,68 @@
         finally { knapp.disabled = false; knapp.textContent = "Send melding"; }
       });
     })();
+
+    // ---------- Mine steder ----------
+    (() => {
+      const $$ = (id) => document.getElementById(id);
+      const escS = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const dlg = $$("sted-dialog"), form = $$("sted-form"), feil = $$("st-feil");
+      let steder = [], aktiv = null, valgtAdresse = null;
+
+      $$("st-miljo").innerHTML = Steder.MILJO.map((m) => `<label><input type="checkbox" value="${escS(m)}">${escS(m)}</label>`).join("");
+      $$("st-felter").innerHTML = Steder.FELT.map((f) => `<div class="field"><label for="st-f-${f.id}">${escS(f.navn)}</label>` +
+        `<textarea id="st-f-${f.id}" rows="3" maxlength="${Steder.MAKS_FELT}" placeholder="${escS(f.ph)}"></textarea></div>`).join("");
+
+      const visValgt = (a) => {
+        const p = $$("st-sted-picked");
+        p.classList.toggle("hidden", !a);
+        if (a) p.textContent = `✓ ${a.tekst}${a.kommune && !a.tekst.includes(a.kommune) ? " (" + a.kommune + ")" : ""}`;
+      };
+      StedSok.attach($$("st-sted"), $$("st-sted-list"), (s) => { valgtAdresse = s; visValgt(s); });
+
+      // Miljø lagres som én tekst, f.eks. «Innendørs og utendørs», i samme form som i skjemaet for ny analyse.
+      const miljoTekst = (valgt) => valgt.length ? valgt.map((x, i) => (i ? x.toLowerCase() : x)).join(valgt.length > 2 ? ", " : " og ").replace(/, ([^,]*)$/, " og $1") : "";
+      const miljoValg = (tekst) => Steder.MILJO.filter((m) => (tekst || "").toLowerCase().includes(m.toLowerCase()));
+
+      async function last() {
+        try { steder = await Steder.liste(); } catch (e) { $$("steder-liste").innerHTML = `<p class="error-text">${escS(e.message)}</p>`; return; }
+        $$("steder-count").textContent = steder.length;
+        $$("steder-liste").innerHTML = steder.length ? '<ul class="ros-list steder-liste">' + steder.map((st) =>
+          `<li><a href="#" data-sted="${st.id}"><div><strong>${escS(st.navn)}</strong><div class="meta">${escS(st.adresse?.tekst || "")} · ` +
+          `${Steder.utfylt(st)} av ${Steder.FELT.length} felt beskrevet</div></div><span class="badge">Rediger</span></a></li>`).join("") + "</ul>" : "";
+        $$("steder-liste").querySelectorAll("[data-sted]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); apne(steder.find((x) => x.id === a.dataset.sted)); }));
+      }
+
+      function apne(st) {
+        aktiv = st || null; feil.textContent = "";
+        $$("sted-tittel").textContent = st ? "Rediger sted" : "Nytt sted";
+        $$("st-slett").hidden = !st;
+        $$("st-navn").value = st?.navn || ""; $$("st-omrade").value = st?.omrade || "";
+        valgtAdresse = st?.adresse || null; $$("st-sted").value = st?.adresse?.tekst || ""; visValgt(valgtAdresse);
+        const m = miljoValg(st?.miljo);
+        $$("st-miljo").querySelectorAll("input").forEach((i) => (i.checked = m.includes(i.value)));
+        Steder.FELT.forEach((f) => ($$("st-f-" + f.id).value = st?.felter?.[f.id] || ""));
+        dlg.showModal(); $$("st-navn").focus();
+      }
+
+      $$("sted-ny").addEventListener("click", () => apne(null));
+      $$("st-avbryt").addEventListener("click", () => dlg.close());
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault(); feil.textContent = "";
+        const knapp = $$("st-lagre"); knapp.disabled = true;
+        try {
+          await Steder.lagre({
+            id: aktiv?.id, navn: $$("st-navn").value, omrade: $$("st-omrade").value, adresse: valgtAdresse,
+            miljo: miljoTekst([...$$("st-miljo").querySelectorAll("input:checked")].map((i) => i.value)),
+            felter: Object.fromEntries(Steder.FELT.map((f) => [f.id, $$("st-f-" + f.id).value])),
+          });
+          dlg.close(); await last();
+        } catch (e) { feil.textContent = e.message; }
+        finally { knapp.disabled = false; }
+      });
+      $$("st-slett").addEventListener("click", async () => {
+        if (!aktiv || !confirm(`Slette «${aktiv.navn}»? Analyser som allerede er laget, beholder beskrivelsen.`)) return;
+        try { await Steder.slett(aktiv.id); dlg.close(); await last(); } catch (e) { feil.textContent = e.message; }
+      });
+      last();
+    })();

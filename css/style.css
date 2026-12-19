@@ -855,3 +855,11 @@ button.befaring-lenke:hover { background: none; filter: none; text-decoration: u
 .sorter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0.6rem 0 0.7rem; }
 .sorter label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.88rem; cursor: pointer; }
 .sorter input { width: auto; margin: 0; }
+
+/* Mine steder (kontrollpanelet) */
+dialog.sted-dialog { max-width: 720px; width: calc(100% - 2rem); }
+dialog.sted-dialog .panel-body { max-height: calc(100vh - 4rem); overflow: auto; }
+.sted-dialog .st-to { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+@media (max-width: 640px) { .sted-dialog .st-to { grid-template-columns: 1fr; } }
+.sted-dialog textarea { min-height: 4.5rem; }
+.steder-liste { margin-bottom: 0.7rem; }
