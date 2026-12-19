@@ -2,6 +2,9 @@
 <html lang="no">
 <head>
 <meta charset="utf-8">
+<!-- Innholdspolicy: bare kode og skrifter fra arros.events, og nettverkskall bare til Supabase og stedssøket. Endres i alle HTML-filene samtidig. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://mmxavsenbszjvtssrwuv.supabase.co wss://mmxavsenbszjvtssrwuv.supabase.co https://ws.geonorge.no https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vilkår for bruk – Arros</title>
 <meta name="description" content="Vilkårene for å bruke Arros.">
@@ -9,7 +12,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121902">
+<link rel="stylesheet" href="css/style.css?v=2026121903">
 </head>
 <body>
   <header class="topbar">
@@ -103,6 +106,6 @@
     </div>
   </footer>
 
-  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+  <script src="js/sider/aar.js?v=2026121903"></script>
 </body>
 </html>

@@ -2,6 +2,9 @@
 <html lang="no">
 <head>
 <meta charset="utf-8">
+<!-- Innholdspolicy: bare kode og skrifter fra arros.events, og nettverkskall bare til Supabase og stedssøket. Endres i alle HTML-filene samtidig. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://mmxavsenbszjvtssrwuv.supabase.co wss://mmxavsenbszjvtssrwuv.supabase.co https://ws.geonorge.no https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Personvernerklæring – Arros</title>
 <meta name="description" content="Hvordan Arros behandler personopplysninger.">
@@ -9,7 +12,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121902">
+<link rel="stylesheet" href="css/style.css?v=2026121903">
 </head>
 <body>
   <header class="topbar">
@@ -24,7 +27,7 @@
     <article class="container juridisk">
 <h1>Personvernerklæring</h1>
 <p class="ingress">Her står det hvilke personopplysninger Arros behandler, hvorfor, hvor lenge de lagres og hvilke rettigheter du har.</p>
-<p class="small muted">Sist oppdatert: 13. desember 2026</p>
+<p class="small muted">Sist oppdatert: 19. desember 2026</p>
 
 <h2>1. Behandlingsansvarlig</h2>
 <p>Arros (arros.events) drives av <strong>Riis Omsorg og Sikkerhet</strong>, org.nr. 916 853 440 MVA, Oslo. Det er vi som er behandlingsansvarlig for personopplysningene som beskrives her.</p>
@@ -90,9 +93,8 @@
     <tr><td>Anthropic</td><td>AI-modellen (Claude) som gjør research og lager analysen. Får innholdet du legger inn om arrangementet, ikke navn eller e-post fra kontoen din. Innholdet brukes ikke til å trene modeller.</td><td>USA</td></tr>
     <tr><td>Stripe</td><td>Kortbetaling. Får e-postadressen din og beløpet, og du legger inn kortopplysningene direkte hos Stripe. Vi ser aldri kortnummeret.</td><td>Irland (EU) og USA</td></tr>
     <tr><td>Resend</td><td>Sender meldinger fra kontaktskjemaet til oss på e-post.</td><td>USA</td></tr>
-    <tr><td>GitHub Pages</td><td>Leverer selve nettsidene (serverlogger).</td><td>USA og globalt</td></tr>
-    <tr><td>jsDelivr</td><td>Leverer programbiblioteker til nettsiden (serverlogger).</td><td>Globalt</td></tr>
-    <tr><td>Google</td><td>Skrifttypene på siden lastes fra Google Fonts, som da ser IP-adressen din. Og innlogging, hvis du velger å logge inn med Google.</td><td>USA og globalt</td></tr>
+    <tr><td>GitHub Pages</td><td>Leverer selve nettsidene, skrifttypene og programbibliotekene (serverlogger).</td><td>USA og globalt</td></tr>
+    <tr><td>Google</td><td>Innlogging, hvis du velger å logge inn med Google.</td><td>USA og globalt</td></tr>
   </tbody>
 </table>
 <p>Når du søker etter sted, sendes søketeksten til Kartverket (Geonorge) og til stedssøket Photon (Komoot, Tyskland). Til værvarselet sendes bare koordinatene for stedet til Meteorologisk institutt. Søketekst og koordinater er ikke knyttet til deg.</p>
@@ -136,6 +138,6 @@
     </div>
   </footer>
 
-  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+  <script src="js/sider/aar.js?v=2026121903"></script>
 </body>
 </html>
