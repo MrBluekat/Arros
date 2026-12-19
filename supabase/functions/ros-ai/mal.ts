@@ -5,7 +5,7 @@
 // Endrer du innholdet her: øk TEMPLATE_VERSION.
 // ============================================================================
 
-export const TEMPLATE_VERSION = "2026-12-19.6";
+export const TEMPLATE_VERSION = "2026-12-19.7";
 
 export const SANNSYNLIGHET = [
   { v: 1, navn: "Usannsynlig", tekst: "Ikke kjent fra lignende arrangementer. Kan bare skje under helt spesielle omstendigheter." },
@@ -22,6 +22,14 @@ export const KONSEKVENS = [
   { v: 4, navn: "Kritisk", tekst: "Dødsfall. Større evakuering. Arrangementet stanses." },
   { v: 5, navn: "Katastrofalt", tekst: "Flere døde og mange skadde. Masseskadehendelse." },
 ];
+
+// «De største risikoene»: høyest restrisiko først, ved likhet høyest konsekvens etter tiltak, så høyest risiko før tiltak.
+// Samme regel brukes i js/ros-render.js (storsteRisikoer) og i de engelske sammendragene.
+export const STORSTE_ANTALL = 5;
+export function sorterRestrisiko<T extends { nr: number; risiko?: number; risiko_etter?: number; k_etter?: number }>(hs: T[]): T[] {
+  return [...hs].sort((a, b) => (b.risiko_etter ?? 0) - (a.risiko_etter ?? 0) || (b.k_etter ?? 0) - (a.k_etter ?? 0) ||
+    (b.risiko ?? 0) - (a.risiko ?? 0) || a.nr - b.nr);
+}
 
 // Risiko = S x K. Tre soner som i DSB-veilederen, figur 4.
 export function sone(s: number, k: number): "grønn" | "gul" | "rød" {
@@ -288,12 +296,11 @@ export const TOOL_OPPSUMMERING = {
     properties: {
       sammendrag: { type: "string", description: "4–7 setninger om arrangementet, risikobildet og de viktigste tiltakene" },
       akseptert_risikoniva: { type: "string", description: "Forslag til akseptert risikonivå (DSB 2.1.2) som ledelsen må vurdere" },
-      storste_risikoer: { type: "array", items: { type: "integer" }, description: "Nr på de 3–6 viktigste hendelsene" },
       forutsetninger: { type: "array", items: { type: "string" } },
       avgrensninger: { type: "array", items: { type: "string" } },
       neste_steg: { type: "array", items: { type: "string" }, description: "Hva arrangøren bør gjøre videre" },
     },
-    required: ["sammendrag", "akseptert_risikoniva", "storste_risikoer", "forutsetninger", "avgrensninger", "neste_steg"],
+    required: ["sammendrag", "akseptert_risikoniva", "forutsetninger", "avgrensninger", "neste_steg"],
   },
 };
 

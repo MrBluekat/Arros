@@ -141,7 +141,7 @@
     inn.push(h2("Forslag til akseptert risikonivå"));
     inn.push(liten(medDsb ? "DSB 2.1.2 – må fastsettes av arrangementsledelsen" : "Må fastsettes av arrangementsledelsen"));
     inn.push(p(r.akseptert_risikoniva));
-    const storste = (r.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
+    const storste = window.RosRender.storsteRisikoer(r);
     if (storste.length) {
       inn.push(h2("De største risikoene"));
       storste.forEach((h) => inn.push(punkt(`${h.nr}. ${h.hendelse} – uten tiltak ${h.s * h.k}, etter tiltak ${h.s_etter * h.k_etter}`)));

@@ -11,7 +11,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
-  KATEGORIER, FASER as FASER_LISTE, FASER_LOP,
+  KATEGORIER, FASER as FASER_LISTE, FASER_LOP, sorterRestrisiko, STORSTE_ANTALL,
 } from "./mal.ts";
 import { beregn, omregn, medBemanning, profilVerktoy, DELTAKERSANITET } from "./sanitet.ts";
 import { NIVAER, undertype, idrettKontekst } from "./idrett.ts";
@@ -1317,10 +1317,15 @@ async function oppsummer(userId: string, body: any) {
   const ikkeGronn = hs.filter((h) => h.sone_etter !== "grønn").map((h) => `${h.nr} ${h.hendelse} (${h.sone_etter})`);
   const fakta = `Fakta som skal brukes nøyaktig (ikke tell selv): ${hs.length} hendelser. Før tiltak: ${fr.rod} røde, ${fr.gul} gule og ${fr.gronn} grønne. ` +
     `Etter tiltak: ${et.rod} røde, ${et.gul} gule og ${et.gronn} grønne.` + (ikkeGronn.length ? ` Hendelser som ikke er grønne etter tiltak: ${ikkeGronn.join("; ")}.` : "");
+  // «De største risikoene» regnes ut her (høyest restrisiko), ikke av AI-en, så listen alltid følger samme regel.
+  const storste = sorterRestrisiko(hs).slice(0, STORSTE_ANTALL);
+  const storsteTekst = "De største risikoene i analysen (regnet ut etter høyest restrisiko etter tiltak, i denne rekkefølgen): " +
+    storste.map((h) => `${h.nr} ${h.hendelse} (etter tiltak ${h.risiko_etter}, før tiltak ${h.risiko})`).join("; ") + ".";
   const { input, usage } = await claude({
     context: eventContext(row),
-    prompt: "Steg 3 av 3: Her er den ferdige analysen:\n\n" + tabell + "\n\n" + fakta + "\n\n" +
-      "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), de største risikoene, forutsetninger og avgrensninger. " +
+    prompt: "Steg 3 av 3: Her er den ferdige analysen:\n\n" + tabell + "\n\n" + fakta + "\n" + storsteTekst + "\n\n" +
+      "Skriv sammendrag, forslag til akseptert risikonivå (DSB 2.1.2), forutsetninger og avgrensninger. " +
+      "Omtaler sammendraget de største risikoene, skal det være hendelsene i listen over. " +
       "Forutsetninger gjengir bare det arrangøren har oppgitt, det researchen har funnet og det analysen bygger på; tiltak som analysen foreslår, skal ikke skrives som forutsetninger. " +
       "Har arrangøren valgt en annen sanitetsbemanning enn anbefalt, vurder avviket kort under forutsetninger. " +
       "Ta med under forutsetninger hvis stedet ikke er befart, og anbefal befaring. " +
@@ -1333,7 +1338,9 @@ async function oppsummer(userId: string, body: any) {
   const oppsummering = {
     sammendrag: str(input.sammendrag, 3000),
     akseptert_risikoniva: str(input.akseptert_risikoniva, 1000),
-    storste_risikoer: (input.storste_risikoer ?? []).map((n: unknown) => Math.round(num(n))).filter((n: number) => hs.some((h) => h.nr === n)).slice(0, 8),
+    // Lagres for oversikt; visningen regner listen ut på nytt fra hendelsene (storste_auto), så den følger manuelle endringer.
+    storste_risikoer: storste.map((h) => h.nr),
+    storste_auto: true,
     forutsetninger: arr(input.forutsetninger),
     avgrensninger: arr(input.avgrensninger),
     neste_steg: arr(input.neste_steg),
@@ -1741,8 +1748,13 @@ async function redigerTekst(userId: string, body: any) {
     if ("akseptert_risikoniva" in inn) result.akseptert_risikoniva = str(inn.akseptert_risikoniva, 1000);
     if ("konklusjon" in inn) result.konklusjon = str(inn.konklusjon, 3000);
     if (Array.isArray(inn.storste_risikoer)) {
-      result.storste_risikoer = [...new Set(inn.storste_risikoer.map((n: unknown) => Math.round(num(n))))]
+      const valgt = [...new Set(inn.storste_risikoer.map((n: unknown) => Math.round(num(n))))]
         .filter((n) => hs.some((h) => h.nr === n)).slice(0, 10);
+      // Endrer kunden listen, gjelder kundens valg (ikke lenger utregnet automatisk).
+      const auto = sorterRestrisiko(hs).slice(0, STORSTE_ANTALL).map((h) => h.nr);
+      const somAuto = result.storste_auto && valgt.length === auto.length && auto.every((n) => valgt.includes(n));
+      result.storste_risikoer = somAuto ? auto : valgt;
+      if (!somAuto) result.storste_auto = false;
     }
     await save(row.id, { result });
     return { result };
@@ -1931,8 +1943,7 @@ const TOOL_ENGELSK = {
   },
 };
 
-const toppRestrisiko = (hs: any[]) => [...hs].sort((a, b) =>
-  (b.risiko_etter ?? 0) - (a.risiko_etter ?? 0) || (b.risiko ?? 0) - (a.risiko ?? 0) || a.nr - b.nr).slice(0, 5);
+const toppRestrisiko = (hs: any[]) => sorterRestrisiko(hs).slice(0, 5);
 
 async function fingeravtrykk(row: any) {
   const r = row.result ?? {};

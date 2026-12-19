@@ -140,12 +140,21 @@
     ? `<button type="button" class="btn-rediger no-print" data-tekst="${felt}"${indeks !== undefined ? ` data-indeks="${indeks}"` : ""}>Rediger</button>` : "");
   const tittel = (t, knapp) => `<div class="panel-tittel"><h3>${t}</h3>${knapp}</div>`;
 
+  // «De største risikoene». Nye analyser (storste_auto): høyest restrisiko, ved likhet høyest konsekvens etter tiltak,
+  // så høyest risiko før tiltak – regnet ut fra hendelsene slik de står nå. Ellers listen som er lagret (eldre analyser og kundens eget valg).
+  function storsteRisikoer(r) {
+    const hs = r?.hendelser || [];
+    if (r?.storste_auto) return [...hs].sort((a, b) => (b.risiko_etter ?? 0) - (a.risiko_etter ?? 0) || (b.k_etter ?? 0) - (a.k_etter ?? 0) ||
+      (b.risiko ?? 0) - (a.risiko ?? 0) || a.nr - b.nr).slice(0, 5);
+    return (r?.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
+  }
+
   function report(row, opts = {}) {
     const e = row.event || {};
     const r = row.result || {};
     const hs = r.hendelser || [];
     const before = counts(hs, false), after = counts(hs, true);
-    const storste = (r.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
+    const storste = storsteRisikoer(r);
     const typeTxt = e.arrtype ? (e.arrtype === "Musikkarrangement" ? "Musikkarrangement" : e.arrtype === "Idrettsarrangement" ? `Idrett: ${e.idrett?.undertype_navn || ""}` : e.arrtype === "Løp, ritt og renn" ? `Løp: ${e.lop?.undertype_navn || ""}` : e.arrtype === "Byfest, messe og marked" ? e.bmm?.undertype_navn || "Byfest, messe og marked" : e.annen_type || "Arrangement") : e.type;
     const stedTxt = e.adresse?.tekst || e.sted || "";
     const res = row.research || {};
@@ -451,5 +460,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, engelskArk, engelskData, engelskOmfang, engelskFakta, ENGELSK_SKALA, ENGELSK_NODNUMMER, ENGELSK_TYPE, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
+  window.RosRender = { report, forside, storsteRisikoer, engelskArk, engelskData, engelskOmfang, engelskFakta, ENGELSK_SKALA, ENGELSK_NODNUMMER, ENGELSK_TYPE, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
 })();

@@ -142,7 +142,7 @@
           boks.innerHTML = `<textarea id="tk-tekst" class="t-stor" maxlength="3000" style="min-height:12rem"></textarea>`;
           $t("tk-tekst").value = RosRender.konklusjon(row);
         } else if (felt === "sammendrag") {
-          const r = row.result, valgt = new Set(r.storste_risikoer || []);
+          const r = row.result, valgt = new Set(RosRender.storsteRisikoer(r).map((h) => h.nr));
           $t("t-tittel").textContent = "Rediger sammendrag";
           $t("t-hjelp").textContent = "Tallene i sammendraget (hendelser, røde og tiltak) regnes ut automatisk og kan ikke endres her.";
           boks.innerHTML = `
