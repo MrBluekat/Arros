@@ -1916,12 +1916,12 @@ async function oppdaterSvar(userId: string, body: any) {
   return { result, answers: nye, endret, kostnad_ore: kost, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
 }
 
-// ---------- Engelske sammendrag (maks én A4-side, høyst 5 per analyse) ----------
+// ---------- Engelske sammendrag (maks én A4-side, 3 inkludert per analyse) ----------
 // To typer: «avvikling» (artister, management, gjester) og «rigg» (opp- og nedrigg, ofte utenlandsk riggcrew).
 // AI-en skriver bare teksten på engelsk. Utvalget (de fem med høyest restrisiko i fasene), risikotall og sanitetstall
 // regnes ut her og lagres sammen med teksten, så et lagret sammendrag ser likt ut når det hentes fram igjen.
-// Sammendragene ligger i result.engelske. 5 er inkludert per analyse; kjøpte ligger i en pott på kontoen (profiles.engelsk_kreditt).
-const MAKS_ENGELSK = 5;
+// Sammendragene ligger i result.engelske. 3 er inkludert per analyse; kjøpte ligger i en pott på kontoen (profiles.engelsk_kreditt).
+const MAKS_ENGELSK = 3;
 const RIGGFASER = ["Opprigg", "Nedrigg"];
 const HMS_KATEGORI = "HMS under opprigg, avvikling og nedrigg";
 const erRigg = (h: any) => RIGGFASER.includes(h.fase) || (h.kategori === HMS_KATEGORI && h.fase === "Hele arrangementet");

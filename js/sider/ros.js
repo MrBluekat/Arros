@@ -553,8 +553,8 @@
         } finally { knapper.forEach((b) => (b.disabled = false)); $("e-status").hidden = true; }
       });
 
-      // ---------- Engelske sammendrag (lagres i analysen, høyst 5; lastes ned som PDF eller Word) ----------
-      const MAKS_ENGELSK = 5;
+      // ---------- Engelske sammendrag (lagres i analysen, 3 inkludert, flere fra kontoen; lastes ned som PDF eller Word) ----------
+      const MAKS_ENGELSK = 3;
       const erRigg = (h) => ["Opprigg", "Nedrigg"].includes(h.fase) || (h.kategori === "HMS under opprigg, avvikling og nedrigg" && h.fase === "Hele arrangementet");
       const ENGELSK_NAVN = { avvikling: "Under avviklingen", rigg: "Opp- og nedrigg" };
       const engelske = () => row.result?.engelske || [];
@@ -576,7 +576,7 @@
             `<span class="row" style="gap:0.4rem"><button type="button" class="btn ghost" data-en-pdf="${esc(x.id)}">PDF</button>` +
             `<button type="button" class="btn ghost" data-en-word="${esc(x.id)}">Word</button></span></div>`;
         }).join("") : '<p class="small muted" style="margin:0">Du har ikke laget noen engelske sammendrag for denne analysen ennå.</p>';
-        // 5 inkludert per analyse; utover det brukes potten på kontoen (kjøpte sammendrag, felles for alle analysene).
+        // 3 inkludert per analyse; utover det brukes potten på kontoen (kjøpte sammendrag, felles for alle analysene).
         if (engelskPott === null) {
           const { data } = await sb.from("profiles").select("engelsk_kreditt").eq("id", user.id).maybeSingle();
           engelskPott = data?.engelsk_kreditt ?? 0;

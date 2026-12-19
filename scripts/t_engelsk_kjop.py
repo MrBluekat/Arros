@@ -3,7 +3,7 @@ from playwright.async_api import async_playwright
 ROW=json.load(open("/tmp/an/row.json")); ROW.update(user_id="u1", status="ferdig", id="test"); ROW.setdefault("title","Julemarked")
 ROW.pop("logo_id",None); ROW["logo_data"]=None
 hs=ROW["result"]["hendelser"][:5]
-ROW["result"]["engelske"]=[{"id":f"e{i}","type":"avvikling","fp":"x","generert":"2026-12-19T06:00:00Z","event_summary":"x","hendelser":[],"omfang":None} for i in range(5)]
+ROW["result"]["engelske"]=[{"id":f"e{i}","type":"avvikling","fp":"x","generert":"2026-12-19T06:00:00Z","event_summary":"x","hendelser":[],"omfang":None} for i in range(3)]
 STUB="""window.supabase={createClient:()=>{const ROW=%s; const POTT=location.search.includes('betalt=')?10:0;
 const user={id:'u1',email:'ola@x.no',app_metadata:{provider:'email'},user_metadata:{full_name:'Ola'}};
 function q(t){const s={select(){return s},eq(){return s},order(){return s},limit(){return s},update(){return s},insert:async()=>({error:null}),delete(){return s},
