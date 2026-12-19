@@ -377,85 +377,79 @@
     </div>`;
   }
 
-  // ---------- Engelsk sammendrag (ett A4-ark) ----------
-  // Teksten kommer fra AI-en (row.result.engelsk); tall og utvalg hentes fra analysen her, så de alltid stemmer.
+  // ---------- Engelske sammendrag (ett A4-ark) ----------
+  // Et lagret sammendrag (row.result.engelske[i]) har tekst, utvalg, risikotall og sanitetstall slik de var da det ble laget.
+  // Typer: «avvikling» (artister, management, gjester) og «rigg» (opp- og nedrigg, riggcrew).
   const EN_TYPE = { "Musikkarrangement": "Music event", "Idrettsarrangement": "Sports event", "Løp, ritt og renn": "Running, cycling or ski race",
     "Byfest, messe og marked": "Town festival, fair or market" };
   const EN_MILJO = { "Utendørs": "Outdoors", "Innendørs": "Indoors", "Under tak": "Under a roof" };
   const datoEn = (d) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
   const sonePa = (s, k) => (s * k >= 12 ? "rød" : s * k >= 5 ? "gul" : "grønn");
-  function engelskData(row) {
-    const e = row.event || {}, en = row.result?.engelsk || {};
-    const san = row.sanitet || {}, an = san.anbefaling || {}, kv = san.kundevalg;
-    const tall = (x) => (x === undefined || x === null || x === "" ? "–" : String(x));
-    const planlagt = !kv || kv.valg === "anbefalt" ? null : kv.ambulanser !== undefined
-      ? [kv.ambulanser, kv.forstehjelpere, kv.leger, kv.sykepleiere].map(tall) : null;
-    const hs = row.result?.hendelser || [];
-    const etterNr = new Map(hs.map((h) => [h.nr, h]));
+  const ENGELSK_SKALA = "Risk score = likelihood (L) × consequence (C), each rated from 1 (lowest) to 5 (highest). Green 1–4: low · yellow 5–11: medium · red 12–25: high.";
+  const ENGELSK_NODNUMMER = "Emergency numbers in Norway: ambulance 113 · fire 110 · police 112.";
+  const ENGELSK_TYPE = { avvikling: { over: "Safety summary · During the event", navn: "Event operation" },
+    rigg: { over: "Safety summary · Rigging and de-rigging", navn: "Rigging and de-rigging" } };
+  const engelskOmfang = (o, type) => `${o.antall} hazards ${type === "rigg" ? "in the rigging and de-rigging phases " : "during the event "}assessed across ` +
+    `${o.kategorier === 1 ? "1 category" : o.kategorier + " categories"}, using the method of the Norwegian Directorate for Civil Protection (DSB) guide for safety at major events. ` +
+    `Before measures: ${o.for.rod} red, ${o.for.gul} yellow and ${o.for.gronn} green. After measures: ${o.etter.rod} red, ${o.etter.gul} yellow and ${o.etter.gronn} green. ` +
+    `The ${Math.min(5, o.antall) === 1 ? "event" : Math.min(5, o.antall) + " events"} below ${Math.min(5, o.antall) === 1 ? "has" : "have"} the highest remaining risk after measures.`;
+  function engelskData(row, x) {
+    const e = row.event || {};
     return {
+      type: x.type === "rigg" ? "rigg" : "avvikling",
       tittel: e.navn || row.title || "",
-      type: EN_TYPE[e.arrtype] || "Event",
+      arrtype: EN_TYPE[e.arrtype] || "Event",
       miljo: String(e.miljo || "").split(/\s*(?:,|\bog\b|\+)\s*/i).filter(Boolean)
         .map((m) => EN_MILJO[m.charAt(0).toUpperCase() + m.slice(1).toLowerCase()] || m).join(" and "),
       sted: e.adresse?.tekst || "",
       periode: e.dato_til && e.dato_til !== e.dato_fra ? `${datoEn(e.dato_fra)} – ${datoEn(e.dato_til)}` : datoEn(e.dato_fra),
       publikum: e.publikum ? Number(e.publikum).toLocaleString("en-GB") : "",
       arrangor: e.ansvarlig_selskap || "", ansvarlig: e.ansvarlig_person || "",
-      tekst: en,
-      topp: (en.hendelser || []).map((x) => ({ ...x, h: etterNr.get(x.nr) })).filter((x) => x.h),
-      sanitet: san.total === undefined ? null : {
-        anbefalt: [an.ambulanser, an.forstehjelpere, an.leger, an.sykepleiere].map(tall),
-        planlagt, antall: kv && kv.ambulanser === undefined && kv.valg !== "anbefalt" ? kv.antall : null,
-        enhet: !!an.egen_enhet, poeng: san.total },
-      deltakere: row.profiler?.deltakersanitet ? [row.profiler.deltakersanitet].map((d) => [d.ambulanser, d.forstehjelpere, d.leger, d.sykepleiere].map(tall))[0] : null,
-      omfang: (() => {
-        const t = (f) => ({ rod: hs.filter((h) => h[f] === "rød").length, gul: hs.filter((h) => h[f] === "gul").length, gronn: hs.filter((h) => h[f] === "grønn").length });
-        return { antall: hs.length, kategorier: new Set(hs.map((h) => h.kategori)).size, for: t("sone"), etter: t("sone_etter") };
-      })(),
-      generert: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+      tekst: x, topp: x.hendelser || [], sanitet: x.sanitet || null, deltakere: x.sanitet?.deltakere || null,
+      generert: new Date(x.generert || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
     };
   }
-  const ENGELSK_SKALA = "Risk score = likelihood (L) × consequence (C), each rated from 1 (lowest) to 5 (highest). Green 1–4: low · yellow 5–11: medium · red 12–25: high.";
-  const engelskOmfang = (o) => `${o.antall} hazards assessed across ${o.kategorier === 1 ? "1 category" : o.kategorier + " categories"}, ` +
-    "using the method of the Norwegian Directorate for Civil Protection (DSB) guide for safety at major events. " +
-    `Before measures: ${o.for.rod} red, ${o.for.gul} yellow and ${o.for.gronn} green. After measures: ${o.etter.rod} red, ${o.etter.gul} yellow and ${o.etter.gronn} green. ` +
-    "The five events below have the highest remaining risk after measures.";
-  function engelskArk(row) {
-    const d = engelskData(row), t = d.tekst;
+  function engelskFakta(d) {
+    return d.type === "rigg"
+      ? [["Event", `${d.arrtype}${d.miljo ? " · " + d.miljo : ""}`], ["Venue", d.sted], ["Event dates", d.periode], ["Expected attendance", d.publikum], ["Organiser", d.arrangor], ["Responsible", d.ansvarlig]].filter((x) => x[1])
+      : [["Type", `${d.arrtype}${d.miljo ? " · " + d.miljo : ""}`], ["Venue", d.sted], ["Date", d.periode], ["Expected attendance", d.publikum], ["Organiser", d.arrangor], ["Responsible", d.ansvarlig]].filter((x) => x[1]);
+  }
+  function engelskArk(row, x) {
+    const d = engelskData(row, x), t = d.tekst, rigg = d.type === "rigg";
     const pill = (s, k) => `<span class="en-risk z-${sonePa(s, k)}">${s * k}</span><span class="en-sk">L${s}×C${k}</span>`;
-    const fakta = [["Type", `${d.type}${d.miljo ? " · " + d.miljo : ""}`], ["Venue", d.sted], ["Date", d.periode],
-      ["Expected attendance", d.publikum], ["Organiser", d.arrangor], ["Responsible", d.ansvarlig]].filter((x) => x[1]);
-    const sanRader = d.sanitet ? [["Ambulances", 0], ["First aiders", 1], ["Doctors", 2], ["Nurses", 3]] : [];
+    const sanRader = [["Ambulances", 0], ["First aiders", 1], ["Doctors", 2], ["Nurses", 3]];
     return `<div class="en-ark">
       <header class="en-topp">
-        <div><div class="en-over">Risk assessment · Summary</div><h1>${esc(d.tittel)}</h1></div>
+        <div><div class="en-over">${ENGELSK_TYPE[d.type].over}</div><h1>${esc(d.tittel)}</h1></div>
         ${row.logo_data ? `<img class="en-logo" src="${esc(row.logo_data)}" alt="">` : ""}
       </header>
-      <dl class="en-fakta">${fakta.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      <h2>About the event</h2>
+      <dl class="en-fakta">${engelskFakta(d).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      <h2>${rigg ? "About the event and the site" : "About the event"}</h2>
       <p>${esc(t.event_summary)}</p>
       <h2>Risk assessment at a glance</h2>
-      <p>${engelskOmfang(d.omfang)}</p>
-      <h2>Key residual risks and how they are managed</h2>
+      <p>${t.omfang ? engelskOmfang(t.omfang, d.type) : ""}</p>
+      <h2>${rigg ? "Key rigging risks and how they are managed" : "Key residual risks and how they are managed"}</h2>
       <table class="en-tabell">
         <thead><tr><th>#</th><th>Event and key measures</th><th>Risk before measures</th><th>Risk after measures</th></tr></thead>
-        <tbody>${d.topp.map((x) => `<tr><td>${x.nr}</td><td><strong>${esc(x.title)}</strong><br>${esc(x.explanation)}</td>
-          <td class="en-tall">${pill(x.h.s, x.h.k)}</td><td class="en-tall">${pill(x.h.s_etter, x.h.k_etter)}</td></tr>`).join("")}</tbody>
+        <tbody>${d.topp.map((h) => `<tr><td>${h.nr}</td><td><strong>${esc(h.title)}</strong><br>${esc(h.explanation)}</td>
+          <td class="en-tall">${pill(h.s, h.k)}</td><td class="en-tall">${pill(h.s_etter, h.k_etter)}</td></tr>`).join("")}</tbody>
       </table>
       <p class="en-forklaring">${ENGELSK_SKALA}</p>
-      ${d.sanitet ? `<h2>Medical cover</h2>
+      ${rigg ? `${t.site_safety ? `<h2>Safety on site</h2><p>${esc(t.site_safety)}</p>` : ""}
+      <h2>In an emergency</h2><p><strong>${ENGELSK_NODNUMMER}</strong>${t.emergency ? " " + esc(t.emergency) : ""}</p>` : ""}
+      ${!rigg && d.sanitet ? `<h2>Medical cover</h2>
       <div class="en-san">
         <table class="en-tabell en-santab"><thead><tr><th></th><th>Recommended¹</th>${d.sanitet.planlagt ? "<th>Planned</th>" : ""}${d.deltakere ? "<th>Participants²</th>" : ""}</tr></thead>
-          <tbody>${sanRader.map(([navn, i]) => `<tr><td>${navn}</td><td class="en-tall">${d.sanitet.anbefalt[i]}</td>${d.sanitet.planlagt ? `<td class="en-tall">${d.sanitet.planlagt[i]}</td>` : ""}${d.deltakere ? `<td class="en-tall">${d.deltakere[i]}</td>` : ""}</tr>`).join("")}</tbody></table>
+          <tbody>${sanRader.map(([navn, i]) => `<tr><td>${navn}</td><td class="en-tall">${esc(d.sanitet.anbefalt?.[i] ?? "–")}</td>${d.sanitet.planlagt ? `<td class="en-tall">${esc(d.sanitet.planlagt[i])}</td>` : ""}${d.deltakere ? `<td class="en-tall">${esc(d.deltakere[i])}</td>` : ""}</tr>`).join("")}</tbody></table>
         <p>${esc(t.medical_summary)}${d.sanitet.antall ? ` Planned medical staff in total: ${esc(d.sanitet.antall)}.` : ""}${d.sanitet.enhet ? " A dedicated medical unit with extra equipment is recommended." : ""}</p>
       </div>` : ""}
-      ${t.security_organisation ? `<h2>Security organisation</h2><p>${esc(t.security_organisation)}</p>` : ""}
+      ${!rigg && t.security_organisation ? `<h2>Security organisation</h2><p>${esc(t.security_organisation)}</p>` : ""}
       <footer class="en-fot">
         Summary of the Norwegian risk and vulnerability analysis (ROS), prepared ${esc(d.generert)} with Arros. The full Norwegian analysis is the governing document.
-        ${d.sanitet ? `¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${esc(d.sanitet.poeng)} points).` : ""}${d.deltakere ? " ² Separate recommendation for participants." : ""}
+        ${!rigg && d.sanitet ? `¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${esc(d.sanitet.poeng)} points).` : ""}${!rigg && d.deltakere ? " ² Separate recommendation for participants." : ""}
       </footer>
     </div>`;
   }
 
-  window.RosRender = { report, forside, engelskArk, engelskData, engelskOmfang, ENGELSK_SKALA, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
+  window.RosRender = { report, forside, engelskArk, engelskData, engelskOmfang, engelskFakta, ENGELSK_SKALA, ENGELSK_NODNUMMER, ENGELSK_TYPE, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
 })();

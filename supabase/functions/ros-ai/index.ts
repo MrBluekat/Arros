@@ -1904,10 +1904,16 @@ async function oppdaterSvar(userId: string, body: any) {
   return { result, answers: nye, endret, kostnad_ore: kost, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
 }
 
-// ---------- Engelsk sammendrag (maks én A4-side) ----------
-// AI-en skriver bare teksten på engelsk. Hvilke hendelser som er med (de fem med høyest restrisiko), risikotall og
-// sanitetstall hentes fra analysen og settes inn av nettsiden, så de alltid stemmer med den norske analysen.
-// Svaret lagres i result.engelsk med et fingeravtrykk av analysen, og lages bare på nytt når analysen er endret.
+// ---------- Engelske sammendrag (maks én A4-side, høyst 5 per analyse) ----------
+// To typer: «avvikling» (artister, management, gjester) og «rigg» (opp- og nedrigg, ofte utenlandsk riggcrew).
+// AI-en skriver bare teksten på engelsk. Utvalget (de fem med høyest restrisiko i fasene), risikotall og sanitetstall
+// regnes ut her og lagres sammen med teksten, så et lagret sammendrag ser likt ut når det hentes fram igjen.
+// Sammendragene ligger i result.engelske. Taket teller alle som er laget.
+const MAKS_ENGELSK = 5;
+const RIGGFASER = ["Opprigg", "Nedrigg"];
+const HMS_KATEGORI = "HMS under opprigg, avvikling og nedrigg";
+const erRigg = (h: any) => RIGGFASER.includes(h.fase) || (h.kategori === HMS_KATEGORI && h.fase === "Hele arrangementet");
+
 const TOOL_ENGELSK = {
   name: "engelsk_sammendrag",
   input_schema: {
@@ -1918,8 +1924,10 @@ const TOOL_ENGELSK = {
         nr: { type: "integer" }, title: { type: "string" }, explanation: { type: "string" } }, required: ["nr", "title", "explanation"] } },
       medical_summary: { type: "string" },
       security_organisation: { type: "string" },
+      site_safety: { type: "string" },
+      emergency: { type: "string" },
     },
-    required: ["event_summary", "hendelser", "medical_summary", "security_organisation"],
+    required: ["event_summary", "hendelser", "medical_summary", "security_organisation", "site_safety", "emergency"],
   },
 };
 
@@ -1928,8 +1936,7 @@ const toppRestrisiko = (hs: any[]) => [...hs].sort((a, b) =>
 
 async function fingeravtrykk(row: any) {
   const r = row.result ?? {};
-  // «v2» = versjonen av instruksen; endres den, lages sammendragene på nytt neste gang.
-  const grunnlag = JSON.stringify(["v2", row.event, row.sanitet, row.answers, r.sammendrag, r.hendelser]);
+  const grunnlag = JSON.stringify([row.event, row.sanitet, row.answers, r.sammendrag, r.hendelser]);
   const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(grunnlag));
   return [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -1937,50 +1944,78 @@ async function fingeravtrykk(row: any) {
 async function engelsk(userId: string, body: any) {
   const row = await getRow(str(body.id, 60), userId);
   expectStatus(row, "ferdig");
-  const fp = await fingeravtrykk(row);
-  if (row.result?.engelsk?.fp === fp) return { engelsk: row.result.engelsk };
+  const type = body.type === "rigg" ? "rigg" : "avvikling";
+  const lagret = (row.result?.engelske ?? []) as any[];
+  if (lagret.length >= MAKS_ENGELSK) throw new HttpError(409, `Du har laget ${MAKS_ENGELSK} engelske sammendrag for denne analysen, som er maks. De du har laget, kan fortsatt lastes ned.`);
 
-  const hs = (row.result?.hendelser ?? []) as any[];
-  const topp = toppRestrisiko(hs);
+  const alle = (row.result?.hendelser ?? []) as any[];
+  const utvalg = alle.filter((h) => (type === "rigg" ? erRigg(h) : !erRigg(h)));
+  if (!utvalg.length) throw new HttpError(400, type === "rigg" ? "Analysen har ingen hendelser for opp- og nedrigg." : "Analysen har ingen hendelser for avviklingen.");
+  const topp = toppRestrisiko(utvalg);
   const tabell = topp.map((h) =>
-    `${h.nr}. [${h.kategori}] ${h.hendelse}. Årsak: ${h.arsak}. Område: ${h.omrade || "-"}. ` +
+    `${h.nr}. [${h.kategori}, fase: ${h.fase}] ${h.hendelse}. Årsak: ${h.arsak}. Område: ${h.omrade || "-"}. ` +
     `Før tiltak S${h.s}×K${h.k}=${h.risiko}, etter tiltak S${h.s_etter}×K${h.k_etter}=${h.risiko_etter}. ` +
     `Risikoreduserende: ${(h.risikoreduserende ?? []).map((t: any) => t.tiltak).join("; ")}. ` +
     `Konsekvensreduserende: ${(h.konsekvensreduserende ?? []).map((t: any) => t.tiltak).join("; ")}. Kommentar: ${h.kommentar || "-"}`).join("\n");
-  const { input, usage } = await claude({
-    context: eventContext(row),
-    prompt: "Lag et ENGELSK sammendrag av den ferdige ROS-analysen. Det skal få plass på én A4-side sammen med tabeller som nettsiden lager selv, " +
-      "og leses av engelskspråklige samarbeidspartnere: særlig artister og deres management og crew, men også leverandører og gjester. " +
-      "Formålet er at de skal forstå arrangementet og se at det ligger en grundig risikovurdering og et godt planverk bak. " +
-      "Skriv på klart, nøkternt britisk engelsk, upersonlig, uten markdown. Tonen skal være rolig og profesjonell og bygge tillit gjennom konkrete fakta " +
-      "og tiltak, uten å overdrive eller bagatellisere risiko, og uten reklamespråk.\n\n" +
-      `Norsk sammendrag fra analysen:\n${row.result?.sammendrag ?? ""}\n\n` +
-      `De fem hendelsene med høyest restrisiko (etter tiltak), i denne rekkefølgen:\n${tabell}\n\n` +
+  const riggTiltak = type === "rigg" ? utvalg.filter((h) => !topp.includes(h)).map((h) =>
+    `- ${h.hendelse}: ${[...(h.risikoreduserende ?? []), ...(h.konsekvensreduserende ?? [])].map((t: any) => t.tiltak).join("; ")}`).join("\n") : "";
+  const felles = "Skriv på klart, nøkternt britisk engelsk, upersonlig, uten markdown. Tonen skal være rolig og profesjonell og bygge tillit gjennom konkrete fakta " +
+    "og tiltak, uten å overdrive eller bagatellisere risiko, og uten reklamespråk. Ikke legg til opplysninger som ikke står i analysen. " +
+    "Navn på steder, selskaper og personer beholdes som de er.\n\n";
+  const hendelseTekst = "- hendelser: én per hendelse over, samme nr og samme rekkefølge. title: kort engelsk tittel (maks 8 ord). explanation: kort hva som kan skje, " +
+    "og deretter hvordan det håndteres (de viktigste tiltakene), maks 35 ord. Ikke skriv risikotall; de vises i en egen kolonne.\n";
+  const prompt = type === "rigg"
+    ? "Lag et ENGELSK sikkerhetssammendrag av ROS-analysen for OPP- OG NEDRIGG. Det skal få plass på én A4-side sammen med tabeller som nettsiden lager selv, " +
+      "og leses av riggcrew, teknikere og leverandører, ofte omreisende og ikke norskspråklige. Formålet er at de raskt forstår stedet, de viktigste farene " +
+      "under rigging og hvordan de håndteres. " + felles +
+      `De fem hendelsene i opp- og nedrigg med høyest restrisiko (etter tiltak), i denne rekkefølgen:\n${tabell}\n\n` +
+      (riggTiltak ? `Andre hendelser og tiltak i opp- og nedrigg:\n${riggTiltak}\n\n` : "") +
       "Skriv:\n" +
-      "- event_summary: hva arrangementet er, hvor og når, publikum og de viktigste forholdene som påvirker sikkerheten. Maks 70 ord.\n" +
-      "- hendelser: én per hendelse over, samme nr og samme rekkefølge. title: kort engelsk tittel (maks 8 ord). explanation: kort hva som kan skje, " +
-      "og deretter hvordan det håndteres (de viktigste tiltakene), maks 35 ord. Ikke skriv risikotall; de vises i en egen kolonne.\n" +
+      "- event_summary: hva arrangementet er, hvor, og forhold ved stedet som betyr noe for rigging (inne/ute, underlag, adkomst for kjøretøy, " +
+      "årstid og vær, samtidig bruk av området). Maks 70 ord.\n" + hendelseTekst +
+      "- site_safety: de viktigste reglene og ordningene for arbeid på området i opp- og nedrigg slik analysen beskriver dem (f.eks. HMS-ansvarlig, " +
+      "verneutstyr, løft og arbeid i høyden, kjøretøy på området, sikring mot vær). Bare det som står i analysen. Maks 60 ord.\n" +
+      "- emergency: kort hvor nærmeste akuttmottak er og omtrentlig kjøretid, som i faktor I/J, og hvor førstehjelp finnes hvis analysen sier det. " +
+      "Ikke skriv nødnumre; de vises separat. Maks 30 ord.\n" +
+      "- medical_summary og security_organisation: tom tekst."
+    : "Lag et ENGELSK sammendrag av ROS-analysen for AVVIKLINGEN av arrangementet. Det skal få plass på én A4-side sammen med tabeller som nettsiden lager selv, " +
+      "og leses av engelskspråklige samarbeidspartnere: særlig artister og deres management og crew, men også leverandører og gjester. " +
+      "Formålet er at de skal forstå arrangementet og se at det ligger en grundig risikovurdering og et godt planverk bak. " + felles +
+      `Norsk sammendrag fra analysen:\n${row.result?.sammendrag ?? ""}\n\n` +
+      `De fem hendelsene under avviklingen med høyest restrisiko (etter tiltak), i denne rekkefølgen:\n${tabell}\n\n` +
+      "Skriv:\n" +
+      "- event_summary: hva arrangementet er, hvor og når, publikum og de viktigste forholdene som påvirker sikkerheten. Maks 70 ord.\n" + hendelseTekst +
       "- medical_summary: kort om sanitetsberedskapen for publikum (og for deltakerne hvis det finnes) og hvordan arrangøren planlegger bemanningen " +
       "i forhold til veilederens anbefaling, inkludert begrunnelsen hvis den avviker. Ikke gjenta antall personell; tallene vises i en egen tabell. " +
       "Avstand til akuttmottak kan nevnes som i faktor I/J. Maks 45 ord.\n" +
       "- security_organisation: sikkerhetsorganisasjonen slik arrangøren har beskrevet den (vaktselskap, antall vakter, verter, frivillige, roller). " +
       "Bruk BARE det arrangøren selv har oppgitt i feltene eller svarene; ikke tiltak som analysen foreslår. Er ingenting oppgitt, skriv tom tekst. Maks 45 ord.\n" +
-      "Ikke legg til opplysninger som ikke står i analysen. Navn på steder, selskaper og personer beholdes som de er.",
-    tool: TOOL_ENGELSK,
-    maxTokens: 3000,
-    cache: false,
-  });
-  const etter = new Map(((input.hendelser ?? []) as any[]).map((x: any) => [Number(x.nr), x]));
-  const engelskData = {
-    fp, generert: new Date().toISOString(),
+      "- site_safety og emergency: tom tekst.";
+
+  const { input, usage } = await claude({ context: eventContext(row), prompt, tool: TOOL_ENGELSK, maxTokens: 3000, cache: false });
+  const tekst = new Map(((input.hendelser ?? []) as any[]).map((x: any) => [Number(x.nr), x]));
+  const sone = (f: string) => ({ rod: utvalg.filter((h) => h[f] === "rød").length, gul: utvalg.filter((h) => h[f] === "gul").length, gronn: utvalg.filter((h) => h[f] === "grønn").length });
+  const san = row.sanitet, an = san?.anbefaling, kv = san?.kundevalg, ds = row.profiler?.deltakersanitet;
+  const fire = (x: any) => (x ? [x.ambulanser, x.forstehjelpere, x.leger, x.sykepleiere].map((v) => (v === undefined || v === null || v === "" ? "–" : String(v))) : null);
+  const nytt = {
+    id: crypto.randomUUID(), type, fp: await fingeravtrykk(row), generert: new Date().toISOString(),
     event_summary: str(input.event_summary, 900),
-    hendelser: topp.map((h) => ({ nr: h.nr, title: str(etter.get(h.nr)?.title, 120) || h.hendelse, explanation: str(etter.get(h.nr)?.explanation, 450) })),
-    medical_summary: str(input.medical_summary, 600),
-    security_organisation: str(input.security_organisation, 600),
+    hendelser: topp.map((h) => ({ nr: h.nr, title: str(tekst.get(h.nr)?.title, 120) || h.hendelse, explanation: str(tekst.get(h.nr)?.explanation, 450),
+      s: h.s, k: h.k, s_etter: h.s_etter, k_etter: h.k_etter })),
+    omfang: { antall: utvalg.length, kategorier: new Set(utvalg.map((h) => h.kategori)).size, for: sone("sone"), etter: sone("sone_etter") },
+    medical_summary: type === "avvikling" ? str(input.medical_summary, 600) : "",
+    security_organisation: type === "avvikling" ? str(input.security_organisation, 600) : "",
+    site_safety: type === "rigg" ? str(input.site_safety, 700) : "",
+    emergency: type === "rigg" ? str(input.emergency, 350) : "",
+    sanitet: type === "avvikling" && san?.total !== undefined ? {
+      anbefalt: fire(an), planlagt: kv && kv.valg !== "anbefalt" && kv.ambulanser !== undefined ? fire(kv) : null,
+      antall: kv && kv.valg !== "anbefalt" && kv.ambulanser === undefined ? kv.antall ?? null : null,
+      enhet: !!an?.egen_enhet, poeng: san.total, deltakere: fire(ds) } : null,
   };
-  const result = { ...row.result, engelsk: engelskData };
-  await save(row.id, { result, usage: addUsage(row.usage, usage, "engelsk") });
-  return { engelsk: engelskData };
+  const engelske = [...lagret, nytt];
+  const { engelsk: _gammel, ...resten } = row.result ?? {};
+  await save(row.id, { result: { ...resten, engelske }, usage: addUsage(row.usage, usage, "engelsk") });
+  return { engelske, maks: MAKS_ENGELSK };
 }
 
 // Admin: kvalitetsfunn i de siste analysene.

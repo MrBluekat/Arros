@@ -872,6 +872,19 @@ dialog.sted-dialog .panel-body { max-height: calc(100vh - 4rem); overflow: auto;
 .sted-dialog textarea { min-height: 4.5rem; }
 .steder-liste { margin-bottom: 0.7rem; }
 
+/* Engelske sammendrag: vinduet */
+.en-lagrede { display: flex; flex-direction: column; gap: 0.4rem; }
+.en-rad { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
+.en-rad .btn { font-size: 0.85rem; padding: 0.3rem 0.7rem; }
+.en-endret { color: var(--warn, #b7791f); margin-top: 0.15rem; }
+.en-typer { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.en-typer label { display: flex; gap: 0.55rem; align-items: flex-start; padding: 0.65rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.en-typer label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.en-typer label.deaktivert { opacity: 0.55; cursor: not-allowed; }
+.en-typer input { margin-top: 0.2rem; width: auto; flex: none; }
+.jobber[hidden] { display: none; }
+@media (max-width: 640px) { .en-typer { grid-template-columns: 1fr; } }
+
 /* Engelsk sammendrag: ett A4-ark som bare finnes under utskrift */
 .en-utskrift { display: none; }
 @media print {

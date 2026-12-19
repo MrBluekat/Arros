@@ -292,13 +292,14 @@
     return Packer.toBlob(doc);
   }
 
-  // Engelsk sammendrag på ett A4-ark (samme innhold som PDF-varianten i RosRender.engelskArk).
-  async function engelsk(row, valg = {}) {
+  // Engelsk sammendrag på ett A4-ark (samme innhold som PDF-varianten i RosRender.engelskArk). x = et lagret sammendrag.
+  async function engelsk(row, x, valg = {}) {
     const D = window.docx;
     const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, AlignmentType, ImageRun, BorderStyle } = D;
+    const R = window.RosRender;
     const font = valg.font || "Calibri";
     const medRammer = valg.rammer !== false;
-    const d = window.RosRender.engelskData(row), t = d.tekst;
+    const d = R.engelskData(row, x), t = d.tekst, rigg = d.type === "rigg";
     const SZ = 18; // 9 pt
     const run = (text, o = {}) => new TextRun({ text: String(text ?? ""), size: SZ, ...o });
     const para = (barn, o = {}) => new Paragraph({ spacing: { after: 60 }, ...o, children: Array.isArray(barn) ? barn : [run(barn)] });
@@ -313,9 +314,10 @@
     const FARGE_EN = { grønn: "CFEEDD", gul: "FBE7BF", rød: "F6C9CA" };
     const risiko = (s, k) => celle([para([run(String(s * k), { bold: true }), run(`  L${s}×C${k}`, { size: 15, color: "555555" })],
       { alignment: AlignmentType.CENTER, spacing: { after: 0 } })], { shading: { type: ShadingType.CLEAR, color: "auto", fill: FARGE_EN[sone(s, k)] } });
+    const midt = (v) => celle([para(String(v ?? "–"), { alignment: AlignmentType.CENTER, spacing: { after: 0 } })]);
 
     const inn = [];
-    const topp = [para([run("RISK ASSESSMENT · SUMMARY", { size: 15, color: "555555" })], { spacing: { after: 20 } }),
+    const topp = [para([run(R.ENGELSK_TYPE[d.type].over.toUpperCase(), { size: 15, color: "555555" })], { spacing: { after: 20 } }),
       para([run(d.tittel, { bold: true, size: 34 })], { spacing: { after: 80 } })];
     if (row.logo_data) {
       const { w, h } = await bildeStorrelse(row.logo_data);
@@ -329,44 +331,45 @@
         new TableCell({ borders: b, children: topp }), new TableCell({ borders: b, children: [logo] })] })] }));
     } else inn.push(...topp);
 
-    const fakta = [["Type", `${d.type}${d.miljo ? " · " + d.miljo : ""}`], ["Venue", d.sted], ["Date", d.periode],
-      ["Expected attendance", d.publikum], ["Organiser", d.arrangor], ["Responsible", d.ansvarlig]].filter((x) => x[1]);
+    const fakta = R.engelskFakta(d);
     inn.push(para(fakta.flatMap(([k, v], i) => [run(`${k}: `, { bold: true }), run(v + (i < fakta.length - 1 ? "    " : ""))]), { spacing: { after: 60 } }));
 
-    inn.push(h2("About the event"), para(t.event_summary));
-    inn.push(h2("Risk assessment at a glance"), para(window.RosRender.engelskOmfang(d.omfang)));
-    inn.push(h2("Key residual risks and how they are managed"));
+    inn.push(h2(rigg ? "About the event and the site" : "About the event"), para(t.event_summary));
+    if (t.omfang) inn.push(h2("Risk assessment at a glance"), para(R.engelskOmfang(t.omfang, d.type)));
+    inn.push(h2(rigg ? "Key rigging risks and how they are managed" : "Key residual risks and how they are managed"));
     inn.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: [450, 6950, 1400, 1400], rows: [
       new TableRow({ tableHeader: true, children: [hode("#"), hode("Event and key measures"), hode("Risk before measures"), hode("Risk after measures")] }),
-      ...d.topp.map((x) => new TableRow({ cantSplit: true, children: [celle(String(x.nr)),
-        celle([para([run(x.title, { bold: true })], { spacing: { after: 20 } }), para(x.explanation, { spacing: { after: 0 } })]),
-        risiko(x.h.s, x.h.k), risiko(x.h.s_etter, x.h.k_etter)] })),
+      ...d.topp.map((h) => new TableRow({ cantSplit: true, children: [celle(String(h.nr)),
+        celle([para([run(h.title, { bold: true })], { spacing: { after: 20 } }), para(h.explanation, { spacing: { after: 0 } })]),
+        risiko(h.s, h.k), risiko(h.s_etter, h.k_etter)] })),
     ] }));
-    inn.push(para([run(window.RosRender.ENGELSK_SKALA, { size: 15, color: "444444" })], { spacing: { before: 40, after: 40 } }));
+    inn.push(para([run(R.ENGELSK_SKALA, { size: 15, color: "444444" })], { spacing: { before: 40, after: 40 } }));
 
-    if (d.sanitet) {
+    if (rigg) {
+      if (t.site_safety) inn.push(h2("Safety on site"), para(t.site_safety));
+      inn.push(h2("In an emergency"), para([run(R.ENGELSK_NODNUMMER, { bold: true }), run(t.emergency ? " " + t.emergency : "")]));
+    } else if (d.sanitet) {
       inn.push(h2("Medical cover"));
       const kol = ["", "Recommended¹", ...(d.sanitet.planlagt ? ["Planned"] : []), ...(d.deltakere ? ["Participants²"] : [])];
       const navn = ["Ambulances", "First aiders", "Doctors", "Nurses"];
       inn.push(new Table({ width: { size: 60, type: WidthType.PERCENTAGE }, rows: [
         new TableRow({ children: kol.map((k) => hode(k)) }),
-        ...navn.map((n, i) => new TableRow({ children: [celle(n), celle([para(d.sanitet.anbefalt[i], { alignment: AlignmentType.CENTER, spacing: { after: 0 } })]),
-          ...(d.sanitet.planlagt ? [celle([para(d.sanitet.planlagt[i], { alignment: AlignmentType.CENTER, spacing: { after: 0 } })])] : []),
-          ...(d.deltakere ? [celle([para(d.deltakere[i], { alignment: AlignmentType.CENTER, spacing: { after: 0 } })])] : [])] })),
+        ...navn.map((n, i) => new TableRow({ children: [celle(n), midt(d.sanitet.anbefalt?.[i]),
+          ...(d.sanitet.planlagt ? [midt(d.sanitet.planlagt[i])] : []), ...(d.deltakere ? [midt(d.deltakere[i])] : [])] })),
       ] }));
       inn.push(para(`${t.medical_summary}${d.sanitet.antall ? ` Planned medical staff in total: ${d.sanitet.antall}.` : ""}${d.sanitet.enhet ? " A dedicated medical unit with extra equipment is recommended." : ""}`,
         { spacing: { before: 80, after: 60 } }));
     }
-    if (t.security_organisation) inn.push(h2("Security organisation"), para(t.security_organisation));
+    if (!rigg && t.security_organisation) inn.push(h2("Security organisation"), para(t.security_organisation));
     const fot = "Summary of the Norwegian risk and vulnerability analysis (ROS), prepared " + d.generert +
       " with Arros. The full Norwegian analysis is the governing document." +
-      (d.sanitet ? ` ¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${d.sanitet.poeng} points).` : "") +
-      (d.deltakere ? " ² Separate recommendation for participants." : "");
+      (!rigg && d.sanitet ? ` ¹ Recommended by the Norwegian DSB guide for major events (appendix 2, ${d.sanitet.poeng} points).` : "") +
+      (!rigg && d.deltakere ? " ² Separate recommendation for participants." : "");
     inn.push(new Paragraph({ spacing: { before: 200 }, border: { top: { style: BorderStyle.SINGLE, size: 4, color: "CCCCCC", space: 2 } },
       children: [run(fot, { size: 15, color: "444444" })] }));
 
     const doc = new Document({
-      creator: d.arrangor, title: `Risk summary – ${d.tittel}`,
+      creator: d.arrangor, title: `${R.ENGELSK_TYPE[d.type].navn} safety summary – ${d.tittel}`,
       styles: { default: { document: { run: { font, size: SZ } } } },
       sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 794, bottom: 794, left: 794, right: 794 } } }, children: inn }],
     });

@@ -553,35 +553,82 @@
         } finally { knapper.forEach((b) => (b.disabled = false)); $("e-status").hidden = true; }
       });
 
-      // ---------- Engelsk sammendrag (ett A4-ark, PDF eller Word) ----------
+      // ---------- Engelske sammendrag (lagres i analysen, høyst 5; lastes ned som PDF eller Word) ----------
+      const MAKS_ENGELSK = 5;
+      const erRigg = (h) => ["Opprigg", "Nedrigg"].includes(h.fase) || (h.kategori === "HMS under opprigg, avvikling og nedrigg" && h.fase === "Hele arrangementet");
+      const ENGELSK_NAVN = { avvikling: "Under avviklingen", rigg: "Opp- og nedrigg" };
+      const engelske = () => row.result?.engelske || [];
+      // Samme fingeravtrykk som i ros-ai, så vi kan si fra hvis analysen er endret etter at et sammendrag ble laget.
+      async function fingeravtrykk() {
+        const r = row.result || {};
+        const tekst = JSON.stringify([row.event, row.sanitet, row.answers, r.sammendrag, r.hendelser]);
+        const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tekst));
+        return [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      async function visEngelske() {
+        const liste = [...engelske()].reverse();
+        const fp = liste.length ? await fingeravtrykk().catch(() => null) : null;
+        $("en-lagrede").innerHTML = liste.length ? liste.map((x) => {
+          const tid = new Date(x.generert).toLocaleString("nb-NO", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+          return `<div class="en-rad"><div><strong>${esc(ENGELSK_NAVN[x.type] || x.type)}</strong> <span class="small muted">· laget ${esc(tid)}</span>` +
+            (fp && x.fp && x.fp !== fp ? `<div class="small en-endret">Analysen er endret etter at dette sammendraget ble laget.</div>` : "") + `</div>` +
+            `<span class="row" style="gap:0.4rem"><button type="button" class="btn ghost" data-en-pdf="${esc(x.id)}">PDF</button>` +
+            `<button type="button" class="btn ghost" data-en-word="${esc(x.id)}">Word</button></span></div>`;
+        }).join("") : '<p class="small muted" style="margin:0">Du har ikke laget noen engelske sammendrag for denne analysen ennå.</p>';
+        const brukt = engelske().length, igjen = MAKS_ENGELSK - brukt;
+        $("en-teller").textContent = `${brukt} av ${MAKS_ENGELSK} sammendrag brukt`;
+        $("en-ok").disabled = igjen <= 0;
+        if (igjen <= 0) $("en-feil").textContent = `Du har laget ${MAKS_ENGELSK} sammendrag for denne analysen, som er maks. De over kan fortsatt lastes ned.`;
+        const harRigg = (row.result?.hendelser || []).some(erRigg);
+        const r = document.querySelector('input[name="en-type"][value="rigg"]');
+        r.disabled = !harRigg; $("en-type-rigg").classList.toggle("deaktivert", !harRigg);
+        $("en-rigg-tekst").textContent = harRigg ? "For riggcrew, teknikere og leverandører. Hendelser i opp- og nedrigg, sikkerhet på området og nødnumre."
+          : "Analysen har ingen hendelser i opp- eller nedrigg.";
+        if (!harRigg && r.checked) document.querySelector('input[name="en-type"][value="avvikling"]').checked = true;
+      }
       function apneEngelsk() {
         $("en-feil").textContent = ""; $("en-jobber").hidden = true;
+        visEngelske();
         $("engelsk").showModal();
       }
       $("en-avbryt").addEventListener("click", () => $("engelsk").close());
-      const filnavnEn = (ext) => `Risk summary ${String(row.title || "event").replace(/[^\p{L}\p{N} _.-]+/gu, "").trim()}.${ext}`;
+      const filnavnEn = (x, ext) => `${x.type === "rigg" ? "Rigging safety summary" : "Event safety summary"} ${String(row.title || "event").replace(/[^\p{L}\p{N} _.-]+/gu, "").trim()}.${ext}`;
       $("en-ok").addEventListener("click", async () => {
-        const format = document.querySelector('input[name="en-format"]:checked').value;
-        const valg = eksportValg();
+        const type = document.querySelector('input[name="en-type"]:checked').value;
         const knapper = document.querySelectorAll("#engelsk button, #engelsk input"); knapper.forEach((b) => (b.disabled = true));
         $("en-feil").textContent = ""; $("en-jobber").hidden = false;
         try {
-          const [res] = await Promise.all([Auth.ros("engelsk", { id: row.id }), format === "word" ? lastDocx() : null]);
-          row.result = { ...row.result, engelsk: res.engelsk };
-          if (format === "word") {
-            const blob = await window.RosWord.engelsk(row, valg);
+          const res = await Auth.ros("engelsk", { id: row.id, type });
+          const { engelsk: _gammel, ...resten } = row.result || {};
+          row.result = { ...resten, engelske: res.engelske };
+        } catch (e) {
+          $("en-feil").textContent = e.message || "Kunne ikke lage sammendraget.";
+        } finally {
+          knapper.forEach((b) => (b.disabled = false)); $("en-jobber").hidden = true;
+          await visEngelske();
+        }
+      });
+      $("en-lagrede").addEventListener("click", async (ev) => {
+        const pdf = ev.target.closest("[data-en-pdf]"), word = ev.target.closest("[data-en-word]");
+        const x = engelske().find((y) => y.id === (pdf?.dataset.enPdf || word?.dataset.enWord));
+        if (!x) return;
+        const valg = eksportValg();
+        $("en-feil").textContent = "";
+        try {
+          if (word) {
+            await lastDocx();
+            const blob = await window.RosWord.engelsk(row, x, valg);
             const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob); a.download = filnavnEn("docx");
+            a.href = URL.createObjectURL(blob); a.download = filnavnEn(x, "docx");
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-            $("engelsk").close();
           } else {
             $("engelsk").close();
             const ark = document.createElement("div");
-            ark.className = "en-utskrift"; ark.innerHTML = RosRender.engelskArk(row);
+            ark.className = "en-utskrift"; ark.innerHTML = RosRender.engelskArk(row, x);
             document.body.appendChild(ark);
             const tittel = document.title;
-            document.title = filnavnEn("pdf").replace(/\.pdf$/, "");
+            document.title = filnavnEn(x, "pdf").replace(/\.pdf$/, "");
             const kl = ["skriv-engelsk", ...(valg.rammer ? [] : ["eks-uten-rammer"])];
             document.body.classList.add(...kl);
             document.body.style.setProperty("--eks-font", FONTER[valg.font]);
@@ -590,9 +637,7 @@
             window.addEventListener("afterprint", rydd);
             setTimeout(() => window.print(), 50);
           }
-        } catch (e) {
-          $("en-feil").textContent = e.message || "Kunne ikke lage sammendraget.";
-        } finally { knapper.forEach((b) => (b.disabled = false)); $("en-jobber").hidden = true; }
+        } catch (e) { $("en-feil").textContent = e.message || "Nedlastingen feilet."; }
       });
 
       $("r-slett").addEventListener("click", () => {
