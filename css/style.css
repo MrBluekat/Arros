@@ -666,6 +666,14 @@ dialog.rediger .label { display: block; font-size: 0.82rem; color: var(--text-mu
 .logo-boks img { max-width: 140px; max-height: 70px; object-fit: contain; background: #fff; border-radius: 4px; padding: 4px; }
 .logo-boks .tom { font-size: 0.85rem; color: var(--text-muted); flex: 1; }
 .logo-boks .btn { font-size: 0.85rem; padding: 0.35rem 0.7rem; }
+.logo-bibliotek { margin: -0.4rem 0 0.9rem; }
+.logo-liste { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.35rem; }
+.logo-valg { position: relative; }
+.logo-valg button[data-bruk] { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 4px; cursor: pointer; display: block; }
+.logo-valg button[data-bruk]:hover { border-color: var(--accent, #2b6); }
+.logo-valg img { display: block; max-width: 90px; max-height: 45px; object-fit: contain; }
+.logo-valg .slett { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg, #fff); color: var(--text-muted); font-size: 0.8rem; line-height: 1; padding: 0; cursor: pointer; }
+.logo-valg .slett:hover { color: var(--danger, #c33); }
 
 /* Om Arros og kontaktskjema */
 .nav-link { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; margin-right: 0.75rem; }

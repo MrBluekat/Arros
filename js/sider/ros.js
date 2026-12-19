@@ -21,6 +21,11 @@
       const { data: row } = visEksempel
         ? await sb.from("ros_analyses").select(user ? "*" : KOLONNER).eq("eksempel", true).limit(1).maybeSingle()
         : id ? await sb.from("ros_analyses").select("*").eq("id", id).maybeSingle() : { data: null };
+      // Logoen ligger i kundens logobibliotek; analysen peker på den med logo_id.
+      if (row?.logo_id && !row.logo_data) {
+        const { data: l } = await sb.from("logoer").select("data").eq("id", row.logo_id).maybeSingle();
+        row.logo_data = l?.data || null;
+      }
       const main = document.getElementById("report");
       let sortering = "nr"; // rekkefølgen i «Tiltak og restrisiko» (se sorterHendelser)
       if (!row) main.innerHTML = '<div class="empty">Fant ikke ROS-analysen. <a href="panel.html">Til kontrollpanelet</a></div>';
@@ -384,13 +389,39 @@
       // ---------- Eksport (PDF / Word) med forside og versjon ----------
       const versjonFor = (n) => { const v = 99 + Math.max(1, n); const maj = Math.floor(v / 100), min = v % 100;
         return `${maj}.${min === 0 ? "0" : min % 10 === 0 ? String(min / 10) : String(min).padStart(2, "0")}`; };
+      let logoer = null; // kundens logobibliotek, hentes når eksportvinduet åpnes første gang
       function visLogo() {
         const har = !!row.logo_data;
         $("e-logo-bilde").hidden = !har; if (har) $("e-logo-bilde").src = row.logo_data;
         $("e-logo-tom").textContent = har ? "Logoen vises på forsiden." :
-          "Ingen logo lastet opp. Forsiden viser da navnet på arrangementet. Last opp logoen til arrangementet hvis du vil ha den på forsiden.";
+          "Ingen logo valgt. Forsiden viser da navnet på arrangementet. Last opp logoen til arrangementet hvis du vil ha den på forsiden.";
         $("e-logo-fjern").hidden = !har;
+        const liste = (logoer || []).filter((l) => l.id !== row.logo_id);
+        $("e-logoer").hidden = !liste.length;
+        $("e-logo-liste").innerHTML = liste.map((l) => `<span class="logo-valg"><button type="button" data-bruk="${esc(l.id)}" title="Bruk denne logoen"><img src="${esc(l.data)}" alt="Logo"></button>` +
+          `<button type="button" class="slett" data-slett="${esc(l.id)}" title="Slett logoen fra biblioteket" aria-label="Slett logoen">×</button></span>`).join("");
       }
+      async function lastLogoer() {
+        if (logoer) return;
+        const { data } = await sb.from("logoer").select("id,data,created_at").order("created_at", { ascending: false });
+        logoer = data || [];
+      }
+      $("e-logo-liste").addEventListener("click", async (ev) => {
+        const bruk = ev.target.closest("[data-bruk]"), slett = ev.target.closest("[data-slett]");
+        $("e-feil").textContent = "";
+        try {
+          if (bruk) {
+            const l = logoer.find((x) => x.id === bruk.dataset.bruk);
+            await Auth.ros("logo", { id: row.id, logo_id: l.id });
+            row.logo_id = l.id; row.logo_data = l.data; visLogo();
+          } else if (slett) {
+            if (!confirm("Slette logoen fra biblioteket? Den forsvinner også fra andre analyser som bruker den.")) return;
+            const { error } = await sb.from("logoer").delete().eq("id", slett.dataset.slett);
+            if (error) throw new Error("Kunne ikke slette logoen.");
+            logoer = logoer.filter((x) => x.id !== slett.dataset.slett); visLogo();
+          }
+        } catch (e) { $("e-feil").textContent = e.message || "Noe gikk galt."; }
+      });
       // Eksportvalgene huskes i nettleseren til neste gang (DSB-henvisninger er av til vanlig).
       const FONTER = {
         "Calibri": "Calibri, Carlito, 'Segoe UI', Arial, sans-serif",
@@ -434,6 +465,7 @@
       const eksportValg = () => ({ font: $("e-font").value, rammer: $("e-rammer").checked, dsb: $("e-dsb").checked });
       function apneEksport() {
         $("e-feil").textContent = ""; $("e-status").hidden = true; visLogo();
+        lastLogoer().then(visLogo).catch(() => {});
         $("e-dsb").checked = false;
         $("e-versjon").textContent = `Denne eksporten blir versjon ${versjonFor((row.eksport_antall || 0) + 1)}.`;
         $("eksport").showModal();
@@ -464,13 +496,15 @@
         $("e-feil").textContent = ""; $("e-status").hidden = false; $("e-status").textContent = "Laster opp logo …";
         try {
           const url = await skalerLogo(fil);
-          await Auth.ros("logo", { id: row.id, logo: url });
-          row.logo_data = url; visLogo();
+          const svar = await Auth.ros("logo", { id: row.id, logo: url });
+          row.logo_id = svar.logo_id; row.logo_data = url;
+          if (logoer && !logoer.some((x) => x.id === svar.logo_id)) logoer.unshift({ id: svar.logo_id, data: url });
+          visLogo();
         } catch (e) { $("e-feil").textContent = e.message || "Kunne ikke laste opp logoen."; }
         finally { $("e-status").hidden = true; }
       });
       $("e-logo-fjern").addEventListener("click", async () => {
-        try { await Auth.ros("logo", { id: row.id, logo: null }); row.logo_data = null; visLogo(); }
+        try { await Auth.ros("logo", { id: row.id }); row.logo_id = null; row.logo_data = null; visLogo(); }
         catch (e) { $("e-feil").textContent = e.message || "Kunne ikke fjerne logoen."; }
       });
       $("e-avbryt").addEventListener("click", () => $("eksport").close());

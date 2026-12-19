@@ -1923,18 +1923,34 @@ function versjon(n: number) {
   return `${maj}.${min === 0 ? "0" : min % 10 === 0 ? String(min / 10) : String(min).padStart(2, "0")}`;
 }
 
-// Logo til forsiden (data-URL, PNG/JPEG/WebP, maks ca. 500 kB). null fjerner logoen.
+// Logo til forsiden. Logoer ligger i kundens logobibliotek (tabellen logoer), og analysen peker på én av dem.
+// body.logo = data-URL (PNG/JPEG/WebP, maks ca. 500 kB) legger logoen i biblioteket (samme bilde lagres bare én gang),
+// body.logo_id = en logo kunden allerede har, ingen av dem = fjern logoen fra analysen.
 async function logo(userId: string, body: any) {
   const row = await getRow(str(body.id, 60), userId);
   expectStatus(row, "ferdig");
+  let logoId: string | null = null;
   let data: string | null = null;
   if (body.logo) {
     data = String(body.logo);
     if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data)) throw new HttpError(400, "Logoen må være et PNG-, JPG- eller WebP-bilde.");
     if (data.length > 700_000) throw new HttpError(400, "Logoen er for stor. Bruk et mindre bilde.");
+    const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
+    const hash = [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: finnes } = await admin.from("logoer").select("id").eq("user_id", userId).eq("hash", hash).maybeSingle();
+    if (finnes) logoId = finnes.id;
+    else {
+      const { data: ny, error } = await admin.from("logoer").insert({ user_id: userId, data, hash }).select("id").single();
+      if (error) throw new HttpError(400, /høyst 20/.test(error.message) ? "Du kan ha høyst 20 logoer. Slett en du ikke bruker." : "Kunne ikke lagre logoen.");
+      logoId = ny.id;
+    }
+  } else if (body.logo_id) {
+    const { data: l } = await admin.from("logoer").select("id").eq("id", str(body.logo_id, 60)).eq("user_id", userId).maybeSingle();
+    if (!l) throw new HttpError(404, "Fant ikke logoen.");
+    logoId = l.id;
   }
-  await save(row.id, { logo_data: data });
-  return { ok: true };
+  await save(row.id, { logo_id: logoId, logo_data: null });
+  return { ok: true, logo_id: logoId };
 }
 
 // Registrerer en eksport og returnerer versjonsnummeret som skal stå på forsiden.
