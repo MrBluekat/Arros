@@ -434,7 +434,11 @@
       const total = sanitet.linjer.reduce((s, l) => s + poengFor(l), 0);
       const a = SK.TABELL_4.find((r) => total >= r.fra && total <= r.til) || SK.TABELL_4[SK.TABELL_4.length - 1];
       $("san-total").textContent = total; $("san-sum").textContent = total;
-      $("san-a-fh").textContent = a.forstehjelpere; $("san-a-amb").textContent = a.ambulanser;
+      // Samme minimum som på serveren: minst 2 førstehjelpere per 1 000 publikummere for de første 3 000 (merknaden til tabell 4).
+      const minFh = Math.ceil((Math.min(Math.max(Number($("f-pub").value) || 0, 0), 3000) * 2) / 1000);
+      const fhTab = parseInt(a.forstehjelpere, 10);
+      $("san-a-fh").textContent = Number.isFinite(fhTab) && minFh > fhTab && !/\+/.test(a.forstehjelpere) ? String(minFh) : a.forstehjelpere;
+      $("san-a-amb").textContent = a.ambulanser;
       $("san-a-lege").textContent = a.leger; $("san-a-spl").textContent = a.sykepleiere;
       $("san-egen").classList.toggle("hidden", !a.egen_enhet);
       sanitet.linjer.forEach((l) => { const c = document.getElementById("san-p-" + l.faktor); if (c) c.textContent = poengFor(l); });

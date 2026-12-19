@@ -138,6 +138,17 @@ export function beregn(ai: any, publikum: number, dato: string) {
   });
   const total = linjer.reduce((s, l) => s + l.poeng, 0);
   const rad = TABELL_4.find((r) => total >= r.fra && total <= r.til) ?? TABELL_4[TABELL_4.length - 1];
+  // Merknaden til tabell 4: minst 2 førstehjelpere per 1 000 publikummere for de første 3 000. Tabellen kan gi færre
+  // (f.eks. 2 førstehjelpere ved 2 500 publikum), så det høyeste av de to brukes.
+  const minimum = Math.ceil((Math.min(Math.max(publikum, 0), 3000) * 2) / 1000);
+  const fraTabell = parseInt(rad.forstehjelpere, 10);
+  if (Number.isFinite(fraTabell) && minimum > fraTabell && !/\+/.test(rad.forstehjelpere)) {
+    return {
+      linjer, total, anbefaling: { ...rad, forstehjelpere: String(minimum), forstehjelpere_tabell: rad.forstehjelpere },
+      merknader: [`Antall førstehjelpere er økt fra ${rad.forstehjelpere} i tabellen til ${minimum}, etter merknaden om minst 2 førstehjelpere per 1 000 publikummere for de første 3 000.`, ...TABELL_4_MERKNADER],
+      tabell_versjon: TABELL_4_VERSJON,
+    };
+  }
   return { linjer, total, anbefaling: rad, merknader: TABELL_4_MERKNADER, tabell_versjon: TABELL_4_VERSJON };
 }
 

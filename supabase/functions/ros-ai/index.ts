@@ -1088,7 +1088,10 @@ async function analyser(userId: string, body: any) {
         hendelser.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}`).join("\n") +
         "\n\nFinn hendelser som beskriver SAMME scenario (samme hovedårsak og samme type utfall for samme gruppe mennesker), selv om de er formulert " +
         "ulikt, ligger i ulike kategorier eller er lagt til ulike steder der risikoen er den samme (f.eks. «Nedkjøling hos løpere i regn» i løypa og «Kaldt vær gir nedkjøling» ved mål, " +
-        "eller «Fallende portal» i to kategorier). For hver slik gruppe: behold den som er best formulert, og list resten under fjern. " +
+        "eller «Fallende portal» i to kategorier). Typiske dubletter på tvers av kategorier: trakassering eller overgrep under «Kriminalitet, vold og overgrep» og under «Barn og sårbare grupper»; " +
+        "besvimelser, uvelhet og dehydrering i full sal under «Publikum og folkemengde», «Helse, rus og sanitet», «Mat, drikke og hygiene» og «Infrastruktur» (varme og ventilasjon); " +
+        "samme forhold (f.eks. samtidig bruk av lokalet) under HMS og under trafikk. For hver slik gruppe: behold den som er best formulert, og list resten under fjern. " +
+        "Ett scenario som bevisst er delt i et mildt og et alvorlig utfall (f.eks. «Trengsel med mindre skader» og «Knusing med alvorlig utfall»), er IKKE duplikater. " +
         "Hendelser i ulike faser, med vesentlig ulikt utfall, eller der stedet gir vesentlig ulik risiko, er IKKE duplikater. Naturfarer med ulik årsak (f.eks. overvann og flom i vassdrag " +
         "eller innsjø, eller flom og skred) er heller IKKE duplikater. Brann på ulike steder eller fra ulike kilder (f.eks. scene, tribune, kjøretøy, gass) " +
         "er IKKE duplikater, og heller ikke HMS-hendelser i ulike faser. Er det ingen duplikater, svar med tom liste.",
@@ -1203,9 +1206,66 @@ async function tiltak(userId: string, body: any) {
   return { status: "oppsummerer" };
 }
 
+// Siste dublettsjekk før sammendraget, med tiltakene på plass. Den første sjekken (i analyser) går glipp av noen par på tvers
+// av kategorier. Den hendelsen i gruppen med høyest risiko før tiltak beholdes, så ingen risiko undervurderes.
+const TOOL_DUBLETTER = {
+  name: "dubletter",
+  input_schema: {
+    type: "object",
+    properties: {
+      grupper: {
+        type: "array",
+        items: { type: "object", properties: { nr: { type: "array", items: { type: "integer" } }, grunn: { type: "string" } }, required: ["nr", "grunn"] },
+      },
+    },
+    required: ["grupper"],
+  },
+};
+async function fjernDubletter(ctx: string, hs: any[]) {
+  const d = await claude({
+    context: ctx,
+    prompt: "Her er de uønskede hendelsene i analysen:\n\n" +
+      hs.map((h) => `${h.nr}. [${h.kategori}] ${h.hendelse} – fase: ${h.fase}, område: ${h.omrade}. Årsak: ${h.arsak}. S${h.s}×K${h.k}. Begrunnelse: ${h.begrunnelse}`).join("\n") +
+      "\n\nFinn grupper av hendelser som beskriver SAMME scenario: samme hovedårsak og samme type utfall for samme gruppe mennesker, også når de står i ulike kategorier " +
+      "eller er formulert ulikt. Typiske eksempler: trakassering eller overgrep under «Kriminalitet, vold og overgrep» og under «Barn og sårbare grupper»; besvimelser, uvelhet og " +
+      "dehydrering i full sal under publikum, helse, mat eller ventilasjon; samme forhold (f.eks. samtidig bruk av lokalet) under HMS og under trafikk.\n" +
+      "Dette er IKKE dubletter: ett scenario som bevisst er delt i et mildt og et alvorlig utfall; hendelser i ulike faser; steder som gir vesentlig ulik risiko; " +
+      "naturfarer med ulik årsak; brann fra ulike kilder eller på ulike steder; HMS-hendelser i ulike faser. Ta bare med klare dubletter. Er det ingen, svar med tom liste.",
+    tool: TOOL_DUBLETTER,
+    maxTokens: 4000,
+    cache: false,
+  });
+  const fjern = new Set<number>();
+  const logg: { beholdt: number; fjernet: number[]; grunn: string }[] = [];
+  for (const g of d.input.grupper ?? []) {
+    const nrs = [...new Set((g?.nr ?? []).map((n: unknown) => Math.round(num(n))))].filter((n) => hs.some((h) => h.nr === n) && !fjern.has(n as number)) as number[];
+    if (nrs.length < 2) continue;
+    const gruppe = nrs.map((n) => hs.find((h) => h.nr === n)).sort((a, b) => b.risiko - a.risiko || b.risiko_etter - a.risiko_etter);
+    const [behold, ...resten] = gruppe;
+    resten.forEach((h) => fjern.add(h.nr));
+    logg.push({ beholdt: behold.nr, fjernet: resten.map((h) => h.nr), grunn: str(g?.grunn, 300) });
+  }
+  return { fjern, logg, usage: d.usage };
+}
+
 async function oppsummer(userId: string, body: any) {
   const row = await getRow(str(body.id, 60), userId);
   expectStatus(row, "oppsummerer");
+  let dublettUsage: Usage | null = null;
+  try {
+    const { fjern, logg, usage: du } = await fjernDubletter(eventContext(row), row.result.hendelser);
+    dublettUsage = du;
+    if (fjern.size) {
+      // Nummereres på nytt; loggen viser de opprinnelige numrene.
+      const igjen = (row.result.hendelser as any[]).filter((h) => !fjern.has(h.nr)).map((h, i) => ({ ...h, nr: i + 1 }));
+      row.result = { ...row.result, hendelser: igjen, dubletter_fjernet: logg };
+      console.log("Fjernet dubletter før sammendrag", logg);
+    }
+  } catch (e) {
+    console.warn("Dublettsjekk før sammendrag feilet, fortsetter uten", e instanceof Error ? e.message : e);
+    const u = (e as any)?.usages;
+    if (u?.length) dublettUsage = sumUsage(u);
+  }
   const hs = row.result.hendelser as any[];
   const tabell = hs.map((h) =>
     `${h.nr}. [${h.kategori}] ${h.hendelse}: før S${h.s}×K${h.k}=${h.risiko} (${h.sone}), etter S${h.s_etter}×K${h.k_etter}=${h.risiko_etter} (${h.sone_etter}). ` +
@@ -1240,7 +1300,9 @@ async function oppsummer(userId: string, body: any) {
     neste_steg: arr(input.neste_steg),
     generert: new Date().toISOString(),
   };
-  await save(row.id, { result: { ...row.result, ...oppsummering }, status: "kontroll", usage: addUsage(row.usage, usage, "oppsummering") });
+  let nyUsage = addUsage(row.usage, usage, "oppsummering");
+  if (dublettUsage) nyUsage = addUsage(nyUsage, dublettUsage, "dubletter");
+  await save(row.id, { result: { ...row.result, ...oppsummering }, status: "kontroll", usage: nyUsage });
   return { status: "kontroll" };
 }
 
@@ -1368,6 +1430,7 @@ async function kontroll(userId: string, body: any) {
   r.kontroll = { rettelser: logg, tidspunkt: new Date().toISOString() };
   const tell = (felt: string) => ({ rod: hs.filter((h) => h[felt] === "rød").length, gul: hs.filter((h) => h[felt] === "gul").length, gronn: hs.filter((h) => h[felt] === "grønn").length });
   const ferdig = kvalitetssjekk(r, row.event, { fr: tell("sone"), et: tell("sone_etter") });
+  for (const d of r.dubletter_fjernet ?? []) ferdig.kvalitet.funn.push(`Før sammendraget ble ${d.fjernet.length === 1 ? "hendelse" : "hendelsene"} ${d.fjernet.join(", ")} fjernet som ${d.fjernet.length === 1 ? "dublett" : "dubletter"} (opprinnelig nummerering): ${d.grunn}`);
   if (logg.length) ferdig.kvalitet.funn.push(`Kontrollen rettet ${logg.length} motsigelse${logg.length === 1 ? "" : "r"} før levering.`);
   ferdig.kvalitet.funn.push(...funnEkstra);
   await save(row.id, { result: ferdig, status: "ferdig", usage });
@@ -1708,7 +1771,10 @@ function kvalitetssjekk(result: any, event: any, tall: { fr: any; et: any }) {
   if (/arrangørens (eget )?anslag|arrangøren anslår/i.test(alleTekster)) funn.push("Teksten tillegger arrangøren et anslag («arrangørens anslag»). Sjekk at arrangøren faktisk har oppgitt det.");
   if (event?.arrtype !== "Musikkarrangement" && /showstop/i.test(alleTekster)) funn.push("Ordet «showstop» er brukt på et arrangement som ikke er musikk.");
   if (/\bkonkurs/i.test(alleTekster)) funn.push("Ordet «konkurs» er brukt (trolig fra engelsk «concourse»).");
-  if (/legevakt\w*[^.]{0,40}akuttmottak|akuttmottak[^.]{0,40}legevakt/i.test(alleTekster)) funn.push("Legevakt og akuttmottak nevnes sammen. Sjekk at legevakt ikke er regnet som akuttmottak.");
+  // Setninger som nevner legevakt og akuttmottak sammen, unntatt der det står at legevakt ikke er akuttmottak.
+  const legevaktSetninger = alleTekster.split(/(?<=[.!?])\s+|\n/).filter((x) =>
+    /legevakt/i.test(x) && /akuttmottak/i.test(x) && !/legevakt\w*[^.]{0,30}\b(er|regnes)\s+ikke\b|ikke\s+(som\s+)?akuttmottak/i.test(x));
+  if (legevaktSetninger.length) funn.push("Legevakt og akuttmottak nevnes sammen. Sjekk at legevakt ikke er regnet som akuttmottak.");
   if (event?.arrtype === LOP_TYPE) {
     const alt = alleTekster + "\n" + hendelser.flatMap((h: any) => [...(h.risikoreduserende ?? []), ...(h.konsekvensreduserende ?? [])].map((t: any) => t.tiltak)).join("\n");
     if (!/terskel|terskler|WBGT/i.test(alt)) funn.push("Analysen nevner ingen terskler for vær (f.eks. WBGT, eller kulde og vind for skirenn) for når løpet endres eller avlyses.");
