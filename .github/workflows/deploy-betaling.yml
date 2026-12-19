@@ -26,18 +26,9 @@ jobs:
       PROJECT_REF: mmxavsenbszjvtssrwuv
     steps:
       - uses: actions/checkout@v4
-      # Oppsettet spør GitHub om siste versjon og kan av og til bli stoppet (rate limit). Da ventes det litt og prøves én gang til.
+      # Fast versjon: da lastes CLI-en ned direkte, uten å spørre GitHub om siste versjon (som kan stoppes av rate limit).
       - uses: supabase/setup-cli@v1
-        id: cli
-        continue-on-error: true
         with:
-          version: latest
-      - name: Vent før nytt forsøk
-        if: steps.cli.outcome == 'failure'
-        run: sleep 45
-      - uses: supabase/setup-cli@v1
-        if: steps.cli.outcome == 'failure'
-        with:
-          version: latest
+          version: 3.7.0
       - name: Legg ut funksjonen
         run: supabase functions deploy betaling --project-ref "$PROJECT_REF" --use-api --yes
