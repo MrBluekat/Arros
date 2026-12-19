@@ -63,6 +63,8 @@
         if (fra && d < fra) return false;
         if (til && d > til) return false;
         if (st && k.status !== st) return false;
+        // «Skjul kjøp som ikke er fullført» gjelder bare når det ikke er valgt en bestemt status.
+        if (!st && $("f-skjul-ufullfort").checked && (k.status === "opprettet" || k.status === "avbrutt")) return false;
         if (lev && k.leverandor !== lev) return false;
         if (sok && ![k.navn, k.epost, k.organisasjon, k.rabattkode].some((v) => String(v || "").toLowerCase().includes(sok))) return false;
         return true;
@@ -81,6 +83,12 @@
       }).join("") : `<tr><td colspan="7" class="muted">${alleKjop.length ? "Ingen kjøp passer filteret." : "Ingen kjøp ennå."}</td></tr>`;
     }
     ["f-fra", "f-til", "f-status", "f-lev"].forEach((id) => $(id).addEventListener("change", visKjop));
+    // Valget huskes i nettleseren.
+    try { $("f-skjul-ufullfort").checked = localStorage.getItem("arros-skjul-ufullfort") === "1"; } catch (e) {}
+    $("f-skjul-ufullfort").addEventListener("change", () => {
+      try { localStorage.setItem("arros-skjul-ufullfort", $("f-skjul-ufullfort").checked ? "1" : "0"); } catch (e) {}
+      visKjop();
+    });
     $("f-sok").addEventListener("input", visKjop);
     $("f-nullstill").onclick = () => { ["f-fra", "f-til", "f-status", "f-lev", "f-sok"].forEach((id) => ($(id).value = "")); visKjop(); };
 
