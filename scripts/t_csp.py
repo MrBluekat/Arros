@@ -59,7 +59,7 @@ async def main():
             r = await pg.evaluate("fetch(ARROS_CONFIG.supabaseUrl + '/auth/v1/health').then(r => r.status).catch(e => 'feil ' + e)")
             lib = await pg.evaluate("typeof window.supabase?.createClient")
             return f"supabase-kall={r} lib={lib}"
-        for u in ["index.html", "logg-inn.html", "personvern.html", "vilkar.html", "ros-analyse-arrangement.html", "sanitetsberegning-arrangement.html", "ros-analyse-konsert-festival.html", "ros-analyse-idrettsarrangement.html", "ros-analyse-lop-ritt-renn.html", "ros-analyse-byfest-marked-messe.html", "om-arros.html"]:
+        for u in ["index.html", "logg-inn.html", "personvern.html", "vilkar.html", "ros-analyse-arrangement.html", "sanitetsberegning-arrangement.html", "ros-analyse-konsert-festival.html", "ros-analyse-idrettsarrangement.html", "ros-analyse-lop-ritt-renn.html", "ros-analyse-byfest-marked-messe.html", "om-arros.html", "sanitetskalkulator.html", "eksempel-ros-analyse.html"]:
             await side(u, etter=kall_supabase if u in ("index.html", "logg-inn.html") else None)
 
         # Innlogget (stub)

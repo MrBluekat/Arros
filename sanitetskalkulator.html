@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<!-- Innholdspolicy: bare kode og skrifter fra arros.events, og nettverkskall bare til Supabase og stedssøket. Endres i alle HTML-filene samtidig. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://mmxavsenbszjvtssrwuv.supabase.co wss://mmxavsenbszjvtssrwuv.supabase.co https://ws.geonorge.no https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanitetskalkulator for arrangementer – Arros</title>
+<meta name="description" content="Gratis kalkulator for sanitetsberedskap ved arrangementer etter poengtabellen i DSBs veileder for sikkerhet ved store arrangementer. Få anbefalt antall ambulanser, førstehjelpere, leger og sykepleiere.">
+<link rel="canonical" href="https://arros.events/sanitetskalkulator.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arros">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:title" content="Sanitetskalkulator for arrangementer">
+<meta property="og:description" content="Gratis kalkulator for sanitetsberedskap ved arrangementer etter poengtabellen i DSBs veileder for sikkerhet ved store arrangementer. Få anbefalt antall ambulanser, førstehjelpere, leger og sykepleiere.">
+<meta property="og:url" content="https://arros.events/sanitetskalkulator.html">
+<meta property="og:image" content="https://arros.events/assets/deling.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://arros.events/sanitetskalkulator.html#kalkulator",
+      "name": "Sanitetskalkulator for arrangementer",
+      "url": "https://arros.events/sanitetskalkulator.html",
+      "description": "Gratis kalkulator for sanitetsberedskap ved arrangementer etter poengtabellen i DSBs veileder for sikkerhet ved store arrangementer. Få anbefalt antall ambulanser, førstehjelpere, leger og sykepleiere.",
+      "inLanguage": "nb-NO",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Nettleser",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "NOK"
+      },
+      "provider": {
+        "@id": "https://arros.events/#organisasjon"
+      },
+      "isBasedOn": "DSB: Veileder for sikkerhet ved store arrangementer (2017), vedlegg 2"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://arros.events/#organisasjon",
+      "name": "Riis Omsorg og Sikkerhet",
+      "url": "https://arros.events/",
+      "logo": "https://arros.events/assets/logo.svg",
+      "brand": {
+        "@type": "Brand",
+        "name": "Arros"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Arros",
+          "item": "https://arros.events/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Sanitetskalkulator for arrangementer",
+          "item": "https://arros.events/sanitetskalkulator.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Hvordan beregnes sanitetsberedskapen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Kalkulatoren bruker poengtabellen i vedlegg 2 til DSBs veileder for sikkerhet ved store arrangementer. Hver faktor gir poeng, summen slås opp i tabell 4, og veilederens minimumsregel for førstehjelpere legges til."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Er kalkulatoren gratis?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. Den regner i nettleseren, krever ingen innlogging og lagrer ingenting."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Gjelder kalkulatoren for idrettsarrangementer og løp?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Poengtabellen gjelder publikum, og faktor A har bare valg for musikk og fyrverkeri. Velg det som ligner mest. Norges idrettsforbund har egne retningslinjer for lege- og sanitetstjenester ved idrettsarrangementer, og deltakere og utøvere bør vurderes for seg."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Er resultatet et krav?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nei. Tabellen er en anbefaling og et utgangspunkt. ROS-analysen kan vise at det trengs mer, og bemanningen bør avtales med helsetjenesten og sanitetsleverandøren i god tid."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script src="js/theme.js"></script>
+<script src="js/trafikk.js" defer></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css?v=2026122203">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros <span class="tag hide-sm">– ROS for arrangementer</span></a>
+    <div class="topbar-spacer"></div>
+    <a class="nav-link hide-sm" href="index.html#om">Om Arros</a>
+    <div data-theme-picker></div>
+    <a class="btn primary" href="logg-inn.html" id="nav-start">Kom i gang</a>
+  </header>
+
+  <main class="container kalk-side">
+    <h1>Sanitetskalkulator for arrangementer</h1>
+    <p class="ingress">Beregn anbefalt sanitetsberedskap for publikum etter poengtabellen i DSBs «Veileder for sikkerhet ved store arrangementer» (vedlegg 2). Velg det som passer for arrangementet, så viser kalkulatoren hvor mange ambulanser, førstehjelpere, leger og sykepleiere tabellen anbefaler. Kalkulatoren er gratis, regner i nettleseren og lagrer ingenting.</p>
+
+    <form class="kalk-grid" id="kalkulator" novalidate>
+      <div class="panel kalk-skjema">
+        <div class="panel-body">
+          <h2>Arrangementet</h2>
+          <div id="k-faktorer"></div>
+          <div class="field">
+            <span class="label"><span class="mono">K</span> Ressurser på plassen (trekker fra poeng)</span>
+            <div class="kalk-ressurser" id="k-ressurser"></div>
+          </div>
+        </div>
+      </div>
+      <div class="kalk-resultat-kol">
+        <div class="panel kalk-resultat" aria-live="polite">
+          <div class="panel-body">
+            <h2>Anbefalt sanitetsberedskap</h2>
+            <div class="kalk-sum">Sum <strong id="r-sum">–</strong> poeng</div>
+            <dl class="kalk-tall">
+              <div><dt>Ambulanser</dt><dd id="r-ambulanser">–</dd></div>
+              <div><dt>Førstehjelpere</dt><dd id="r-forstehjelpere">–</dd></div>
+              <div><dt>Leger</dt><dd id="r-leger">–</dd></div>
+              <div><dt>Sykepleiere</dt><dd id="r-sykepleiere">–</dd></div>
+            </dl>
+            <p class="small kalk-merknad" id="r-min" hidden></p>
+            <p class="small kalk-merknad" id="r-enhet" hidden>Tabellen anbefaler også egen sanitetsenhet og ekstra utstyr (tepper, bårer, bandasjer o.l.).</p>
+            <p class="small muted">Antallet bør være til stede til enhver tid. Ved lange arrangementer kommer avløsere i tillegg. Ambulansene må ikke stå på plassen, men være innen 10 minutters rekkevidde.</p>
+          </div>
+        </div>
+        <details class="panel kalk-detaljer">
+          <summary>Slik er poengene regnet ut</summary>
+          <table class="kalk-linjer"><thead><tr><th></th><th>Faktor</th><th>Valg</th><th class="n">Poeng</th></tr></thead><tbody id="r-linjer"></tbody></table>
+        </details>
+      </div>
+    </form>
+
+    <article class="juridisk veiledning kalk-tekst">
+      <h2>Om beregningen</h2>
+      <p>Kalkulatoren følger poengtabellen og tabell 4 i vedlegg 2 til DSB-veilederen. Faktor F (publikumstall) og H (årstid) har faste trinn. Til slutt legges veilederens minimumsregel til: det bør alltid være minst 2 førstehjelpere, og ved mindre arrangementer uten spesiell risiko minst 2 per 1 000 publikummere for de første 3 000.</p>
+      <p>Resultatet er et anbefalt utgangspunkt for publikum. ROS-analysen kan vise at det trengs mer, for eksempel ved høy risiko for rus, varme eller trengsel. Deltakere og utøvere ved idrettsarrangementer og løp bør vurderes for seg, og Norges idrettsforbund har egne retningslinjer for lege- og sanitetstjenester ved idrettsarrangementer.</p>
+      <h2>Spørsmål og svar</h2>
+      <h3>Hvordan beregnes sanitetsberedskapen?</h3>
+      <p>Kalkulatoren bruker poengtabellen i vedlegg 2 til DSBs veileder for sikkerhet ved store arrangementer. Hver faktor gir poeng, summen slås opp i tabell 4, og veilederens minimumsregel for førstehjelpere legges til.</p>
+      <h3>Er kalkulatoren gratis?</h3>
+      <p>Ja. Den regner i nettleseren, krever ingen innlogging og lagrer ingenting.</p>
+      <h3>Gjelder kalkulatoren for idrettsarrangementer og løp?</h3>
+      <p>Poengtabellen gjelder publikum, og faktor A har bare valg for musikk og fyrverkeri. Velg det som ligner mest. Norges idrettsforbund har egne retningslinjer for lege- og sanitetstjenester ved idrettsarrangementer, og deltakere og utøvere bør vurderes for seg.</p>
+      <h3>Er resultatet et krav?</h3>
+      <p>Nei. Tabellen er en anbefaling og et utgangspunkt. ROS-analysen kan vise at det trengs mer, og bemanningen bør avtales med helsetjenesten og sanitetsleverandøren i god tid.</p>
+
+      <div class="panel veiledning-cta">
+        <h2>Sanitet er bare én del av sikkerheten</h2>
+        <p>Arros lager hele ROS-analysen for arrangementet: uønskede hendelser, risikomatrise, tiltak og restrisiko, og sanitetsberegningen med begrunnelse for hver faktor, sammenlignet med bemanningen du planlegger.</p>
+        <div class="row"><a class="btn primary" href="logg-inn.html#registrer">Opprett konto</a></div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© <span id="year"></span> Arros · <a href="index.html#om">Om Arros</a> · <a href="index.html#kontakt">Kontakt</a> · <a href="personvern.html">Personvern</a> · <a href="vilkar.html">Vilkår</a></span>
+      <span>Riis Omsorg og Sikkerhet · org.nr. 916 853 440 MVA</span>
+    </div>
+  </footer>
+
+  <script src="js/sider/aar.js?v=2026121903"></script>
+  <script src="js/sider/sanitet-kalk.js?v=2026122201"></script>
+</body>
+</html>

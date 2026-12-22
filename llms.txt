@@ -15,6 +15,8 @@ Arros gjør grovarbeidet, men vurderingene må gjennomgås og godkjennes av arra
 - [ROS-analyse for idrettsarrangement](https://arros.events/ros-analyse-idrettsarrangement.html): kamper, cuper for barn og unge, stevner og andre idretter
 - [ROS-analyse for løp, ritt og renn](https://arros.events/ros-analyse-lop-ritt-renn.html): gateløp, terrengløp, sykkelritt, skirenn og triatlon
 - [ROS-analyse for byfest, julemarked, marked og messe](https://arros.events/ros-analyse-byfest-marked-messe.html): gass i matboder, kjøretøy, trengsel og vær
+- [Sanitetskalkulator for arrangementer](https://arros.events/sanitetskalkulator.html): gratis kalkulator etter poengtabellen i DSB-veilederen, uten innlogging
+- [Eksempel på ROS-analyse for en utendørs musikkfestival](https://arros.events/eksempel-ros-analyse.html): komplett eksempelanalyse laget med Arros (oppdiktet festival)
 - [Hva er Arros?](https://arros.events/om-arros.html): spørsmål og svar om tjenesten og hvem som står bak
 - [Personvern](https://arros.events/personvern.html)
 - [Vilkår](https://arros.events/vilkar.html): pris, betaling og angrerett

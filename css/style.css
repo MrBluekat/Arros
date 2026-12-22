@@ -938,3 +938,39 @@ dialog.sted-dialog .panel-body { max-height: calc(100vh - 4rem); overflow: auto;
 .veiledning-cta h2 { margin-top: 0 !important; }
 .veiledning-cta .row { gap: 0.6rem; flex-wrap: wrap; }
 @media (max-width: 640px) { .veiledning nav.innhold ol, .veiledning ul.to-kolonner { columns: 1; } }
+
+/* Fast eksempelanalyse (eksempel-ros-analyse.html) */
+.rapport-side .eksempel-intro { margin: 0 0 1.5rem; }
+.rapport-side .eksempel-intro h1 { font-size: 1.9rem; margin: 0 0 0.6rem; letter-spacing: -0.02em; }
+.rapport-side .eksempel-intro .ingress { color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; max-width: 52rem; }
+.rapport-side .eksempel-cta { margin: 2.5rem 0 1rem; }
+
+/* Sanitetskalkulator (sanitetskalkulator.html) */
+.kalk-side { padding-top: 2.5rem; padding-bottom: 3rem; }
+.kalk-side > h1 { font-size: 2rem; margin: 0 0 0.6rem; letter-spacing: -0.02em; }
+.kalk-side > .ingress { color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; max-width: 52rem; margin: 0 0 1.5rem; }
+.kalk-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.kalk-skjema h2, .kalk-resultat h2 { font-size: 1.1rem; margin: 0 0 0.9rem; }
+.kalk-skjema .field { margin-bottom: 0.85rem; }
+.kalk-skjema .field .small { display: block; margin-top: 0.25rem; }
+.kalk-skjema .mono { display: inline-block; min-width: 1.4em; color: var(--accent); font-weight: 700; }
+.kalk-ressurser { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.3rem; }
+.kalk-ressurser label { display: flex; align-items: center; gap: 0.35rem; font-size: 0.92rem; cursor: pointer; }
+.kalk-ressurser input { width: auto; }
+.kalk-resultat-kol { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+.kalk-sum { font-size: 1rem; color: var(--text-muted); margin-bottom: 0.8rem; }
+.kalk-sum strong { font-size: 1.6rem; color: var(--text); margin: 0 0.2rem; }
+.kalk-tall { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0 0 0.8rem; }
+.kalk-tall div { border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.75rem; }
+.kalk-tall dt { font-size: 0.8rem; color: var(--text-muted); }
+.kalk-tall dd { margin: 0.1rem 0 0; font-size: 1.6rem; font-weight: 800; }
+.kalk-merknad { border-left: 3px solid var(--warn); padding: 0.35rem 0.6rem; background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.kalk-merknad[hidden] { display: none; }
+.kalk-detaljer { padding: 0.75rem 1rem; }
+.kalk-detaljer summary { cursor: pointer; font-weight: 600; }
+.kalk-linjer { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.6rem; }
+.kalk-linjer th, .kalk-linjer td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.kalk-linjer .n { text-align: right; white-space: nowrap; }
+.kalk-linjer tr.sum td { font-weight: 800; border-bottom: none; }
+.kalk-tekst { padding-top: 1.5rem; }
+@media (max-width: 820px) { .kalk-grid { grid-template-columns: 1fr; } .kalk-resultat-kol { position: static; } }
