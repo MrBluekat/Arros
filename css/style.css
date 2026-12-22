@@ -919,3 +919,22 @@ dialog.sted-dialog .panel-body { max-height: calc(100vh - 4rem); overflow: auto;
   .en-fot { margin-top: 3mm; padding-top: 1.5mm; border-top: 1px solid #ccc; font-size: 7.5pt; color: #444; }
   body.skriv-engelsk.eks-uten-rammer .en-tabell th, body.skriv-engelsk.eks-uten-rammer .en-tabell td { border-color: transparent; border-bottom-color: #ddd; }
 }
+
+/* Veiledningssider (f.eks. «Slik lager du en ROS-analyse») */
+.veiledning nav.innhold { margin: 1.4rem 0 0.4rem; padding: 0.9rem 1.1rem; border: 1px solid var(--border); border-radius: 10px; }
+.veiledning nav.innhold ol { margin: 0.4rem 0 0; padding-left: 1.3rem; columns: 2; column-gap: 2rem; }
+.veiledning nav.innhold li { margin: 0.15rem 0; break-inside: avoid; }
+.veiledning ul.to-kolonner { columns: 2; column-gap: 2rem; }
+.veiledning ul.to-kolonner li { break-inside: avoid; }
+.veiledning .tabell-wrap { overflow-x: auto; }
+.veiledning table.skala { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0.6rem 0 1rem; }
+.veiledning table.skala th, .veiledning table.skala td { text-align: left; vertical-align: top; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+.veiledning table.skala td:first-child { text-align: center; font-weight: 700; width: 3.5rem; }
+.veiledning .sone-merke { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 6px; font-weight: 700; }
+.veiledning .sone-merke.gronn { background: color-mix(in srgb, var(--success) 25%, transparent); }
+.veiledning .sone-merke.gul { background: color-mix(in srgb, var(--warn) 25%, transparent); }
+.veiledning .sone-merke.rod { background: color-mix(in srgb, var(--danger) 28%, transparent); }
+.veiledning-cta { margin-top: 2.5rem; padding: 1.4rem 1.5rem; }
+.veiledning-cta h2 { margin-top: 0 !important; }
+.veiledning-cta .row { gap: 0.6rem; flex-wrap: wrap; }
+@media (max-width: 640px) { .veiledning nav.innhold ol, .veiledning ul.to-kolonner { columns: 1; } }

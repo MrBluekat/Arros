@@ -1,0 +1,16 @@
+# Arros – arros.events
+# Søkemotorer og AI-tjenester er velkomne på de offentlige sidene.
+# Innlogging, kontrollpanel, analyser, admin og kildekode er ikke for indeksering.
+User-agent: *
+Allow: /
+Disallow: /panel.html
+Disallow: /admin.html
+Disallow: /ny-ros.html
+Disallow: /ros.html
+Disallow: /logg-inn.html
+Disallow: /supabase/
+Disallow: /scripts/
+Disallow: /MALER.md
+Disallow: /README.md
+
+Sitemap: https://arros.events/sitemap.xml

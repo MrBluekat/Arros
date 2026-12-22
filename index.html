@@ -8,11 +8,70 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arros – ROS-analyse for arrangementer</title>
 <meta name="description" content="Arros lager ROS-analyser for arrangementer med hjelp av AI. Beskriv arrangementet, svar på noen spørsmål, og få en strukturert risiko- og sårbarhetsanalyse.">
+<link rel="canonical" href="https://arros.events/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arros">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:title" content="Arros – ROS-analyse for arrangementer">
+<meta property="og:description" content="Lag ROS-analysen for arrangementet ditt på minutter. Bygger på DSBs veileder for sikkerhet ved store arrangementer.">
+<meta property="og:url" content="https://arros.events/">
+<meta property="og:image" content="https://arros.events/assets/deling.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://arros.events/#nettsted",
+      "url": "https://arros.events/",
+      "name": "Arros",
+      "inLanguage": "nb-NO",
+      "publisher": { "@id": "https://arros.events/#organisasjon" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://arros.events/#organisasjon",
+      "name": "Riis Omsorg og Sikkerhet",
+      "url": "https://arros.events/",
+      "logo": "https://arros.events/assets/logo.svg",
+      "taxID": "916853440",
+      "address": { "@type": "PostalAddress", "addressLocality": "Oslo", "addressCountry": "NO" },
+      "founder": { "@id": "https://arros.events/#thoger" },
+      "brand": { "@type": "Brand", "name": "Arros" }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://arros.events/#thoger",
+      "name": "Thøger A. Riis",
+      "jobTitle": "Sikkerhetsrådgiver",
+      "description": "Har jobbet med sikkerhet ved arrangementer i over 15 år, fra noen av Norges største konserter og festivaler til små arrangementer.",
+      "worksFor": { "@id": "https://arros.events/#organisasjon" },
+      "sameAs": ["https://www.linkedin.com/in/th%C3%B8ger-a-riis-b45ba649"]
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://arros.events/#arros",
+      "name": "Arros",
+      "url": "https://arros.events/",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Nettleser",
+      "inLanguage": "nb-NO",
+      "description": "Nettjeneste der arrangører lager ROS-analyser (risiko- og sårbarhetsanalyser) for konserter, festivaler, idrettsarrangementer, løp og markeder med hjelp av AI. Bygger på DSBs veileder for sikkerhet ved store arrangementer, med risikomatrise, tiltak, restrisiko og sanitetsberegning.",
+      "audience": { "@type": "BusinessAudience", "audienceType": "Arrangører, sikkerhetsledere og kommuner" },
+      "provider": { "@id": "https://arros.events/#organisasjon" },
+      "areaServed": { "@type": "Country", "name": "Norge" }
+    }
+  ]
+}
+</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026121913">
+<link rel="stylesheet" href="css/style.css?v=2026122201">
 </head>
 <body>
   <header class="topbar">
@@ -65,7 +124,7 @@
     <section class="block-section">
       <div class="container">
         <h2>Laget for arrangører</h2>
-        <p class="sub">Fra julemarkedet og fotballkampen til turrennet og den store festivalen. Arros er laget av folk med lang erfaring fra norske arrangementer. <a href="#om">Les mer om hvem som står bak</a>.</p>
+        <p class="sub">Fra julemarkedet og fotballkampen til turrennet og den store festivalen. Arros er laget av folk med lang erfaring fra norske arrangementer. <a href="#om">Les mer om hvem som står bak</a>, eller les veiledningen <a href="ros-analyse-arrangement.html">Slik lager du en ROS-analyse for et arrangement</a>.</p>
         <div class="features">
           <div class="panel feature">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
@@ -141,7 +200,7 @@
 
   <footer class="site-footer">
     <div class="container">
-      <span>© <span id="year"></span> Arros · <a href="index.html#om">Om Arros</a> · <a href="index.html#kontakt">Kontakt</a> · <a href="personvern.html">Personvern</a> · <a href="vilkar.html">Vilkår</a></span>
+      <span>© <span id="year"></span> Arros · <a href="index.html#om">Om Arros</a> · <a href="ros-analyse-arrangement.html">Slik lager du en ROS-analyse</a> · <a href="index.html#kontakt">Kontakt</a> · <a href="personvern.html">Personvern</a> · <a href="vilkar.html">Vilkår</a></span>
       <span>Riis Omsorg og Sikkerhet · org.nr. 916 853 440 MVA</span>
     </div>
   </footer>

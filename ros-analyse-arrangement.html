@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<!-- Innholdspolicy: bare kode og skrifter fra arros.events, og nettverkskall bare til Supabase og stedssøket. Endres i alle HTML-filene samtidig. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://mmxavsenbszjvtssrwuv.supabase.co wss://mmxavsenbszjvtssrwuv.supabase.co https://ws.geonorge.no https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slik lager du en ROS-analyse for et arrangement – Arros</title>
+<meta name="description" content="Steg for steg: slik lager du en risiko- og sårbarhetsanalyse (ROS) for konsert, festival, idrettsarrangement, løp eller marked, etter DSBs veileder for sikkerhet ved store arrangementer.">
+<link rel="canonical" href="https://arros.events/ros-analyse-arrangement.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Arros">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:title" content="Slik lager du en ROS-analyse for et arrangement">
+<meta property="og:description" content="Steg for steg etter DSBs veileder for sikkerhet ved store arrangementer: beskrivelse, uønskede hendelser, risikomatrise, tiltak og restrisiko.">
+<meta property="og:url" content="https://arros.events/ros-analyse-arrangement.html">
+<meta property="og:image" content="https://arros.events/assets/deling.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://arros.events/ros-analyse-arrangement.html#artikkel",
+      "headline": "Slik lager du en ROS-analyse for et arrangement",
+      "description": "Steg for steg: slik lager du en risiko- og sårbarhetsanalyse (ROS) for et arrangement etter DSBs veileder for sikkerhet ved store arrangementer.",
+      "inLanguage": "nb-NO",
+      "datePublished": "2026-12-22",
+      "dateModified": "2026-12-22",
+      "mainEntityOfPage": "https://arros.events/ros-analyse-arrangement.html",
+      "image": "https://arros.events/assets/deling.png",
+      "author": { "@id": "https://arros.events/#thoger" },
+      "publisher": { "@id": "https://arros.events/#organisasjon" },
+      "about": ["ROS-analyse", "Risikovurdering", "Sikkerhet ved arrangementer"]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://arros.events/#thoger",
+      "name": "Thøger A. Riis",
+      "jobTitle": "Sikkerhetsrådgiver",
+      "worksFor": { "@id": "https://arros.events/#organisasjon" },
+      "sameAs": ["https://www.linkedin.com/in/th%C3%B8ger-a-riis-b45ba649"]
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://arros.events/#organisasjon",
+      "name": "Riis Omsorg og Sikkerhet",
+      "url": "https://arros.events/",
+      "logo": "https://arros.events/assets/logo.svg",
+      "brand": { "@type": "Brand", "name": "Arros" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Arros", "item": "https://arros.events/" },
+        { "@type": "ListItem", "position": 2, "name": "Slik lager du en ROS-analyse for et arrangement", "item": "https://arros.events/ros-analyse-arrangement.html" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Hva er en ROS-analyse for et arrangement?",
+          "acceptedAnswer": { "@type": "Answer", "text": "En ROS-analyse (risiko- og sårbarhetsanalyse) er en systematisk gjennomgang av hva som kan gå galt før, under og etter et arrangement, hvor sannsynlig det er, hvor alvorlig det kan bli, og hvilke tiltak som skal redusere risikoen. Den er grunnlaget for sikkerhetsplanen og beredskapen." }
+        },
+        {
+          "@type": "Question",
+          "name": "Hvilken metode bør jeg bruke?",
+          "acceptedAnswer": { "@type": "Answer", "text": "I Norge er DSBs «Veileder for sikkerhet ved store arrangementer» (2017) det vanlige utgangspunktet. Kapittel 2 beskriver hvordan risikovurderingen gjøres: beskriv arrangementet, bestem hva som er akseptabel risiko, kartlegg uønskede hendelser, vurder sannsynlighet og konsekvens, foreslå tiltak og vurder restrisikoen." }
+        },
+        {
+          "@type": "Question",
+          "name": "Hva er forskjellen på risikoreduserende og konsekvensreduserende tiltak?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Risikoreduserende (forebyggende) tiltak gjør det mindre sannsynlig at hendelsen skjer, for eksempel adgangskontroll eller kapasitetsgrenser. Konsekvensreduserende (skadebegrensende) tiltak gjør skaden mindre hvis hendelsen likevel skjer, for eksempel sanitet, evakueringsplan og hjertestarter." }
+        },
+        {
+          "@type": "Question",
+          "name": "Når bør ROS-analysen lages?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Tidlig i planleggingen, slik at tiltakene kan påvirke valg av sted, utforming av området og bemanning. Analysen bør oppdateres når forutsetningene endrer seg, for eksempel ved større publikum, nytt sted eller nye aktiviteter." }
+        },
+        {
+          "@type": "Question",
+          "name": "Kan AI lage ROS-analysen for meg?",
+          "acceptedAnswer": { "@type": "Answer", "text": "AI kan gjøre mye av grovarbeidet: hente inn informasjon, foreslå uønskede hendelser og sette opp risikomatrise og tiltak. Vurderingene må likevel gjennomgås og godkjennes av folk som kjenner arrangementet, stedet og publikum, og ansvaret for sikkerheten ligger alltid hos arrangøren." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script src="js/theme.js"></script>
+<script src="js/trafikk.js" defer></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css?v=2026122201">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros <span class="tag hide-sm">– ROS for arrangementer</span></a>
+    <div class="topbar-spacer"></div>
+    <a class="nav-link hide-sm" href="index.html#om">Om Arros</a>
+    <div data-theme-picker></div>
+    <a class="btn primary" href="logg-inn.html" id="nav-start">Kom i gang</a>
+  </header>
+
+  <main>
+    <article class="container juridisk veiledning">
+<h1>Slik lager du en ROS-analyse for et arrangement</h1>
+<p class="ingress">En ROS-analyse (risiko- og sårbarhetsanalyse) for et arrangement kartlegger hva som kan gå galt, hvor sannsynlig det er, hvor alvorlig det kan bli og hvilke tiltak som skal redusere risikoen. I Norge er DSBs «Veileder for sikkerhet ved store arrangementer» det vanlige utgangspunktet. Arbeidet går i sju steg: beskriv arrangementet, bestem akseptabel risiko, kartlegg uønskede hendelser, vurder sannsynlighet og konsekvens, plasser hendelsene i en risikomatrise, foreslå tiltak og vurder restrisikoen.</p>
+<p class="small muted">Av Thøger A. Riis, sikkerhetsrådgiver og grunnlegger av Arros · Publisert 22. desember 2026</p>
+
+<nav class="innhold" aria-label="Innhold">
+  <strong>Innhold</strong>
+  <ol>
+    <li><a href="#hva">Hva er en ROS-analyse?</a></li>
+    <li><a href="#steg-1">Beskriv arrangementet</a></li>
+    <li><a href="#steg-2">Bestem hva som er akseptabel risiko</a></li>
+    <li><a href="#steg-3">Kartlegg uønskede hendelser</a></li>
+    <li><a href="#steg-4">Vurder sannsynlighet og konsekvens</a></li>
+    <li><a href="#steg-5">Plasser hendelsene i en risikomatrise</a></li>
+    <li><a href="#steg-6">Foreslå tiltak</a></li>
+    <li><a href="#steg-7">Vurder restrisikoen og dokumenter</a></li>
+    <li><a href="#feil">Vanlige feil</a></li>
+    <li><a href="#sporsmal">Spørsmål og svar</a></li>
+  </ol>
+</nav>
+
+<h2 id="hva">Hva er en ROS-analyse?</h2>
+<p>En ROS-analyse er en systematisk gjennomgang av risikoen ved et arrangement. Den svarer på fire spørsmål: Hva kan gå galt? Hvor sannsynlig er det? Hvor alvorlig kan det bli? Og hva gjør vi for å hindre det, eller begrense skaden hvis det skjer?</p>
+<p>Analysen er grunnlaget for sikkerhetsplanen, bemanningen og beredskapen. Den brukes også i dialogen med kommunen, politiet, brannvesenet og helsetjenesten. DSB-veilederen gir i kapittel 3 en oversikt over regelverket og arrangørens plikter. Uansett størrelse er det arrangøren som har ansvaret for sikkerheten.</p>
+
+<h2 id="steg-1">Steg 1: Beskriv arrangementet</h2>
+<p>En god analyse starter med en presis beskrivelse. Jo mer konkret, desto mer treffsikre blir vurderingene (DSB-veilederen, punkt 2.1.4).</p>
+<ul>
+  <li><strong>Hva og når:</strong> type arrangement, dato, åpningstider og varighet.</li>
+  <li><strong>Hvor:</strong> stedet, om det er inne eller ute, underlag, adkomst, innganger og utganger, og hva som ligger rundt.</li>
+  <li><strong>Hvem:</strong> forventet publikum og kapasitet, alder, alkoholservering og hva slags publikum arrangementet trekker. For konserter betyr artistene mye for publikumsprofilen.</li>
+  <li><strong>Faser:</strong> opprigg, innslipp, gjennomføring, utgang og tømming, og nedrigg. Risikoen er ulik i hver fase.</li>
+  <li><strong>Områder:</strong> for eksempel scene, publikumsområde, barer, matboder, camping og parkering.</li>
+  <li><strong>Organisering:</strong> sikkerhetsorganisasjon, vakter, frivillige, sanitet og samband.</li>
+</ul>
+<p>Er stedet ukjent for deg, bør du alltid dra på befaring. Ingen analyse kan erstatte å se stedet med egne øyne.</p>
+
+<h2 id="steg-2">Steg 2: Bestem hva som er akseptabel risiko</h2>
+<p>Før du vurderer hendelsene, må du bestemme hvor grensen går for hva som er akseptabelt (punkt 2.1.2). Et vanlig utgangspunkt er at risiko i rød sone ikke aksepteres uten flere tiltak, at gul sone krever tiltak så langt det er praktisk og økonomisk forsvarlig, og at grønn sone kan aksepteres. Bestem dette før analysen, så vurderingene ikke tilpasses det man ønsker å oppnå.</p>
+
+<h2 id="steg-3">Steg 3: Kartlegg uønskede hendelser</h2>
+<p>Tenk bredt om hva som kan gå galt, også det som virker usannsynlig. DSB-veilederen kaller dette «svartmaling» (punkt 2.1.5). Gå gjennom hver fase og hvert område, og bruk gjerne faste kategorier så ingenting glemmes:</p>
+<ul class="to-kolonner">
+  <li>Brann og eksplosjon</li>
+  <li>HMS under opprigg, avvikling og nedrigg</li>
+  <li>Publikum og folkemengde</li>
+  <li>Innganger, utganger og kø</li>
+  <li>Scene og artister</li>
+  <li>Midlertidige konstruksjoner</li>
+  <li>Infrastruktur, strøm og samband</li>
+  <li>Lyd og spesialeffekter</li>
+  <li>Vær og klima</li>
+  <li>Helse, rus og sanitet</li>
+  <li>Kriminalitet, vold og overgrep</li>
+  <li>Terror og tilsiktede handlinger</li>
+  <li>Trafikk, adkomst og transport</li>
+  <li>Mat, drikke og hygiene</li>
+  <li>Barn og sårbare grupper</li>
+  <li>Personell og frivillige</li>
+</ul>
+<p>Beskriv hver hendelse konkret, med årsak og hvor den kan skje. «Brann» er for vagt. «Brann i matbod med gass» og «brann i scenekonstruksjon» er to ulike hendelser med ulike tiltak.</p>
+
+<h2 id="steg-4">Steg 4: Vurder sannsynlighet og konsekvens</h2>
+<p>Vurder hver hendelse <strong>uten</strong> tiltak først, så du ser den egentlige risikoen (punkt 2.1.6–2.1.7). Bruk faste skalaer, for eksempel fra 1 til 5:</p>
+<div class="tabell-wrap">
+<table class="skala">
+  <thead><tr><th>Verdi</th><th>Sannsynlighet (S)</th><th>Konsekvens (K)</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><strong>Usannsynlig:</strong> ikke kjent fra lignende arrangementer.</td><td><strong>Ufarlig:</strong> ingen personskader, små forstyrrelser.</td></tr>
+    <tr><td>2</td><td><strong>Lite sannsynlig:</strong> kjent, men sjeldent. Forventes ikke å skje.</td><td><strong>En viss fare:</strong> få og små personskader, behandles av egen sanitet.</td></tr>
+    <tr><td>3</td><td><strong>Mindre sannsynlig:</strong> har skjedd ved lignende arrangementer.</td><td><strong>Farlig:</strong> alvorlige personskader, behov for nødetater.</td></tr>
+    <tr><td>4</td><td><strong>Sannsynlig:</strong> skjer jevnlig ved lignende arrangementer.</td><td><strong>Kritisk:</strong> dødsfall, større evakuering, arrangementet stanses.</td></tr>
+    <tr><td>5</td><td><strong>Svært sannsynlig:</strong> vil nesten sikkert skje.</td><td><strong>Katastrofalt:</strong> flere døde og mange skadde.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Sannsynlighet og konsekvens skal gjelde <strong>samme utfall</strong>. Har en hendelse svært ulike utfall, del den i to. Et eksempel er «trengsel foran scenen med mindre klemskader» (høyere sannsynlighet, lav konsekvens) og «knusing i folkemengden med alvorlig utfall» (lav sannsynlighet, høy konsekvens). Begrunn vurderingen kort, så andre kan etterprøve den.</p>
+
+<h2 id="steg-5">Steg 5: Plasser hendelsene i en risikomatrise</h2>
+<p>Risikoen er sannsynlighet ganget med konsekvens (S × K). I en matrise med tre soner ser du raskt hva som må prioriteres:</p>
+<ul>
+  <li><span class="sone-merke gronn">Grønn, 1–4:</span> lav risiko.</li>
+  <li><span class="sone-merke gul">Gul, 5–11:</span> middels risiko. Tiltak vurderes.</li>
+  <li><span class="sone-merke rod">Rød, 12–25:</span> høy risiko. Krever tiltak.</li>
+</ul>
+
+<h2 id="steg-6">Steg 6: Foreslå tiltak</h2>
+<p>Del tiltakene i to typer (punkt 2.1.7 og 2.2.1):</p>
+<ul>
+  <li><strong>Risikoreduserende (forebyggende) tiltak</strong> gjør det mindre sannsynlig at hendelsen skjer. Eksempler er kapasitetsgrenser, adgangskontroll, sperregjerder, kontroll av konstruksjoner og avstand mellom gass og åpen flamme.</li>
+  <li><strong>Konsekvensreduserende (skadebegrensende) tiltak</strong> gjør skaden mindre hvis hendelsen likevel skjer. Eksempler er sanitet, hjertestarter, evakueringsplan, slokkeutstyr, varsling og samband.</li>
+</ul>
+<p>Tiltakene bør være konkrete: hvem gjør hva, hvor og når. Sanitetsberedskapen kan beregnes med poengtabellen i veilederens vedlegg 2, som tar hensyn til blant annet publikumstall, type arrangement, årstid og avstand til sykehus.</p>
+
+<h2 id="steg-7">Steg 7: Vurder restrisikoen og dokumenter</h2>
+<p>Vurder hver hendelse på nytt med tiltakene på plass. Forebyggende tiltak kan bare senke sannsynligheten, og skadebegrensende tiltak kan bare senke konsekvensen. Reduser risikoen så langt det er praktisk mulig og økonomisk forsvarlig (ALARP, punkt 2.1.8).</p>
+<p>Skriv ned forutsetningene analysen bygger på, for eksempel publikumstall, åpningstider og avtaler med leverandører. Endres forutsetningene, må analysen oppdateres. Del den ferdige analysen med dem som skal bruke den: sikkerhetsorganisasjonen, samarbeidspartnere og nødetatene.</p>
+
+<h2 id="feil">Vanlige feil</h2>
+<ul>
+  <li><strong>Én samlet hendelse for brann.</strong> Del brannrisikoen etter hvor og hvordan brannen kan oppstå.</li>
+  <li><strong>Sannsynlighet og konsekvens for ulike utfall.</strong> Ikke kombiner sannsynligheten for et mildt utfall med konsekvensen av det verste.</li>
+  <li><strong>Å glemme opprigg og nedrigg.</strong> Fall fra høyde, fallende last, truck og tunge løft gir alvorlige skader for mannskap og frivillige.</li>
+  <li><strong>Å regne med tiltak fra start.</strong> Vurder først uten tiltak, ellers ser du ikke hva tiltakene faktisk betyr.</li>
+  <li><strong>Å slå sammen trakassering og overgrep.</strong> Seksuell trakassering og seksuelle overgrep har ulik sannsynlighet og konsekvens og bør vurderes hver for seg.</li>
+  <li><strong>Å lage analysen for sent.</strong> Laget tidlig kan den påvirke valg av sted, utforming av området og bemanning.</li>
+</ul>
+
+<h2 id="sporsmal">Spørsmål og svar</h2>
+<h3>Hvilken metode bør jeg bruke?</h3>
+<p>DSBs «Veileder for sikkerhet ved store arrangementer» (2017) er det vanlige utgangspunktet i Norge. Kapittel 2 beskriver risikovurderingen, og resten av veilederen går gjennom temaer som publikum, innganger og utganger, midlertidige konstruksjoner og beredskap. Metoden passer også for mindre arrangementer.</p>
+<h3>Når bør ROS-analysen lages?</h3>
+<p>Tidlig i planleggingen, og den bør oppdateres når forutsetningene endrer seg, for eksempel ved større publikum, nytt sted eller nye aktiviteter.</p>
+<h3>Kan AI lage ROS-analysen for meg?</h3>
+<p>AI kan gjøre mye av grovarbeidet: hente inn informasjon om stedet og publikum, foreslå uønskede hendelser og sette opp risikomatrise og tiltak. Vurderingene må likevel gjennomgås og godkjennes av folk som kjenner arrangementet, stedet og publikum. Ansvaret for sikkerheten ligger alltid hos arrangøren.</p>
+
+<div class="panel veiledning-cta">
+  <h2>Lag ROS-analysen med Arros</h2>
+  <p>Arros følger stegene over. Du beskriver arrangementet og svarer på noen oppfølgingsspørsmål. Arros henter inn informasjon om stedet og publikum, foreslår uønskede hendelser, setter opp risikomatrise, tiltak og sanitetsberegning, og vurderer restrisikoen. Du går gjennom, justerer og godkjenner.</p>
+  <div class="row">
+    <a class="btn primary" href="logg-inn.html#registrer">Opprett konto</a>
+    <a class="btn" href="ros.html?eksempel=1">Se en eksempelanalyse</a>
+  </div>
+</div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© <span id="year"></span> Arros · <a href="index.html#om">Om Arros</a> · <a href="ros-analyse-arrangement.html">Slik lager du en ROS-analyse</a> · <a href="index.html#kontakt">Kontakt</a> · <a href="personvern.html">Personvern</a> · <a href="vilkar.html">Vilkår</a></span>
+      <span>Riis Omsorg og Sikkerhet · org.nr. 916 853 440 MVA</span>
+    </div>
+  </footer>
+
+  <script src="js/sider/aar.js?v=2026121903"></script>
+</body>
+</html>
