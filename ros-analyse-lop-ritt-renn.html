@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<!-- Innholdspolicy: bare kode og skrifter fra arros.events, og nettverkskall bare til Supabase og stedssøket. Endres i alle HTML-filene samtidig. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://mmxavsenbszjvtssrwuv.supabase.co wss://mmxavsenbszjvtssrwuv.supabase.co https://ws.geonorge.no https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROS-analyse for løp, ritt og renn – Arros</title>
+<meta name="description" content="Hva en ROS-analyse for gateløp, maraton, terrengløp, sykkelritt, skirenn, turrenn og triatlon bør inneholde: deltakere, løype, trafikk, vær og beredskap langs traseen.">
+<link rel="canonical" href="https://arros.events/ros-analyse-lop-ritt-renn.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Arros">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:title" content="ROS-analyse for løp, ritt og renn">
+<meta property="og:description" content="Hva en ROS-analyse for gateløp, maraton, terrengløp, sykkelritt, skirenn, turrenn og triatlon bør inneholde: deltakere, løype, trafikk, vær og beredskap langs traseen.">
+<meta property="og:url" content="https://arros.events/ros-analyse-lop-ritt-renn.html">
+<meta property="og:image" content="https://arros.events/assets/deling.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://arros.events/ros-analyse-lop-ritt-renn.html#artikkel",
+      "headline": "ROS-analyse for løp, ritt og renn",
+      "description": "Hva en ROS-analyse for gateløp, maraton, terrengløp, sykkelritt, skirenn, turrenn og triatlon bør inneholde: deltakere, løype, trafikk, vær og beredskap langs traseen.",
+      "inLanguage": "nb-NO",
+      "datePublished": "2026-12-22",
+      "dateModified": "2026-12-22",
+      "mainEntityOfPage": "https://arros.events/ros-analyse-lop-ritt-renn.html",
+      "image": "https://arros.events/assets/deling.png",
+      "author": {
+        "@id": "https://arros.events/#thoger"
+      },
+      "publisher": {
+        "@id": "https://arros.events/#organisasjon"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://arros.events/#thoger",
+      "name": "Thøger A. Riis",
+      "jobTitle": "Sikkerhetsrådgiver",
+      "worksFor": {
+        "@id": "https://arros.events/#organisasjon"
+      },
+      "sameAs": [
+        "https://www.linkedin.com/in/th%C3%B8ger-a-riis-b45ba649"
+      ]
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://arros.events/#organisasjon",
+      "name": "Riis Omsorg og Sikkerhet",
+      "url": "https://arros.events/",
+      "logo": "https://arros.events/assets/logo.svg",
+      "brand": {
+        "@type": "Brand",
+        "name": "Arros"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Arros",
+          "item": "https://arros.events/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "ROS-analyse for løp, ritt og renn",
+          "item": "https://arros.events/ros-analyse-lop-ritt-renn.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Hva er den største risikoen i et maraton eller gateløp?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Hjertestans og heteslag hos løperne, kjøretøy i løypa der veien ikke er helt stengt, og trengsel ved start og mål. Hjertestartere langs løypa og en god trafikkplan er blant de viktigste tiltakene."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Hvordan planlegger jeg sanitet for deltakerne?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "DSB-veilederens poengtabell gjelder publikum, så deltakerne bør vurderes for seg. Tenk på hvor lang tid det tar å nå fram til en skadd deltaker, plasser hjertestartere og førstehjelpere langs løypa, og ha transport som kommer fram i terrenget."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Hva bør en ROS-analyse for turrenn ta med?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Kulde og frostskader, værskifte og dårlig sikt, fall i utforkjøringer, deltakere som blir borte, kollisjon med scooter eller løypemaskin og evakuering i dårlig vær."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script src="js/theme.js"></script>
+<script src="js/trafikk.js" defer></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css?v=2026122201">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros <span class="tag hide-sm">– ROS for arrangementer</span></a>
+    <div class="topbar-spacer"></div>
+    <a class="nav-link hide-sm" href="index.html#om">Om Arros</a>
+    <div data-theme-picker></div>
+    <a class="btn primary" href="logg-inn.html" id="nav-start">Kom i gang</a>
+  </header>
+
+  <main>
+    <article class="container juridisk veiledning">
+<h1>ROS-analyse for løp, ritt og renn</h1>
+<p class="ingress">En ROS-analyse for et løp, ritt eller renn må først og fremst handle om deltakerne og løypa: hjertestans og heteslag, fall og velt, trafikk der veien ikke er helt stengt, vær og kulde, deltakere som blir borte i terrenget, og hvor lang tid det tar før hjelp når fram. Publikum langs løypa og trengsel ved start og mål kommer i tillegg.</p>
+<p class="small muted">Av Thøger A. Riis, sikkerhetsrådgiver og grunnlegger av Arros · Publisert 22. desember 2026</p>
+
+<nav class="innhold" aria-label="Innhold">
+  <strong>Innhold</strong>
+  <ol>
+<li><a href="#felles">Det som gjelder alle løp, ritt og renn</a></li>
+<li><a href="#typer">Typiske hendelser per type</a></li>
+<li><a href="#tiltak">Eksempler på tiltak</a></li>
+<li><a href="#sporsmal">Spørsmål og svar</a></li>
+  </ol>
+</nav>
+
+<h2 id="felles">Det som gjelder alle løp, ritt og renn</h2>
+<p>Beskriv traseen nøye: distanser, start- og målområde, hvor løypa går, offentlig vei, matstasjoner og tidsgrense. Vurder hvor lang tid det tar å nå fram til en skadd deltaker på det verste stedet i løypa, og om nødetatene kommer fram når veier er stengt. Deltakerne trenger egen sanitet langs traseen og ved mål. DSB-veilederens poengtabell gjelder bare publikum.</p>
+
+<h2 id="typer">Typiske hendelser per type</h2>
+<ul>
+  <li><strong>Gateløp og maraton:</strong> hjertestans, heteslag, væskeforgiftning (for lavt natrium) ved mye drikke, kollaps nær mål, kjøretøy inn i løypa, publikum som krysser og trengsel ved start og mål.</li>
+  <li><strong>Terreng-, ultra- og fjelløp:</strong> løper som går seg vill, fall langt fra vei, nedkjøling og værskifte i fjellet, lyn i åpent terreng, kryssing av elv og evakuering med helikopter.</li>
+  <li><strong>Sykkelritt:</strong> velt i høy fart og massevelt, kollisjon med kjøretøy eller publikum langs veien, hodeskader og regn og glatt vei.</li>
+  <li><strong>Skirenn og turrenn:</strong> nedkjøling og frostskader, dårlig sikt på snaufjellet, fall i utforkjøringer, kollisjon med scooter eller løypemaskin, og avlysning midt i rennet.</li>
+  <li><strong>Triatlon og multisport:</strong> drukning og panikk i vannet ved start, kaldt vann, trafikk i sykkeltraseen og trengsel i skifteområdet.</li>
+</ul>
+
+<h2 id="tiltak">Eksempler på tiltak</h2>
+<ul>
+  <li>Trafikkplan, stengte veier og løypevakter i kryss, og fysiske sperrer mot kjøretøy ved start og mål.</li>
+  <li>Hjertestartere og førstehjelpere langs løypa, med kortest mulig avstand til de mest krevende partiene.</li>
+  <li>Sporing eller kontroll av deltakere i terrenget, sveiper bak siste deltaker og plan for leting.</li>
+  <li>Værgrenser og plan for å korte ned, stoppe eller avlyse.</li>
+  <li>Livredning med båt og livreddere ved svømming, og regler for minimum vanntemperatur.</li>
+</ul>
+
+<h2 id="sporsmal">Spørsmål og svar</h2>
+<h3>Hva er den største risikoen i et maraton eller gateløp?</h3>
+<p>Hjertestans og heteslag hos løperne, kjøretøy i løypa der veien ikke er helt stengt, og trengsel ved start og mål. Hjertestartere langs løypa og en god trafikkplan er blant de viktigste tiltakene.</p>
+<h3>Hvordan planlegger jeg sanitet for deltakerne?</h3>
+<p>DSB-veilederens poengtabell gjelder publikum, så deltakerne bør vurderes for seg. Tenk på hvor lang tid det tar å nå fram til en skadd deltaker, plasser hjertestartere og førstehjelpere langs løypa, og ha transport som kommer fram i terrenget.</p>
+<h3>Hva bør en ROS-analyse for turrenn ta med?</h3>
+<p>Kulde og frostskader, værskifte og dårlig sikt, fall i utforkjøringer, deltakere som blir borte, kollisjon med scooter eller løypemaskin og evakuering i dårlig vær.</p>
+
+<div class="panel veiledning-cta">
+  <h2>Lag ROS-analysen med Arros</h2>
+  <p>Arros bygger på DSB-veilederen. Du beskriver arrangementet og svarer på noen oppfølgingsspørsmål. Arros henter inn informasjon om stedet og publikum, foreslår uønskede hendelser, setter opp risikomatrise, tiltak og sanitetsberegning, og vurderer restrisikoen. Du går gjennom, justerer og godkjenner.</p>
+  <div class="row">
+    <a class="btn primary" href="logg-inn.html#registrer">Opprett konto</a>
+    <a class="btn" href="ros.html?eksempel=1">Se en eksempelanalyse</a>
+  </div>
+</div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© <span id="year"></span> Arros · <a href="index.html#om">Om Arros</a> · <a href="index.html#kontakt">Kontakt</a> · <a href="personvern.html">Personvern</a> · <a href="vilkar.html">Vilkår</a></span>
+      <span>Riis Omsorg og Sikkerhet · org.nr. 916 853 440 MVA</span>
+    </div>
+  </footer>
+
+  <script src="js/sider/aar.js?v=2026121903"></script>
+</body>
+</html>

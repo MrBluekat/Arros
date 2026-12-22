@@ -2,7 +2,7 @@
 
 > Arros (arros.events) er en norsk nettjeneste der arrangører lager ROS-analyser (risiko- og sårbarhetsanalyser) for arrangementer med hjelp av AI. Metoden bygger på DSBs «Veileder for sikkerhet ved store arrangementer» (2017). Arros er laget av Thøger A. Riis, sikkerhetsrådgiver med over 15 års erfaring fra norske konserter og festivaler, gjennom selskapet Riis Omsorg og Sikkerhet (org.nr. 916 853 440).
 
-Arros passer for blant annet konserter og festivaler, idrettsarrangementer, løp, ritt og renn, og byfester, messer og markeder. Arrangøren beskriver arrangementet og svarer på oppfølgingsspørsmål. Arros henter inn informasjon om sted, publikum og artister, foreslår uønskede hendelser, vurderer sannsynlighet og konsekvens (skala 1–5), setter opp risikomatrise med tre soner, foreslår risikoreduserende og konsekvensreduserende tiltak med henvisning til DSB-veilederen, vurderer restrisiko og beregner sanitetsberedskap etter veilederens vedlegg 2. Analysen kan redigeres og eksporteres til PDF, Word og Excel, og det kan lages et engelsk sammendrag på én side for internasjonale samarbeidspartnere.
+Arros passer for blant annet konserter og festivaler, idrettsarrangementer, løp, ritt og renn, og byfester, messer og markeder. Arrangøren beskriver arrangementet og svarer på oppfølgingsspørsmål. Arros henter inn informasjon om sted, publikum og artister, foreslår uønskede hendelser, vurderer sannsynlighet og konsekvens (skala 1–5), setter opp risikomatrise med tre soner, foreslår risikoreduserende og konsekvensreduserende tiltak med henvisning til DSB-veilederen, vurderer restrisiko og beregner sanitetsberedskap etter veilederens vedlegg 2. Analysen kan redigeres og eksporteres til PDF og Word, og det kan lages et engelsk sammendrag på én side for internasjonale samarbeidspartnere.
 
 Arros gjør grovarbeidet, men vurderingene må gjennomgås og godkjennes av arrangøren, som alltid har ansvaret for sikkerheten.
 
@@ -10,5 +10,11 @@ Arros gjør grovarbeidet, men vurderingene må gjennomgås og godkjennes av arra
 
 - [Forside](https://arros.events/): hva Arros er, hvordan det fungerer og hvem som står bak
 - [Slik lager du en ROS-analyse for et arrangement](https://arros.events/ros-analyse-arrangement.html): steg-for-steg-veiledning etter DSB-veilederen
+- [Sanitetsberegning for arrangementer](https://arros.events/sanitetsberegning-arrangement.html): poengtabellen i DSB-veilederen, tabell 4 og et regneeksempel
+- [ROS-analyse for konsert og festival](https://arros.events/ros-analyse-konsert-festival.html): typiske hendelser og tiltak
+- [ROS-analyse for idrettsarrangement](https://arros.events/ros-analyse-idrettsarrangement.html): kamper, cuper for barn og unge, stevner og andre idretter
+- [ROS-analyse for løp, ritt og renn](https://arros.events/ros-analyse-lop-ritt-renn.html): gateløp, terrengløp, sykkelritt, skirenn og triatlon
+- [ROS-analyse for byfest, julemarked, marked og messe](https://arros.events/ros-analyse-byfest-marked-messe.html): gass i matboder, kjøretøy, trengsel og vær
+- [Hva er Arros?](https://arros.events/om-arros.html): spørsmål og svar om tjenesten og hvem som står bak
 - [Personvern](https://arros.events/personvern.html)
 - [Vilkår](https://arros.events/vilkar.html): pris, betaling og angrerett

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<!-- Innholdspolicy: bare kode og skrifter fra arros.events, og nettverkskall bare til Supabase og stedssøket. Endres i alle HTML-filene samtidig. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://mmxavsenbszjvtssrwuv.supabase.co wss://mmxavsenbszjvtssrwuv.supabase.co https://ws.geonorge.no https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanitetsberegning for arrangementer: slik regner du ut førstehjelpere og ambulanser – Arros</title>
+<meta name="description" content="Slik beregner du sanitetsberedskapen for et arrangement med poengtabellen i DSBs veileder for sikkerhet ved store arrangementer: faktorene, tabellen og et regneeksempel.">
+<link rel="canonical" href="https://arros.events/sanitetsberegning-arrangement.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Arros">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:title" content="Sanitetsberegning for arrangementer: slik regner du ut førstehjelpere og ambulanser">
+<meta property="og:description" content="Slik beregner du sanitetsberedskapen for et arrangement med poengtabellen i DSBs veileder for sikkerhet ved store arrangementer: faktorene, tabellen og et regneeksempel.">
+<meta property="og:url" content="https://arros.events/sanitetsberegning-arrangement.html">
+<meta property="og:image" content="https://arros.events/assets/deling.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://arros.events/sanitetsberegning-arrangement.html#artikkel",
+      "headline": "Sanitetsberegning for arrangementer: slik regner du ut førstehjelpere og ambulanser",
+      "description": "Slik beregner du sanitetsberedskapen for et arrangement med poengtabellen i DSBs veileder for sikkerhet ved store arrangementer: faktorene, tabellen og et regneeksempel.",
+      "inLanguage": "nb-NO",
+      "datePublished": "2026-12-22",
+      "dateModified": "2026-12-22",
+      "mainEntityOfPage": "https://arros.events/sanitetsberegning-arrangement.html",
+      "image": "https://arros.events/assets/deling.png",
+      "author": {
+        "@id": "https://arros.events/#thoger"
+      },
+      "publisher": {
+        "@id": "https://arros.events/#organisasjon"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://arros.events/#thoger",
+      "name": "Thøger A. Riis",
+      "jobTitle": "Sikkerhetsrådgiver",
+      "worksFor": {
+        "@id": "https://arros.events/#organisasjon"
+      },
+      "sameAs": [
+        "https://www.linkedin.com/in/th%C3%B8ger-a-riis-b45ba649"
+      ]
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://arros.events/#organisasjon",
+      "name": "Riis Omsorg og Sikkerhet",
+      "url": "https://arros.events/",
+      "logo": "https://arros.events/assets/logo.svg",
+      "brand": {
+        "@type": "Brand",
+        "name": "Arros"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Arros",
+          "item": "https://arros.events/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Sanitetsberegning for arrangementer: slik regner du ut førstehjelpere og ambulanser",
+          "item": "https://arros.events/sanitetsberegning-arrangement.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Hvor mange førstehjelpere trenger jeg på et arrangement?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Det avhenger av poengsummen i DSB-veilederens poengtabell. Veilederen anbefaler alltid minst to førstehjelpere, og ved mindre arrangementer uten spesiell risiko minst to per 1 000 publikummere for de første 3 000. Et arrangement med 2 500 publikummere bør altså ha minst fem."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Må ambulansen stå på arrangementsområdet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nei. Ifølge veilederen må ambulansen være innen 10 minutters rekkevidde. AMK kan bruke den til andre oppdrag etter avtale, men må da stille med erstatning."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Gjelder beregningen også for idrett og løp?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Poengtabellen gjelder publikum, og faktor A har bare valg for musikk og fyrverkeri. For andre arrangementer velger du det som ligner mest. Deltakere og utøvere bør vurderes for seg."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Er tabellen et krav?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Tabellen er en anbefaling og et utgangspunkt. ROS-analysen kan vise at det trengs mer sanitet enn tabellen gir, og avtaler med helsetjenesten og AMK bør gjøres i god tid."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script src="js/theme.js"></script>
+<script src="js/trafikk.js" defer></script>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/style.css?v=2026122201">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-frame" x="2.5" y="2.5" width="27" height="27" rx="6" stroke-width="2.2"/><rect class="logo-cell l2" x="7.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="13.5" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="7.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="13.5" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l3" x="20.0" y="13.5" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="7.0" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l1" x="13.5" y="20.0" width="5" height="5" rx="1"/><rect class="logo-cell l2" x="20.0" y="20.0" width="5" height="5" rx="1"/></svg> arros <span class="tag hide-sm">– ROS for arrangementer</span></a>
+    <div class="topbar-spacer"></div>
+    <a class="nav-link hide-sm" href="index.html#om">Om Arros</a>
+    <div data-theme-picker></div>
+    <a class="btn primary" href="logg-inn.html" id="nav-start">Kom i gang</a>
+  </header>
+
+  <main>
+    <article class="container juridisk veiledning">
+<h1>Sanitetsberegning for arrangementer: slik regner du ut førstehjelpere og ambulanser</h1>
+<p class="ingress">Sanitetsberedskapen for et arrangement beregnes i Norge vanligvis med poengtabellen i vedlegg 2 til DSBs «Veileder for sikkerhet ved store arrangementer». Du gir arrangementet poeng for blant annet type arrangement, sted, publikumstall, publikumsprofil, årstid og avstand til akuttmottak. Summen viser i tabell 4 hvor mange ambulanser, førstehjelpere, leger og sykepleiere som anbefales. Veilederen anbefaler alltid minst to førstehjelpere.</p>
+<p class="small muted">Av Thøger A. Riis, sikkerhetsrådgiver og grunnlegger av Arros · Publisert 22. desember 2026</p>
+
+<nav class="innhold" aria-label="Innhold">
+  <strong>Innhold</strong>
+  <ol>
+<li><a href="#hva">Hva er sanitetsberegning?</a></li>
+<li><a href="#faktorer">Faktorene i poengtabellen</a></li>
+<li><a href="#tabell">Tabell 4: anbefalt sanitetsberedskap</a></li>
+<li><a href="#eksempel">Regneeksempel: innendørs konsert med 2 500 publikummere</a></li>
+<li><a href="#deltakere">Deltakere og utøvere</a></li>
+<li><a href="#sporsmal">Spørsmål og svar</a></li>
+  </ol>
+</nav>
+
+<h2 id="hva">Hva er sanitetsberegning?</h2>
+<p>Sanitetsberegningen gir et anbefalt minimum av helsepersonell og ambulanser for publikum. Den bygger på at behovet øker med blant annet publikumstall, ståplasser, publikumsprofil, lang køtid og lang vei til akuttmottak. Beregningen er et utgangspunkt. ROS-analysen kan vise at det trengs mer, for eksempel ved høy risiko for rus, varme eller trengsel.</p>
+
+<h2 id="faktorer">Faktorene i poengtabellen</h2>
+<p>Poengtabellen har disse faktorene. Hver faktor gir poeng, og poengene legges sammen:</p>
+<ul>
+  <li><strong>A – Type arrangement:</strong> klassisk musikk (2), musikkfestival (3), bål og fyrverkeri (4), pop- eller rockekonsert (5), dansetilstelning (8). For idrett, løp og marked må du velge det som ligner mest.</li>
+  <li><strong>B – Lokalitet:</strong> innendørs (1), stadion eller arena (2), utendørs innhegnet (2), utendørs for øvrig (3), gatearrangement (4), midlertidig bygning utendørs (4), med camping (5).</li>
+  <li><strong>C – Stå- eller sitteplasser:</strong> sitteplasser (1), blandet (2), ståplasser (3).</li>
+  <li><strong>D – Publikumsprofil:</strong> fra blandet med familier (2) til blandet med rivaliserende grupper (5). Overveiende barn og tenåringer eller overveiende eldre gir 4.</li>
+  <li><strong>E – Bakgrunnsinformasjon:</strong> god dokumentasjon og lav skadefrekvens fra tidligere år gir −1. Ingen dokumentasjon gir 3.</li>
+  <li><strong>F – Forventet antall besøkende:</strong> fra 1 poeng under 1 000 til 58 poeng ved 300 000 eller flere. 1 000–2 999 gir 2, 3 000–4 999 gir 8, 5 000–9 999 gir 12 og 10 000–19 999 gir 16.</li>
+  <li><strong>G – Forventet køtid:</strong> under 4 timer (1), over 4 timer (2), over 12 timer (3).</li>
+  <li><strong>H – Årstid:</strong> sommer og vinter gir 2, vår og høst gir 1.</li>
+  <li><strong>I – Avstand til nærmeste akuttmottak:</strong> under 30 minutter med bil (0), over 30 minutter (2).</li>
+  <li><strong>J – Type mottaksenhet:</strong> flere akuttmottak (1), stort akuttmottak (2), lite akuttmottak (3).</li>
+  <li><strong>K – Ressurser på plassen:</strong> −2 poeng for hver av sying, røntgen, lett kirurgi, gipsing og psykologisk førstehjelp som finnes på plassen.</li>
+</ul>
+
+<h2 id="tabell">Tabell 4: anbefalt sanitetsberedskap</h2>
+<div class="tabell-wrap"><table class="skala"><thead><tr><th>Poeng</th><th>Ambulanser</th><th>Førstehjelpere</th><th>Leger</th><th>Sykepleiere</th><th>Egen enhet og ekstra utstyr</th></tr></thead><tbody><tr><td>Til 20</td><td>0</td><td>2</td><td>0</td><td>0–1</td><td>–</td></tr><tr><td>21–25</td><td>1</td><td>4</td><td>0</td><td>1</td><td>–</td></tr><tr><td>26–30</td><td>1</td><td>4</td><td>0</td><td>2</td><td>–</td></tr><tr><td>31–35</td><td>2</td><td>12</td><td>1</td><td>2</td><td>–</td></tr><tr><td>36–40</td><td>2</td><td>20</td><td>2</td><td>4</td><td>–</td></tr><tr><td>41–50</td><td>2–3</td><td>40</td><td>3</td><td>6</td><td>–</td></tr><tr><td>51–60</td><td>2–3</td><td>60</td><td>4</td><td>8</td><td>Ja</td></tr><tr><td>61–65</td><td>2–3</td><td>80</td><td>4</td><td>10</td><td>Ja</td></tr><tr><td>66+</td><td>2–3</td><td>80+</td><td>4+</td><td>12+</td><td>Ja</td></tr></tbody></table></div><p>Merknader fra veilederen:</p>
+<ul>
+  <li>Antallet helsearbeidere bør være til stede til enhver tid. Varer arrangementet lenge, må du også planlegge avløsere.</li>
+  <li>Det bør alltid være minst 2 førstehjelpere til stede. Ved mindre arrangementer uten spesiell risiko anbefales minst 2 førstehjelpere per 1 000 publikummere for de første 3 000.</li>
+  <li>En ambulanse er 2 personer og utstyr etter nasjonale bestemmelser, og kommer i tillegg til den ordinære ambulansetjenesten. Den må ikke stå på plassen, men være innen 10 minutters rekkevidde.</li>
+  <li>Førstehjelpere er personell med utdanning i førstehjelp, for eksempel fra Røde Kors Hjelpekorps eller Norsk Folkehjelp, og med nødvendig utstyr.</li>
+</ul>
+
+<h2 id="eksempel">Regneeksempel: innendørs konsert med 2 500 publikummere</h2>
+<p>En popkonsert innendørs i desember med 2 500 publikummere på ståplasser, overveiende voksne, uten dokumentasjon fra tidligere år, under 30 minutter til et stort akuttmottak:</p>
+<ul>
+  <li>A pop- eller rockekonsert: 5</li>
+  <li>B innendørs: 1</li>
+  <li>C ståplasser: 3</li>
+  <li>D overveiende voksne: 3</li>
+  <li>E ingen dokumentasjon: 3</li>
+  <li>F 1 000–2 999 besøkende: 2</li>
+  <li>G køtid under 4 timer: 1</li>
+  <li>H vinter: 2</li>
+  <li>I under 30 minutter til akuttmottak: 0</li>
+  <li>J stort akuttmottak: 2</li>
+  <li>K ingen ekstra ressurser: 0</li>
+</ul>
+<p><strong>Sum: 22 poeng.</strong> Det gir 1 ambulanse, 4 førstehjelpere og 1 sykepleier i tabell 4. Minimumsregelen på 2 førstehjelpere per 1 000 for de første 3 000 gir 5 førstehjelpere ved 2 500 publikummere, så det er 5 som bør planlegges. Varer konserten lenge, kommer avløsere i tillegg.</p>
+
+<h2 id="deltakere">Deltakere og utøvere</h2>
+<p>Poengtabellen gjelder publikum. Ved løp, ritt, renn og idrettsarrangementer bør deltakerne og utøverne vurderes for seg, for eksempel med sanitet ved start og mål, langs løypa og ved banen. Ved lange løyper i terreng kan det trengs egne løsninger for å nå fram til skadde, som ATV, scooter eller båt.</p>
+
+<h2 id="sporsmal">Spørsmål og svar</h2>
+<h3>Hvor mange førstehjelpere trenger jeg på et arrangement?</h3>
+<p>Det avhenger av poengsummen i DSB-veilederens poengtabell. Veilederen anbefaler alltid minst to førstehjelpere, og ved mindre arrangementer uten spesiell risiko minst to per 1 000 publikummere for de første 3 000. Et arrangement med 2 500 publikummere bør altså ha minst fem.</p>
+<h3>Må ambulansen stå på arrangementsområdet?</h3>
+<p>Nei. Ifølge veilederen må ambulansen være innen 10 minutters rekkevidde. AMK kan bruke den til andre oppdrag etter avtale, men må da stille med erstatning.</p>
+<h3>Gjelder beregningen også for idrett og løp?</h3>
+<p>Poengtabellen gjelder publikum, og faktor A har bare valg for musikk og fyrverkeri. For andre arrangementer velger du det som ligner mest. Deltakere og utøvere bør vurderes for seg.</p>
+<h3>Er tabellen et krav?</h3>
+<p>Tabellen er en anbefaling og et utgangspunkt. ROS-analysen kan vise at det trengs mer sanitet enn tabellen gir, og avtaler med helsetjenesten og AMK bør gjøres i god tid.</p>
+
+<div class="panel veiledning-cta">
+  <h2>Få sanitetsberegningen med ROS-analysen</h2>
+  <p>Arros beregner sanitetsberedskapen etter poengtabellen i DSB-veilederen som en del av ROS-analysen, med begrunnelse for hver faktor, og sammenligner med bemanningen du planlegger.</p>
+  <div class="row">
+    <a class="btn primary" href="logg-inn.html#registrer">Opprett konto</a>
+    <a class="btn" href="ros.html?eksempel=1">Se en eksempelanalyse</a>
+  </div>
+</div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© <span id="year"></span> Arros · <a href="index.html#om">Om Arros</a> · <a href="index.html#kontakt">Kontakt</a> · <a href="personvern.html">Personvern</a> · <a href="vilkar.html">Vilkår</a></span>
+      <span>Riis Omsorg og Sikkerhet · org.nr. 916 853 440 MVA</span>
+    </div>
+  </footer>
+
+  <script src="js/sider/aar.js?v=2026121903"></script>
+</body>
+</html>
