@@ -9,7 +9,7 @@
         user = session?.user ?? null;
         if (!user) {
           const a = document.getElementById("topp-lenke"); a.textContent = "Opprett konto"; a.href = "logg-inn.html#registrer"; a.className = "btn primary";
-          document.querySelector(".topbar .brand").href = "index.html";
+          document.querySelector(".topbar .brand").href = "/";
         }
       } else {
         user = await Auth.requireUser();
