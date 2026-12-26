@@ -261,8 +261,11 @@ async function handle(req: Request, user: any, b: any) {
       };
     }
     case "admin_trafikk": {
-      const dager = [7, 30, 90, 365].includes(int(b.dager)) ? int(b.dager) : 30;
-      const { data, error } = await admin.rpc("trafikk_statistikk", { p_dager: dager });
+      const dager = [1, 7, 30, 90, 365].includes(int(b.dager)) ? int(b.dager) : 30;
+      // 1 = siste 24 timer (rullerende, søyler per time); ellers kalenderdager.
+      const { data, error } = dager === 1
+        ? await admin.rpc("trafikk_siste_24t")
+        : await admin.rpc("trafikk_statistikk", { p_dager: dager });
       if (error) { console.error(error); throw new HttpError(500, "Kunne ikke hente trafikktall."); }
       return { dager, ...(data ?? {}) };
     }

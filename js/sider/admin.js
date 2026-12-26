@@ -259,11 +259,13 @@
       let steg = Math.pow(10, Math.floor(Math.log10(max))); if (max / steg < 3) steg /= 2; const topp = Math.ceil(max / steg) * steg;
       const bw = (W - L) / per.length, y = (v) => T + (H - T - B) * (1 - v / topp);
       const hver = Math.ceil(per.length / 8);
-      let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sidevisninger og unike besøkende per dag">`;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sidevisninger og unike besøkende over tid">`;
       for (const v of [0, topp / 2, topp]) svg += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="t-akse"/><text x="${L - 5}" y="${y(v) + 3}" text-anchor="end" class="t-lbl">${tall(v)}</text>`;
       per.forEach((d, i) => {
         const x = L + i * bw + bw * 0.15, w = Math.max(1, bw * 0.7);
-        const dt = new Date(d.dag + "T12:00:00Z").toLocaleDateString("nb-NO", { day: "numeric", month: "short", timeZone: "Europe/Oslo" });
+        const dt = d.time
+          ? "kl. " + new Date(d.time).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Oslo" })
+          : new Date(d.dag + "T12:00:00Z").toLocaleDateString("nb-NO", { day: "numeric", month: "short", timeZone: "Europe/Oslo" });
         svg += `<g><title>${dt}: ${tall(d.visninger)} visninger, ${tall(d.unike)} unike</title>` +
           `<rect x="${x}" y="${y(d.visninger)}" width="${w}" height="${y(0) - y(d.visninger)}" class="t-vis"/>` +
           `<rect x="${x}" y="${y(d.unike)}" width="${w}" height="${y(0) - y(d.unike)}" class="t-uni"/></g>`;
@@ -274,10 +276,10 @@
     async function lastTrafikk() {
       const t = await kall({ action: "admin_trafikk", dager: Number($("t-dager").value) });
       const kort = (navn, verdi, hint) => `<div class="panel stat"><span class="small">${navn}</span><div class="num">${verdi}</div>${hint ? `<span class="small muted">${hint}</span>` : ""}</div>`;
-      $("t-tall").innerHTML = kort("Sidevisninger", tall(t.visninger)) + kort("Unike besøkende", tall(t.unike), "per døgn, summert") +
+      $("t-tall").innerHTML = kort("Sidevisninger", tall(t.visninger)) + kort("Unike besøkende", tall(t.unike), t.dager === 1 ? "siste 24 timer" : "per døgn, summert") +
         kort("Besøk", tall(t.okter), `${String(t.snitt_sider_okt ?? 0).replace(".", ",")} sider per besøk`) +
         kort("Tid per besøk", varighet(t.snitt_sekunder_okt), "snitt") + kort("Så bare én side", `${t.enkeltside_andel ?? 0} %`, "av besøkene");
-      $("t-graf").innerHTML = graf(t.per_dag || []);
+      $("t-graf").innerHTML = graf(t.per_time || t.per_dag || []);
       const tom = (n) => `<tr><td colspan="${n}" class="muted">Ingen besøk i perioden.</td></tr>`;
       $("t-sider").querySelector("tbody").innerHTML = (t.sider || []).map((r) => `<tr><td>${esc(SIDENAVN[r.sti] || r.sti)}<div class="kunde-epost">${esc(r.sti)}</div></td><td class="n">${tall(r.visninger)}</td><td class="n">${tall(r.unike)}</td><td class="n">${varighet(r.snitt_sekunder)}</td></tr>`).join("") || tom(4);
       $("t-ref").querySelector("tbody").innerHTML = (t.henvisninger || []).map((r) => `<tr><td>${esc(r.kilde)}</td><td class="n">${tall(r.visninger)}</td></tr>`).join("") || tom(2);
