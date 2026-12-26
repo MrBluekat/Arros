@@ -149,6 +149,17 @@
     return (r?.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
   }
 
+  // Merke på hendelser som er lagt til eller vurdert på nytt i en oppdatering (vises bare på skjerm).
+  const kortDato = (t) => new Date(t).toLocaleDateString("nb-NO", { day: "numeric", month: "short" });
+  const oppdMerke = (h) => h.kilde === "oppdatering" ? ` <span class="op-merke ny no-print" title="Lagt til i oppdateringen ${esc(kortDato(h.lagt_til))}">Ny</span>`
+    : h.oppdatert_research ? ` <span class="op-merke no-print" title="Vurdert på nytt i oppdateringen ${esc(kortDato(h.oppdatert_research))}">Oppdatert</span>` : "";
+  // «8 → 12» for risiko før og etter tiltak, ut fra lagrede S og K (f = før oppdateringen, n = nå).
+  function risikoEndring(r) {
+    if (!r) return "";
+    const [fs, fk, fse, fke] = r.f, [ns, nk, nse, nke] = r.n;
+    return `uten tiltak ${fs * fk} → ${ns * nk}, etter tiltak ${fse * fke} → ${nse * nke}`;
+  }
+
   // Én oppdatering (result.oppdateringer[i]) som panel i rapporten.
   function oppdateringPanel(o, hs, resText) {
     const dato = new Date(o.tidspunkt).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
@@ -160,8 +171,8 @@
       <h3>Oppdatert ${esc(dato)}${typeof o.dager_til === "number" && o.dager_til >= 0 ? ` <span class="small muted">(${o.dager_til} dager før arrangementet)</span>` : ""}</h3>
       ${o.oppsummering ? `<p>${esc(o.oppsummering)}</p>` : ""}
       ${o.artister && (o.artister.lagt_til.length || o.artister.fjernet.length) ? `<p class="small">${o.artister.lagt_til.length ? `<strong>Artister lagt til:</strong> ${esc(o.artister.lagt_til.join(", "))}. ` : ""}${o.artister.fjernet.length ? `<strong>Artister fjernet:</strong> ${esc(o.artister.fjernet.join(", "))}.` : ""}</p>` : ""}
-      ${(o.endret || []).length ? `<p class="small" style="margin-bottom:0.2rem"><strong>Vurdert på nytt:</strong></p><ul class="small">${o.endret.map((n) => `<li>${n}. ${esc(navn(n))}${o.hvorfor?.[n] ? ` – ${esc(o.hvorfor[n])}` : ""}</li>`).join("")}</ul>` : '<p class="small">Ingen hendelser ble endret.</p>'}
-      ${(o.lagt_til || []).length ? `<p class="small" style="margin-bottom:0.2rem"><strong>Nye hendelser:</strong></p><ul class="small">${o.lagt_til.map((n) => `<li>${n}. ${esc(navn(n))}</li>`).join("")}</ul>` : ""}
+      ${(o.endret || []).length ? `<p class="small" style="margin-bottom:0.2rem"><strong>Vurdert på nytt:</strong></p><ul class="small">${o.endret.map((n) => `<li><a href="#tiltak-${n}">${n}. ${esc(navn(n))}</a>${o.risiko?.[n] ? ` <span class="muted">(${esc(risikoEndring(o.risiko[n]))})</span>` : ""}${o.hvorfor?.[n] ? ` – ${esc(o.hvorfor[n])}` : ""}</li>`).join("")}</ul>` : '<p class="small">Ingen hendelser ble endret.</p>'}
+      ${(o.lagt_til || []).length ? `<p class="small" style="margin-bottom:0.2rem"><strong>Nye hendelser:</strong></p><ul class="small">${o.lagt_til.map((n) => { const h = hs.find((x) => x.nr === n); return `<li><a href="#tiltak-${n}">${n}. ${esc(navn(n))}</a>${h ? ` <span class="muted">(uten tiltak ${h.s * h.k}, etter tiltak ${h.s_etter * h.k_etter})</span>` : ""}</li>`; }).join("")}</ul>` : ""}
       <details class="klapp" data-print-apen><summary class="small">Funn fra research</summary>
         ${resText(o.funn?.tekst || "")}${kildeliste(o.funn?.kilder)}
         ${o.artister?.tekst ? `<p class="small" style="margin-top:0.6rem"><strong>Nye artister</strong></p>${resText(o.artister.tekst)}${kildeliste(o.artister.kilder)}` : ""}
@@ -197,8 +208,8 @@
     }
 
     // Tiltak og restrisiko
-    const rowsB = hs.map((h) => `<tr data-nr="${h.nr}" data-re="${h.risiko_etter ?? (h.s_etter * h.k_etter)}" data-rf="${h.risiko ?? (h.s * h.k)}">
-      <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong><div class="small">${esc(h.fase)}${h.omrade ? " · " + esc(h.omrade) : ""}</div>
+    const rowsB = hs.map((h) => `<tr id="tiltak-${h.nr}" data-nr="${h.nr}" data-re="${h.risiko_etter ?? (h.s_etter * h.k_etter)}" data-rf="${h.risiko ?? (h.s * h.k)}">
+      <td class="n">${h.nr}</td><td><strong>${esc(h.hendelse)}</strong>${oppdMerke(h)}<div class="small">${esc(h.fase)}${h.omrade ? " · " + esc(h.omrade) : ""}</div>
         ${opts.editable ? `<button type="button" class="btn-rediger no-print" data-rediger="${h.nr}">Rediger</button>` : ""}</td>
       <td>${tiltakList(h.risikoreduserende)}</td><td>${tiltakList(h.konsekvensreduserende)}</td>
       <td>${tag(h.s, h.k)}</td><td>${tag(h.s_etter, h.k_etter)}<div class="small mono">S${h.s_etter}×K${h.k_etter}</div></td>
@@ -488,5 +499,5 @@
     </div>`;
   }
 
-  window.RosRender = { report, forside, storsteRisikoer, engelskArk, engelskData, engelskOmfang, engelskFakta, ENGELSK_SKALA, ENGELSK_NODNUMMER, ENGELSK_TYPE, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
+  window.RosRender = { report, forside, storsteRisikoer, risikoEndring, engelskArk, engelskData, engelskOmfang, engelskFakta, ENGELSK_SKALA, ENGELSK_NODNUMMER, ENGELSK_TYPE, dato, NAVN, konklusjon, DSB_RE, faktorTekst, DS_MERKNAD, stedRader };
 })();

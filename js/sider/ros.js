@@ -716,11 +716,7 @@
           const r2 = await Auth.ros("oppdater_hendelser", { id: row.id });
           row.result = r2.result; row.event = r2.event; row.profiler = r2.profiler;
           $("oppdater").close(); tegn();
-          const o = r2.oppdatering;
-          const tekst = `Analysen er oppdatert. ${o.endret.length ? `${o.endret.length} hendelse${o.endret.length > 1 ? "r" : ""} er vurdert på nytt` : "Ingen hendelser ble endret"}` +
-            `${o.lagt_til.length ? `, og ${o.lagt_til.length} ny${o.lagt_til.length > 1 ? "e" : ""} er lagt til` : ""}. Se «Oppdateringer» i analysen. Sammendraget oppdateres ikke automatisk; sjekk det og rediger ved behov.`;
-          main.insertAdjacentHTML("afterbegin", `<div class="notice no-print">${esc(tekst)}</div>`);
-          main.scrollIntoView({ block: "start" });
+          visOppdateringResultat(r2.oppdatering);
         } catch (e) {
           $("op-feil").textContent = (e.message || "Oppdateringen feilet.") + (row.result?.oppdatering_pagaar ? " Funnene er lagret. Trykk «Fullfør oppdateringen» for å prøve igjen uten ny kostnad." : "");
         } finally {
@@ -728,6 +724,46 @@
           await visOppdater();
         }
       });
+      // Etter en oppdatering: vis hva som er nytt, med lenker rett til hendelsene i «Tiltak og restrisiko».
+      function visOppdateringResultat(o) {
+        const hs = row.result?.hendelser || [];
+        const h = (n) => hs.find((x) => x.nr === n);
+        const vis = (n) => `<button type="button" class="btn ghost op-vis" data-vis-nr="${n}">Vis</button>`;
+        const deler = [];
+        if (o.oppsummering) deler.push(`<p>${esc(o.oppsummering)}</p>`);
+        if (o.artister && (o.artister.lagt_til.length || o.artister.fjernet.length)) deler.push(`<p class="small">` +
+          (o.artister.lagt_til.length ? `<strong>Artister lagt til:</strong> ${esc(o.artister.lagt_til.join(", "))}. ` : "") +
+          (o.artister.fjernet.length ? `<strong>Artister fjernet:</strong> ${esc(o.artister.fjernet.join(", "))}.` : "") + "</p>");
+        deler.push(`<h3 class="opr-h">Vurdert på nytt (${o.endret.length})</h3>` + (o.endret.length ? `<ul class="opr-liste">${o.endret.map((n) =>
+          `<li><div><strong>${n}. ${esc(h(n)?.hendelse || "")}</strong>${o.risiko?.[n] ? `<div class="small muted">Risiko ${esc(RosRender.risikoEndring(o.risiko[n]))}</div>` : ""}` +
+          `${o.hvorfor?.[n] ? `<div class="small">${esc(o.hvorfor[n])}</div>` : ""}</div>${vis(n)}</li>`).join("")}</ul>` : '<p class="small muted">Ingen hendelser ble endret.</p>'));
+        if (o.lagt_til.length) deler.push(`<h3 class="opr-h">Nye hendelser (${o.lagt_til.length})</h3><ul class="opr-liste">${o.lagt_til.map((n) => {
+          const x = h(n); return `<li><div><strong>${n}. ${esc(x?.hendelse || "")}</strong>${x ? `<div class="small muted">${esc(x.kategori)} · risiko uten tiltak ${x.s * x.k}, etter tiltak ${x.s_etter * x.k_etter}</div>` : ""}` +
+          `${x?.begrunnelse ? `<div class="small">${esc(x.begrunnelse)}</div>` : ""}</div>${vis(n)}</li>`; }).join("")}</ul>`);
+        $("opr-innhold").innerHTML = deler.join("");
+        $("op-resultat").showModal();
+      }
+      function visHendelse(n) {
+        const tr = document.getElementById("tiltak-" + n);
+        if (!tr) return;
+        tr.scrollIntoView({ block: "center", behavior: "smooth" });
+        tr.classList.remove("fremhev"); void tr.offsetWidth; tr.classList.add("fremhev");
+      }
+      $("opr-innhold").addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-vis-nr]"); if (!b) return;
+        $("op-resultat").close(); visHendelse(Number(b.dataset.visNr));
+      });
+      $("opr-lukk").addEventListener("click", () => $("op-resultat").close());
+      $("opr-til-oppdateringer").addEventListener("click", () => {
+        $("op-resultat").close();
+        document.querySelector(".panel.oppdatering")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      });
+      // Lenkene i «Oppdateringer» fremhever raden de peker på.
+      main.addEventListener("click", (ev) => {
+        const a = ev.target.closest('a[href^="#tiltak-"]'); if (!a) return;
+        ev.preventDefault(); visHendelse(Number(a.getAttribute("href").slice(8)));
+      });
+
       $("op-kjop-knapp").addEventListener("click", async () => {
         const knapp = $("op-kjop-knapp"); knapp.disabled = true; $("op-feil").textContent = "";
         try {

@@ -984,3 +984,12 @@ dialog.sted-dialog .panel-body { max-height: calc(100vh - 4rem); overflow: auto;
 .panel.oppdatering h3 { margin: 0 0 0.4rem; font-size: 1.02rem; }
 #op-melding, #op-tips { margin-top: 0; }
 #op-tips:empty { display: none; }
+.op-merke { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; vertical-align: middle;
+  background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.op-merke.ny { background: color-mix(in srgb, var(--success) 20%, transparent); color: var(--success); }
+.opr-h { font-size: 0.98rem; margin: 1rem 0 0.4rem; }
+.opr-liste { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.opr-liste li { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; }
+.opr-liste .op-vis { font-size: 0.85rem; padding: 0.25rem 0.7rem; flex: none; }
+#tbody-tiltak tr.fremhev { animation: fremhev 2.4s ease-out; }
+@keyframes fremhev { 0%, 30% { background: color-mix(in srgb, var(--accent) 22%, transparent); } 100% { background: transparent; } }

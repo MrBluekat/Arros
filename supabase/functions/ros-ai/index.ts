@@ -2074,6 +2074,8 @@ async function oppdaterHendelser(userId: string, body: any) {
   usages.push(v.usage);
   const tl = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) })).filter((t: any) => t.tiltak).slice(0, 6);
   const endret: number[] = [];
+  // S og K før og etter oppdateringen, så kunden kan se hva som er endret (f = før oppdateringen, n = nå).
+  const risikoEndring: Record<number, { f: number[]; n: number[] }> = {};
   const nyeHs = hs.map((h) => {
     const x = (v.input.endringer ?? []).find((e: any) => Math.round(num(e.nr)) === h.nr);
     if (!x || h.manuelt) return h;
@@ -2081,6 +2083,7 @@ async function oppdaterHendelser(userId: string, body: any) {
     const rr = tl(x.risikoreduserende), kr = tl(x.konsekvensreduserende);
     const s2 = rr.length ? Math.min(s1, clamp15(x.s_etter)) : s1, k2 = kr.length ? Math.min(k1, clamp15(x.k_etter)) : k1;
     endret.push(h.nr);
+    risikoEndring[h.nr] = { f: [h.s, h.k, h.s_etter, h.k_etter], n: [s1, k1, s2, k2] };
     return {
       ...h, ai_original: h.ai_original ?? Object.fromEntries(FELT_HENDELSE.map((f) => [f, h[f]])),
       s: s1, k: k1, risiko: s1 * k1, sone: sone(s1, k1), begrunnelse: str(x.begrunnelse, 600),
@@ -2110,7 +2113,7 @@ async function oppdaterHendelser(userId: string, body: any) {
     id: pg.id, tidspunkt: pg.tidspunkt, fullfort: new Date().toISOString(), fra_pott: pg.fra_pott, dager_til: pg.dager_til,
     oppsummering: str(v.input.oppsummering, 1200), funn: pg.funn, varsel: pg.varsel,
     artister: pg.artister ? { lagt_til: pg.artister.lagt_til, fjernet: pg.artister.fjernet, tekst: pg.artister.tekst, kilder: pg.artister.kilder } : null,
-    endret, hvorfor, lagt_til: lagtTil,
+    endret, hvorfor, lagt_til: lagtTil, risiko: risikoEndring,
   };
   const { oppdatering_pagaar: _p, ...resten } = row.result;
   const result = { ...resten, hendelser: nyeHs, oppdateringer: [...(row.result.oppdateringer ?? []), oppdatering] };

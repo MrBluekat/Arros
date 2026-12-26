@@ -12,7 +12,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026122601">
+<link rel="stylesheet" href="css/style.css?v=2026122602">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -106,6 +106,18 @@
           <button type="button" class="btn ghost" id="op-avbryt">Lukk</button>
           <button type="button" class="btn primary" id="op-ok">Oppdater nå</button>
         </span>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="op-resultat" class="wide" aria-labelledby="opr-tittel">
+    <form method="dialog" class="panel-body" novalidate>
+      <h2 id="opr-tittel">Dette er nytt i analysen</h2>
+      <div id="opr-innhold"></div>
+      <p class="small muted" style="margin:0.8rem 0 0">Sammendraget oppdateres ikke automatisk. Sjekk det og rediger ved behov. Endringene står også under «Oppdateringer» i analysen, og hendelsene er merket «Ny» eller «Oppdatert» i tabellen.</p>
+      <div class="row" style="justify-content:flex-end;gap:0.5rem;margin-top:0.8rem">
+        <button type="button" class="btn ghost" id="opr-til-oppdateringer">Gå til «Oppdateringer»</button>
+        <button type="button" class="btn primary" id="opr-lukk">Lukk</button>
       </div>
     </form>
   </dialog>
@@ -238,9 +250,9 @@
   <script src="js/vendor/supabase-js-2.120.1.js"></script>
   <script src="js/config.js?v=2026121901"></script>
   <script src="js/auth.js?v=2026121901"></script>
-  <script src="js/ros-render.js?v=2026122601"></script>
+  <script src="js/ros-render.js?v=2026122602"></script>
   <script src="js/eksport-word.js?v=2026122601"></script>
   <script src="js/send-bekreft.js"></script>
-  <script src="js/sider/ros.js?v=2026122601"></script>
+  <script src="js/sider/ros.js?v=2026122602"></script>
 </body>
 </html>
