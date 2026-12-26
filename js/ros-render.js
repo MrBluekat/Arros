@@ -149,6 +149,27 @@
     return (r?.storste_risikoer || []).map((n) => hs.find((h) => h.nr === n)).filter(Boolean);
   }
 
+  // Én oppdatering (result.oppdateringer[i]) som panel i rapporten.
+  function oppdateringPanel(o, hs, resText) {
+    const dato = new Date(o.tidspunkt).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
+    const navn = (nr) => hs.find((h) => h.nr === nr)?.hendelse || "";
+    const kilder = (xs) => (xs || []).filter((c) => /^https?:\/\//i.test(c.url || ""));
+    const kildeliste = (xs) => kilder(xs).length ? `<details class="klapp" data-print-apen style="margin-top:0.4rem"><summary class="small">Kilder (${kilder(xs).length})</summary>
+      <ul class="small kildeliste">${kilder(xs).map((c) => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener nofollow">${esc(c.title || c.url)}</a></li>`).join("")}</ul></details>` : "";
+    return `<div class="panel oppdatering"><div class="panel-body">
+      <h3>Oppdatert ${esc(dato)}${typeof o.dager_til === "number" && o.dager_til >= 0 ? ` <span class="small muted">(${o.dager_til} dager før arrangementet)</span>` : ""}</h3>
+      ${o.oppsummering ? `<p>${esc(o.oppsummering)}</p>` : ""}
+      ${o.artister && (o.artister.lagt_til.length || o.artister.fjernet.length) ? `<p class="small">${o.artister.lagt_til.length ? `<strong>Artister lagt til:</strong> ${esc(o.artister.lagt_til.join(", "))}. ` : ""}${o.artister.fjernet.length ? `<strong>Artister fjernet:</strong> ${esc(o.artister.fjernet.join(", "))}.` : ""}</p>` : ""}
+      ${(o.endret || []).length ? `<p class="small" style="margin-bottom:0.2rem"><strong>Vurdert på nytt:</strong></p><ul class="small">${o.endret.map((n) => `<li>${n}. ${esc(navn(n))}${o.hvorfor?.[n] ? ` – ${esc(o.hvorfor[n])}` : ""}</li>`).join("")}</ul>` : '<p class="small">Ingen hendelser ble endret.</p>'}
+      ${(o.lagt_til || []).length ? `<p class="small" style="margin-bottom:0.2rem"><strong>Nye hendelser:</strong></p><ul class="small">${o.lagt_til.map((n) => `<li>${n}. ${esc(navn(n))}</li>`).join("")}</ul>` : ""}
+      <details class="klapp" data-print-apen><summary class="small">Funn fra research</summary>
+        ${resText(o.funn?.tekst || "")}${kildeliste(o.funn?.kilder)}
+        ${o.artister?.tekst ? `<p class="small" style="margin-top:0.6rem"><strong>Nye artister</strong></p>${resText(o.artister.tekst)}${kildeliste(o.artister.kilder)}` : ""}
+        ${o.varsel ? `<p class="small" style="margin-top:0.6rem;white-space:pre-line">${esc(o.varsel)}</p>` : ""}
+      </details>
+    </div></div>`;
+  }
+
   function report(row, opts = {}) {
     const e = row.event || {};
     const r = row.result || {};
@@ -196,6 +217,7 @@
         <div class="small">${esc(typeTxt)} · ${esc(stedTxt)} · ${esc(periode)}</div>
       </div>
       <div class="row no-print">
+        <button type="button" class="ghost" id="btn-oppdater" title="Ny research før arrangementet">Oppdater analysen</button>
         <button type="button" class="ghost" id="btn-engelsk" title="Ett A4-ark på engelsk">Engelsk sammendrag</button>
         <button type="button" class="primary" id="btn-eksport">Eksporter ROS-analyse</button>
       </div>
@@ -274,6 +296,12 @@
           <ul class="small kildeliste">${kilder.map((c) => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener nofollow">${esc(c.title || c.url)}</a></li>`).join("")}</ul></details>` : ""}
       </div></div>`;
       }).join("")}</div>
+    </section>` : ""}
+
+    ${(r.oppdateringer || []).length ? `<section>
+      <h2><span class="mono">${nr()}</span>Oppdateringer</h2>
+      <p class="small">Analysen er oppdatert med ny research etter at den ble laget. Hendelser som ble påvirket, er vurdert på nytt.</p>
+      ${(r.oppdateringer || []).slice().reverse().map((o) => oppdateringPanel(o, hs, resText)).join("")}
     </section>` : ""}
 
     ${row.profiler?.publikumsprofil && Object.keys(row.profiler.publikumsprofil).length ? `<section>

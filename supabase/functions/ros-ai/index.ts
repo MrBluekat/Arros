@@ -13,7 +13,7 @@ import {
   SYSTEM, TEMPLATE_VERSION, TOOL_SPORSMAL, TOOL_HENDELSER, TOOL_TILTAK, TOOL_OPPSUMMERING, TOOL_DUPLIKATER, sone,
   KATEGORIER, FASER as FASER_LISTE, FASER_LOP, sorterRestrisiko, STORSTE_ANTALL,
 } from "./mal.ts";
-import { beregn, omregn, medBemanning, profilVerktoy, DELTAKERSANITET } from "./sanitet.ts";
+import { beregn, omregn, medBemanning, profilVerktoy, DELTAKERSANITET, TOOL_PROFILER } from "./sanitet.ts";
 import { NIVAER, undertype, idrettKontekst } from "./idrett.ts";
 import * as Lop from "./lop.ts";
 import * as Bmm from "./bmm.ts";
@@ -1916,6 +1916,210 @@ async function oppdaterSvar(userId: string, body: any) {
   return { result, answers: nye, endret, kostnad_ore: kost, igjen_ore: typeof rest === "number" ? rest : Math.max(0, igjen - kost) };
 }
 
+// ---------- Oppdatering av en ferdig analyse (ny research før arrangementet) ----------
+// Én oppdatering er inkludert per analyse; flere trekkes fra potten på kontoen (profiles.oppdatering_kreditt, 49 kr stk.).
+// Delt i to kall så hvert holder seg under tidsgrensen:
+//   oppdater_research  -> målrettede søk (samtidige hendelser, veiarbeid og kollektiv, endringer på stedet, trusselnivå),
+//                         nye artister og værvarsel. Lagres i result.oppdatering_pagaar. Kvoten trekkes her.
+//   oppdater_hendelser -> AI-en oppdaterer bare hendelsene som påvirkes og kan legge til nye. Flytter funnene til result.oppdateringer.
+// Feiler steg 2, ligger funnene igjen, og kunden kan prøve igjen uten ny kostnad.
+const INKL_OPPDATERINGER = 1;
+
+const TOOL_ARTISTPROFILER = {
+  name: "artistprofiler",
+  input_schema: { type: "object", properties: { artistprofiler: TOOL_PROFILER.input_schema.properties.artistprofiler }, required: ["artistprofiler"] },
+};
+
+function rensArtister(xs: unknown): string[] {
+  const ut: string[] = [];
+  for (const x of Array.isArray(xs) ? xs : []) {
+    const n = str(x, 120);
+    if (n && !ut.some((u) => u.toLowerCase() === n.toLowerCase())) ut.push(n);
+  }
+  return ut.slice(0, 40);
+}
+
+async function oppdaterResearch(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  if (row.result?.oppdatering_pagaar) return { pagaar: row.result.oppdatering_pagaar };
+  const e = row.event;
+  const musikk = e.arrtype === "Musikkarrangement";
+  let artister: any = null;
+  if (musikk && Array.isArray(body.artister)) {
+    const liste = rensArtister(body.artister);
+    if (!liste.length) throw new HttpError(400, "Legg inn minst én artist.");
+    const gamle = (e.artister ?? []) as string[];
+    const har = (xs: string[], n: string) => xs.some((x) => x.toLowerCase() === n.toLowerCase());
+    const lagt_til = liste.filter((n) => !har(gamle, n)), fjernet = gamle.filter((n) => !har(liste, n));
+    if (lagt_til.length || fjernet.length) artister = { liste, lagt_til, fjernet };
+  }
+
+  const brukte = ((row.result?.oppdateringer ?? []) as any[]).length;
+  let fraPott = false;
+  if (brukte >= INKL_OPPDATERINGER) {
+    const { data: ok, error } = await admin.rpc("bruk_oppdatering_kreditt", { p_user: userId });
+    if (error) { console.error(error); throw new HttpError(500, "Kunne ikke sjekke oppdateringene du har til gode."); }
+    if (!ok) throw new HttpError(402, "Den inkluderte oppdateringen er brukt. Du kan kjøpe en ny oppdatering for 49 kr.");
+    fraPott = true;
+  }
+  try {
+    const ctx = eventContext(row);
+    const idag = new Date().toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Oslo" });
+    const dager = Math.round((Date.parse(e.dato_fra) - Date.now()) / 864e5);
+    const regler = `Dagens dato er ${idag}, og arrangementet starter om ${dager} dager. Skriv en kort, saklig oppsummering på norsk (maks ca. 250 ord) ` +
+      "som linjer som starter med «- ». Ingen overskrifter eller markdown. Ta bare med det du finner støtte for i kildene. Skriv upersonlig, " +
+      "som i en fagrapport, og ikke nevn AI eller Arros. Ikke ta med personopplysninger om privatpersoner. Skriv med egne ord.";
+    const forrige = row.research?.samtidig?.tekst ? `\n\nDette ble funnet om samtidige hendelser da analysen ble laget:\n${row.research.samtidig.tekst}` : "";
+    const prompt = `Analysen ble laget tidligere. Gjør en OPPDATERING før arrangementet på ${e.adresse.tekst}` +
+      `${e.adresse.kommune ? ", " + e.adresse.kommune + " kommune" : ""}${e.omrade ? ` (${e.omrade})` : ""}, ${ukedag(e.dato_fra)}` +
+      `${e.dato_til !== e.dato_fra ? " – " + ukedag(e.dato_til) : ""}. Søk BARE etter dette:\n` +
+      "1. Samtidige hendelser samme dager og dagen før og etter: konserter, festivaler, idrettskamper, markeringer, demonstrasjoner, statsbesøk og andre store arrangementer i kommunen og nabokommunene.\n" +
+      "2. Veiarbeid, stengte veier og endringer i kollektivtrafikken (tog, buss, T-bane, trikk, ferje) rundt stedet i perioden. Statens vegvesen, Bane NOR og kollektivselskapene er gode kilder.\n" +
+      "3. Endringer på eller ved stedet: byggearbeid, stengte områder, ombygging, nye regler eller hendelser på stedet siden analysen ble laget.\n" +
+      "4. Gjeldende nasjonalt trusselnivå fra PST og eventuelle nye råd fra politiet om arrangementer.\n" +
+      "Ikke undersøk på nytt det som ikke endrer seg, som flomfare, terreng og klima. Si tydelig hva som er NYTT eller ENDRET sammenlignet med det som ble funnet før. " +
+      `Finner du ikke noe nytt om et punkt, skriv det kort.${forrige}\n\n${regler}`;
+    const jobber: Promise<any>[] = [research({ context: ctx, prompt, maxSearches: 6 })];
+    if (artister?.lagt_til.length) {
+      jobber.push(research({
+        context: ctx,
+        prompt: `Nye artister er lagt til: ${artister.lagt_til.join(", ")}. For hver artist: sjanger og publikum (alder, typisk publikum), ` +
+          "typisk publikumsatferd (moshpit, crowdsurfing, trengsel foran scenen, rus), popularitet og forventet pågang, kjente hendelser ved " +
+          "artistens konserter (skader, trengsel, avbrudd, vold, trusler) og forhold ved showet som påvirker sikkerheten (pyro, stage diving). " +
+          `Avslutt med de viktigste risikomomentene. ${regler}`,
+        maxSearches: Math.min(6, 2 + artister.lagt_til.length),
+      }));
+    }
+    const [funn, art] = await Promise.all(jobber);
+    const vasket = await vask(ctx, "oppdatert research før arrangementet", funn.tekst);
+    const met = await varsel(e);
+    let usage = row.usage ?? {};
+    for (const u of funn.usages) usage = addUsage(usage, u, "oppdatering_research");
+    if (vasket.usage) usage = addUsage(usage, vasket.usage, "vask");
+    if (art) for (const u of art.usages) usage = addUsage(usage, u, "oppdatering_artister");
+    const pagaar = {
+      id: crypto.randomUUID(), tidspunkt: new Date().toISOString(), fra_pott: fraPott, dager_til: dager,
+      funn: { tekst: vasket.tekst, kilder: funn.kilder },
+      artister: artister ? { ...artister, tekst: art?.tekst ?? "", kilder: art?.kilder ?? [] } : null,
+      varsel: met || "",
+    };
+    await save(row.id, { result: { ...row.result, oppdatering_pagaar: pagaar }, usage });
+    const { data: p } = await admin.from("profiles").select("oppdatering_kreditt").eq("id", userId).maybeSingle();
+    return { pagaar, oppdatering_kreditt: p?.oppdatering_kreditt ?? 0 };
+  } catch (err) {
+    if (fraPott) await admin.rpc("gi_tilbake_oppdatering_kreditt", { p_user: userId });
+    throw err;
+  }
+}
+
+const TOOL_OPPDATER_RESEARCH = {
+  name: "oppdatert_analyse",
+  input_schema: {
+    type: "object",
+    properties: {
+      oppsummering: { type: "string", description: "2–4 setninger: hva som er nytt siden analysen ble laget, og hva det betyr for arrangementet" },
+      endringer: TOOL_OPPDATER.input_schema.properties.endringer,
+      nye_hendelser: { type: "array", description: "Bare hendelser som er helt nye og ikke dekkes av eksisterende hendelser. Høyst 3. Tom liste hvis ingen.", items: TOOL_NY_HENDELSE.input_schema },
+    },
+    required: ["oppsummering", "endringer", "nye_hendelser"],
+  },
+};
+
+async function oppdaterHendelser(userId: string, body: any) {
+  const row = await getRow(str(body.id, 60), userId);
+  expectStatus(row, "ferdig");
+  const pg = row.result?.oppdatering_pagaar;
+  if (!pg) throw new HttpError(409, "Det er ingen oppdatering i gang.");
+  const usages: Usage[] = [];
+  const event = { ...row.event };
+  let profiler = row.profiler ?? {};
+  if (pg.artister) {
+    event.artister = pg.artister.liste;
+    const fjern = new Set((pg.artister.fjernet as string[]).map((n) => n.toLowerCase()));
+    let aps = ((profiler.artistprofiler ?? []) as any[]).filter((a) => !fjern.has(String(a.artist ?? "").toLowerCase()));
+    if (pg.artister.lagt_til.length) {
+      const ap = await claude({
+        context: eventContext({ ...row, event }),
+        prompt: `Lag artistprofil etter DSB vedlegg 4 for disse nye artistene, én per artist: ${pg.artister.lagt_til.join(", ")}. ` +
+          `Bygg på denne researchen:\n${pg.artister.tekst || "(ingen funn)"}\nHold alle tekstfelt korte (maks 1–2 setninger). «ukjent» bare der det ikke finnes noe grunnlag.`,
+        tool: TOOL_ARTISTPROFILER, maxTokens: 4000, cache: false,
+      });
+      usages.push(ap.usage);
+      aps = [...aps, ...(Array.isArray(ap.input.artistprofiler) ? ap.input.artistprofiler.slice(0, 20) : [])];
+    }
+    profiler = { ...profiler, artistprofiler: aps.slice(0, 40) };
+  }
+  const ny = { ...row, event, profiler };
+  const hs = (row.result?.hendelser ?? []) as any[];
+  const ctx = eventContext(ny) + `\n\n## Ny informasjon fra oppdatert research (${new Date(pg.tidspunkt).toLocaleDateString("nb-NO", { timeZone: "Europe/Oslo" })})\n` +
+    pg.funn.tekst + (pg.artister ? `\n\nArtister lagt til: ${pg.artister.lagt_til.join(", ") || "ingen"}. Artister fjernet: ${pg.artister.fjernet.join(", ") || "ingen"}.\n${pg.artister.tekst}` : "") +
+    (pg.varsel ? `\n\n${pg.varsel}` : "") +
+    "\n\n## Hendelsene i analysen\n" + hs.map((h) =>
+      `${h.nr}. [${h.kategori}] ${h.hendelse} – ${h.omrade}. Før: S${h.s}×K${h.k}. Etter: S${h.s_etter}×K${h.k_etter}. ` +
+      `Tiltak: ${[...(h.risikoreduserende ?? []), ...(h.konsekvensreduserende ?? [])].map((t: any) => t.tiltak).join("; ")}` +
+      (h.manuelt ? " (redigert av arrangøren, skal ikke endres)" : "")).join("\n");
+  const verktoy = JSON.parse(JSON.stringify(TOOL_OPPDATER_RESEARCH));
+  verktoy.input_schema.properties.nye_hendelser.items.properties.fase.enum = faserFor(row.event);
+  const v = await claude({
+    context: ctx,
+    prompt: "Analysen er oppdatert med ny research før arrangementet (se over). Finn hendelsene som faktisk påvirkes av det som er NYTT eller ENDRET, " +
+      "og gi en fullstendig oppdatert vurdering bare for dem: S og K uten tiltak med begrunnelse, 2–4 risikoreduserende og 2–4 konsekvensreduserende tiltak, " +
+      "og S og K etter tiltak med kommentar. Feltet «hvorfor» skal si kort hvilken ny opplysning som påvirker hendelsen. Følg Arros-metoden og reglene for S og K. " +
+      "Hendelser som ikke påvirkes, eller som er redigert av arrangøren, skal ikke tas med. Fjernede artister skal ikke lenger brukes som grunnlag. " +
+      "Legg bare til nye hendelser hvis den nye informasjonen gir en risiko som ingen eksisterende hendelse dekker. Er det ikke noe nytt som påvirker analysen, " +
+      "svar med tomme lister og si det i oppsummeringen.",
+    tool: verktoy, maxTokens: 10000, cache: false,
+  });
+  usages.push(v.usage);
+  const tl = (xs: any) => (Array.isArray(xs) ? xs : []).map((t: any) => ({ tiltak: str(t?.tiltak, 400), dsb: str(t?.dsb, 40) })).filter((t: any) => t.tiltak).slice(0, 6);
+  const endret: number[] = [];
+  const nyeHs = hs.map((h) => {
+    const x = (v.input.endringer ?? []).find((e: any) => Math.round(num(e.nr)) === h.nr);
+    if (!x || h.manuelt) return h;
+    const s1 = clamp15(x.s), k1 = clamp15(x.k);
+    const rr = tl(x.risikoreduserende), kr = tl(x.konsekvensreduserende);
+    const s2 = rr.length ? Math.min(s1, clamp15(x.s_etter)) : s1, k2 = kr.length ? Math.min(k1, clamp15(x.k_etter)) : k1;
+    endret.push(h.nr);
+    return {
+      ...h, ai_original: h.ai_original ?? Object.fromEntries(FELT_HENDELSE.map((f) => [f, h[f]])),
+      s: s1, k: k1, risiko: s1 * k1, sone: sone(s1, k1), begrunnelse: str(x.begrunnelse, 600),
+      risikoreduserende: rr, konsekvensreduserende: kr, s_etter: s2, k_etter: k2, risiko_etter: s2 * k2, sone_etter: sone(s2, k2),
+      kommentar: rettSone(str(x.kommentar, 600), sone(s1, k1), sone(s2, k2)), oppdatert_research: pg.tidspunkt,
+    };
+  });
+  const lagtTil: number[] = [];
+  for (const x of (Array.isArray(v.input.nye_hendelser) ? v.input.nye_hendelser : []).slice(0, 3)) {
+    if (nyeHs.length >= 120 || !str(x?.hendelse, 200)) continue;
+    const s1 = clamp15(x.s), k1 = clamp15(x.k);
+    const rr = tl(x.risikoreduserende), kr = tl(x.konsekvensreduserende);
+    const s2 = rr.length ? Math.min(s1, clamp15(x.s_etter)) : s1, k2 = kr.length ? Math.min(k1, clamp15(x.k_etter)) : k1;
+    const nr = nyeHs.length + 1;
+    nyeHs.push({
+      nr, hendelse: str(x.hendelse, 200), kategori: (KATEGORIER as readonly string[]).includes(x.kategori) ? x.kategori : "Andre hendelser",
+      arsak: str(x.arsak, 600), fase: str(x.fase, 40) || "Hele arrangementet", omrade: str(x.omrade, 100),
+      s: s1, k: k1, risiko: s1 * k1, sone: sone(s1, k1), begrunnelse: str(x.begrunnelse, 600),
+      risikoreduserende: rr, konsekvensreduserende: kr, s_etter: s2, k_etter: k2, risiko_etter: s2 * k2, sone_etter: sone(s2, k2),
+      kommentar: rettSone(str(x.kommentar, 600), sone(s1, k1), sone(s2, k2)), lagt_til: new Date().toISOString(), kilde: "oppdatering",
+    });
+    lagtTil.push(nr);
+  }
+  const hvorfor = Object.fromEntries((v.input.endringer ?? []).filter((x: any) => endret.includes(Math.round(num(x.nr))))
+    .map((x: any) => [Math.round(num(x.nr)), str(x.hvorfor, 300)]));
+  const oppdatering = {
+    id: pg.id, tidspunkt: pg.tidspunkt, fullfort: new Date().toISOString(), fra_pott: pg.fra_pott, dager_til: pg.dager_til,
+    oppsummering: str(v.input.oppsummering, 1200), funn: pg.funn, varsel: pg.varsel,
+    artister: pg.artister ? { lagt_til: pg.artister.lagt_til, fjernet: pg.artister.fjernet, tekst: pg.artister.tekst, kilder: pg.artister.kilder } : null,
+    endret, hvorfor, lagt_til: lagtTil,
+  };
+  const { oppdatering_pagaar: _p, ...resten } = row.result;
+  const result = { ...resten, hendelser: nyeHs, oppdateringer: [...(row.result.oppdateringer ?? []), oppdatering] };
+  let usage = row.usage;
+  for (const u of usages) usage = addUsage(usage, u, "oppdatering_hendelser");
+  await save(row.id, { event, profiler, result, usage });
+  return { result, event, profiler, oppdatering };
+}
+
 // ---------- Engelske sammendrag (maks én A4-side, 3 inkludert per analyse) ----------
 // To typer: «avvikling» (artister, management, gjester) og «rigg» (opp- og nedrigg, ofte utenlandsk riggcrew).
 // AI-en skriver bare teksten på engelsk. Utvalget (de fem med høyest restrisiko i fasene), risikotall og sanitetstall
@@ -2132,7 +2336,7 @@ Deno.serve(async (req) => {
     body = await req.json().catch(() => ({}));
     const steg: Record<string, (u: string, b: any) => Promise<unknown>> =
       { opprett, research: researchSteg, detaljer, analyser, tiltak, oppsummer, kontroll, rediger, ai_hendelse: aiHendelse, legg_til: leggTil, rediger_tekst: redigerTekst, logo, eksport, engelsk,
-        oppdater_svar: oppdaterSvar, admin_kvalitet: adminKvalitet };
+        oppdater_svar: oppdaterSvar, oppdater_research: oppdaterResearch, oppdater_hendelser: oppdaterHendelser, admin_kvalitet: adminKvalitet };
     const fn = steg[body.action];
     if (!fn) throw new HttpError(400, "Ukjent handling.");
     const out = await fn(user.id, body);

@@ -39,12 +39,13 @@
         const egen = !!user && row.user_id === user.id;
         main.innerHTML = (row.eksempel ? '<div class="notice eksempel-merknad no-print">Dette er en eksempelanalyse laget med Arros. Artister, arrangør og ansvarlig person er oppdiktet.' +
           (egen ? " Du eier eksempelet og kan redigere det." : "") + "</div>" : "") + RosRender.report(row, { editable: egen });
-        if (!egen) { main.querySelector("#btn-eksport")?.remove(); main.querySelector("#btn-engelsk")?.remove(); }
+        if (!egen) { main.querySelector("#btn-eksport")?.remove(); main.querySelector("#btn-engelsk")?.remove(); main.querySelector("#btn-oppdater")?.remove(); }
         main.querySelectorAll("[data-rediger]").forEach((b) => b.addEventListener("click", () => apne(Number(b.dataset.rediger))));
         document.getElementById("btn-ny-hendelse")?.addEventListener("click", () => apneNy());
         document.getElementById("btn-endre-svar")?.addEventListener("click", () => apneSvar());
         document.getElementById("btn-eksport")?.addEventListener("click", () => apneEksport());
         document.getElementById("btn-engelsk")?.addEventListener("click", () => apneEngelsk());
+        document.getElementById("btn-oppdater")?.addEventListener("click", () => apneOppdater());
         main.querySelectorAll("[data-tekst]").forEach((b) => b.addEventListener("click", () => apneTekst(b.dataset.tekst, b.dataset.indeks)));
         main.querySelectorAll('input[name="sorter-hendelser"]').forEach((r) => {
           r.checked = r.value === sortering;
@@ -625,6 +626,7 @@
         const q = new URLSearchParams(location.search);
         const betalt = q.get("betalt"), avbrutt = q.get("avbrutt");
         if (!betalt && !avbrutt) return;
+        if (q.get("oppdatering")) return etterKjopOppdatering(betalt, avbrutt);
         history.replaceState(null, "", "ros.html?id=" + encodeURIComponent(row.id));
         if (avbrutt) return apneEngelsk("Kjøpet ble avbrutt. Du er ikke belastet.");
         apneEngelsk("Bekrefter betalingen …");
@@ -643,6 +645,115 @@
         $("en-melding").hidden = true;
         $("en-feil").textContent = "Betalingen er ikke bekreftet ennå. Last siden på nytt om litt, og ta kontakt hvis sammendragene ikke dukker opp.";
       }
+      // ---------- Oppdatering av analysen (ny research før arrangementet) ----------
+      // Én oppdatering er inkludert per analyse; flere ligger i en pott på kontoen (kjøpes for 49 kr stk.).
+      // Kjøres i to steg (oppdater_research, så oppdater_hendelser). Feiler steg 2, kan det kjøres igjen uten ny kostnad.
+      const INKL_OPPDATERINGER = 1;
+      let oppdaterPott = null, opArtister = [];
+      const musikk = () => row.event?.arrtype === "Musikkarrangement";
+      function visOpArtister() {
+        $("op-artistliste").innerHTML = opArtister.map((a, i) => `<span class="op-artist">${esc(a)}<button type="button" data-fjern-artist="${i}" aria-label="Fjern ${esc(a)}">×</button></span>`).join("") ||
+          '<span class="small muted">Ingen artister.</span>';
+      }
+      $("op-artistliste").addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-fjern-artist]"); if (!b) return;
+        opArtister.splice(Number(b.dataset.fjernArtist), 1); visOpArtister();
+      });
+      function leggTilArtist() {
+        const n = $("op-ny-artist").value.trim();
+        if (n && !opArtister.some((a) => a.toLowerCase() === n.toLowerCase())) opArtister.push(n);
+        $("op-ny-artist").value = ""; visOpArtister(); $("op-ny-artist").focus();
+      }
+      $("op-legg-til").addEventListener("click", leggTilArtist);
+      $("op-ny-artist").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); leggTilArtist(); } });
+      async function visOppdater() {
+        if (oppdaterPott === null) {
+          const { data } = await sb.from("profiles").select("oppdatering_kreditt").eq("id", user.id).maybeSingle();
+          oppdaterPott = data?.oppdatering_kreditt ?? 0;
+        }
+        const tidligere = row.result?.oppdateringer || [];
+        const pagaar = row.result?.oppdatering_pagaar;
+        const inklIgjen = Math.max(0, INKL_OPPDATERINGER - tidligere.length);
+        $("op-teller").textContent = (inklIgjen ? "1 oppdatering inkludert" : "Den inkluderte oppdateringen er brukt") +
+          (oppdaterPott > 0 ? ` · ${oppdaterPott} til gode på kontoen` : "");
+        const kan = !!pagaar || inklIgjen > 0 || oppdaterPott > 0;
+        $("op-kjop").hidden = kan;
+        $("op-ok").disabled = !kan;
+        $("op-ok").textContent = pagaar ? "Fullfør oppdateringen" : "Oppdater nå";
+        const dager = Math.round((Date.parse(row.event?.dato_fra) - Date.now()) / 864e5);
+        $("op-tips").textContent = pagaar ? "En oppdatering ble startet, men ikke fullført. Fullfør den uten ny kostnad."
+          : dager < 0 ? "Arrangementet har allerede vært."
+          : dager > 60 ? `Arrangementet er om ${dager} dager. Vi anbefaler å oppdatere kort tid før arrangementet, for eksempel 2–4 uker før. Da er kalendere, veiarbeid og kollektivendringer oftere publisert.`
+          : `Arrangementet er om ${dager} dager. Vi anbefaler å oppdatere kort tid før arrangementet, for eksempel 2–4 uker før.${dager <= 9 ? " Værvarselet tas med." : ""}`;
+        $("op-tidligere").hidden = !tidligere.length;
+        $("op-tidligere").textContent = tidligere.length ? "Tidligere oppdateringer: " + tidligere.map((o) => new Date(o.tidspunkt).toLocaleDateString("nb-NO", { day: "numeric", month: "short", year: "numeric" })).join(", ") + "." : "";
+        $("op-artister").hidden = !musikk() || !!pagaar;
+      }
+      function apneOppdater(melding) {
+        $("op-feil").textContent = ""; $("op-jobber").hidden = true;
+        $("op-melding").hidden = !melding; $("op-melding").textContent = melding || "";
+        opArtister = [...(row.event?.artister || [])]; visOpArtister();
+        visOppdater();
+        $("oppdater").showModal();
+      }
+      $("op-avbryt").addEventListener("click", () => $("oppdater").close());
+      $("op-ok").addEventListener("click", async () => {
+        const pagaar = !!row.result?.oppdatering_pagaar;
+        if (!pagaar && musikk() && !opArtister.length) return ($("op-feil").textContent = "Legg inn minst én artist.");
+        if (!pagaar && !(await bekreftSending("Analysen sendes til AI, som søker på nettet etter nye opplysninger og vurderer hendelsene på nytt."))) return;
+        const knapper = document.querySelectorAll("#oppdater button, #oppdater input"); knapper.forEach((b) => (b.disabled = true));
+        $("op-feil").textContent = ""; $("op-melding").hidden = true; $("op-jobber").hidden = false;
+        try {
+          if (!pagaar) {
+            $("op-jobb-tekst").textContent = "Søker etter nye opplysninger …"; $("op-jobb-sub").textContent = "Steg 1 av 2. Dette tar vanligvis 1–2 minutter. La vinduet stå åpent.";
+            const gamle = row.event?.artister || [];
+            const endret = musikk() && (opArtister.length !== gamle.length || opArtister.some((a, i) => a !== gamle[i]));
+            const r1 = await Auth.ros("oppdater_research", { id: row.id, ...(endret ? { artister: opArtister } : {}) });
+            row.result = { ...row.result, oppdatering_pagaar: r1.pagaar };
+            if (typeof r1.oppdatering_kreditt === "number") oppdaterPott = r1.oppdatering_kreditt;
+          }
+          $("op-jobb-tekst").textContent = "Vurderer hendelsene på nytt …"; $("op-jobb-sub").textContent = "Steg 2 av 2. Dette tar vanligvis 30–90 sekunder.";
+          const r2 = await Auth.ros("oppdater_hendelser", { id: row.id });
+          row.result = r2.result; row.event = r2.event; row.profiler = r2.profiler;
+          $("oppdater").close(); tegn();
+          const o = r2.oppdatering;
+          const tekst = `Analysen er oppdatert. ${o.endret.length ? `${o.endret.length} hendelse${o.endret.length > 1 ? "r" : ""} er vurdert på nytt` : "Ingen hendelser ble endret"}` +
+            `${o.lagt_til.length ? `, og ${o.lagt_til.length} ny${o.lagt_til.length > 1 ? "e" : ""} er lagt til` : ""}. Se «Oppdateringer» i analysen. Sammendraget oppdateres ikke automatisk; sjekk det og rediger ved behov.`;
+          main.insertAdjacentHTML("afterbegin", `<div class="notice no-print">${esc(tekst)}</div>`);
+          main.scrollIntoView({ block: "start" });
+        } catch (e) {
+          $("op-feil").textContent = (e.message || "Oppdateringen feilet.") + (row.result?.oppdatering_pagaar ? " Funnene er lagret. Trykk «Fullfør oppdateringen» for å prøve igjen uten ny kostnad." : "");
+        } finally {
+          knapper.forEach((b) => (b.disabled = false)); $("op-jobber").hidden = true;
+          await visOppdater();
+        }
+      });
+      $("op-kjop-knapp").addEventListener("click", async () => {
+        const knapp = $("op-kjop-knapp"); knapp.disabled = true; $("op-feil").textContent = "";
+        try {
+          const r = await betaling({ action: "kjop_oppdatering", analyse_id: row.id });
+          location.href = r.url;
+        } catch (e) { $("op-feil").textContent = e.message; knapp.disabled = false; }
+      });
+      async function etterKjopOppdatering(betalt, avbrutt) {
+        history.replaceState(null, "", "ros.html?id=" + encodeURIComponent(row.id));
+        if (avbrutt) return apneOppdater("Kjøpet ble avbrutt. Du er ikke belastet.");
+        apneOppdater("Bekrefter betalingen …");
+        for (let i = 0; i < 12; i++) {
+          try {
+            const r = await betaling({ action: "status", kjop_id: betalt });
+            if (r.status === "betalt") {
+              oppdaterPott = null; await visOppdater();
+              $("op-melding").textContent = "Takk! Betalingen er mottatt. Du har fått én oppdatering til gode, og den kan brukes på alle analysene dine.";
+              return;
+            }
+          } catch { /* prøv igjen */ }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+        $("op-melding").hidden = true;
+        $("op-feil").textContent = "Betalingen er ikke bekreftet ennå. Last siden på nytt om litt, og ta kontakt hvis oppdateringen ikke dukker opp.";
+      }
+
       if (row && row.status === "ferdig" && user && row.user_id === user.id) etterKjopEngelsk();
       const filnavnEn = (x, ext) => `${x.type === "rigg" ? "Rigging safety summary" : "Event safety summary"} ${String(row.title || "event").replace(/[^\p{L}\p{N} _.-]+/gu, "").trim()}.${ext}`;
       $("en-ok").addEventListener("click", async () => {

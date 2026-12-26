@@ -176,6 +176,27 @@
       }
     }
 
+    // Oppdateringer (ny research etter at analysen ble laget)
+    const opp = (row.result?.oppdateringer || []).slice().reverse();
+    if (opp.length) {
+      inn.push(h1("Oppdateringer"));
+      inn.push(liten("Analysen er oppdatert med ny research etter at den ble laget. Hendelser som ble påvirket, er vurdert på nytt."));
+      const hsAlle = row.result?.hendelser || [];
+      const navnNr = (n) => hsAlle.find((h) => h.nr === n)?.hendelse || "";
+      for (const o of opp) {
+        const dato = new Date(o.tidspunkt).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
+        inn.push(h2(`Oppdatert ${dato}${typeof o.dager_til === "number" && o.dager_til >= 0 ? ` (${o.dager_til} dager før arrangementet)` : ""}`));
+        if (o.oppsummering) inn.push(p(o.oppsummering));
+        if (o.artister?.lagt_til?.length) inn.push(p(`Artister lagt til: ${o.artister.lagt_til.join(", ")}.`));
+        if (o.artister?.fjernet?.length) inn.push(p(`Artister fjernet: ${o.artister.fjernet.join(", ")}.`));
+        if ((o.endret || []).length) { inn.push(p("Vurdert på nytt:")); o.endret.forEach((n) => inn.push(punkt(`${n}. ${navnNr(n)}${o.hvorfor?.[n] ? ` – ${o.hvorfor[n]}` : ""}`))); }
+        else inn.push(p("Ingen hendelser ble endret."));
+        if ((o.lagt_til || []).length) { inn.push(p("Nye hendelser:")); o.lagt_til.forEach((n) => inn.push(punkt(`${n}. ${navnNr(n)}`))); }
+        String(o.funn?.tekst || "").replace(/\*\*(.+?)\*\*/g, "$1").split(/\n+/).map((l) => l.trim()).filter(Boolean)
+          .forEach((l) => inn.push(l.startsWith("- ") ? punkt(l.slice(2)) : p(l)));
+      }
+    }
+
     // Profiler
     const pp = row.profiler?.publikumsprofil;
     if (pp && Object.keys(pp).length) {

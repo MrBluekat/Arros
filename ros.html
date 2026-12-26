@@ -12,7 +12,7 @@
 <script src="js/theme.js"></script>
 <script src="js/trafikk.js" defer></script>
 <link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/style.css?v=2026122203">
+<link rel="stylesheet" href="css/style.css?v=2026122601">
 <style>body.loading main { visibility: hidden; }</style>
 </head>
 <body class="loading">
@@ -66,6 +66,46 @@
       <div class="row" style="justify-content:flex-end;gap:0.5rem;margin-top:0.6rem">
         <button type="button" class="btn ghost" id="e-avbryt">Avbryt</button>
         <button type="button" class="btn primary" id="e-ok">Eksporter</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="oppdater" class="wide" aria-labelledby="op-tittel">
+    <form method="dialog" class="panel-body" novalidate>
+      <h2 id="op-tittel">Oppdater analysen</h2>
+      <p style="margin:0 0 0.5rem">Oppdater analysen med ny research før arrangementet. Arros søker bare etter det som kan ha endret seg siden analysen ble laget:</p>
+      <ul class="small" style="margin:0 0 0.6rem">
+        <li>Samtidige arrangementer, markeringer og demonstrasjoner</li>
+        <li>Veiarbeid, stengte veier og endringer i kollektivtrafikken</li>
+        <li>Endringer på eller ved stedet</li>
+        <li>Nasjonalt trusselnivå</li>
+        <li>Værvarsel, hvis arrangementet er mindre enn ni dager unna</li>
+      </ul>
+      <p class="small muted" style="margin:0 0 0.8rem">Det som ikke endrer seg, som flomfare, terreng og klima, sjekkes ikke på nytt. Bare hendelsene som påvirkes, vurderes på nytt, og nye hendelser legges til hvis det trengs. Hendelser du har redigert selv, endres ikke. Sammendraget oppdateres ikke automatisk.</p>
+      <p class="notice" id="op-tips" style="margin:0 0 0.9rem"></p>
+      <div id="op-artister" hidden>
+        <span class="label small muted" style="display:block;margin-bottom:0.3rem">Artister</span>
+        <p class="small muted" style="margin:0 0 0.4rem">Legg til eller fjern artister som er endret siden analysen ble laget. Nye artister undersøkes, og artistprofilene oppdateres.</p>
+        <div class="op-artistliste" id="op-artistliste"></div>
+        <div class="row" style="gap:0.5rem;margin-top:0.4rem">
+          <input type="text" id="op-ny-artist" maxlength="120" placeholder="Navn på artist" style="flex:1">
+          <button type="button" class="btn" id="op-legg-til">Legg til</button>
+        </div>
+      </div>
+      <div id="op-tidligere" class="small muted" style="margin-top:0.8rem" hidden></div>
+      <div class="en-kjop" id="op-kjop" hidden>
+        <div><strong>Den inkluderte oppdateringen er brukt.</strong><br><span class="small muted">Kjøp en ny oppdatering for 49 kr inkl. mva. Den legges på kontoen din og kan brukes på alle analysene dine. Du betaler med kort.</span></div>
+        <button type="button" class="btn primary" id="op-kjop-knapp">Kjøp oppdatering – 49 kr</button>
+      </div>
+      <p class="notice success" id="op-melding" hidden></p>
+      <div class="jobber" id="op-jobber" hidden><span class="spinner" aria-hidden="true"></span><div><div id="op-jobb-tekst">Søker etter nye opplysninger …</div><div class="sub" id="op-jobb-sub">Dette tar vanligvis 1–3 minutter. La vinduet stå åpent.</div></div></div>
+      <p class="error" id="op-feil" role="alert"></p>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.6rem">
+        <span class="small muted" id="op-teller"></span>
+        <span class="row" style="gap:0.5rem">
+          <button type="button" class="btn ghost" id="op-avbryt">Lukk</button>
+          <button type="button" class="btn primary" id="op-ok">Oppdater nå</button>
+        </span>
       </div>
     </form>
   </dialog>
@@ -198,9 +238,9 @@
   <script src="js/vendor/supabase-js-2.120.1.js"></script>
   <script src="js/config.js?v=2026121901"></script>
   <script src="js/auth.js?v=2026121901"></script>
-  <script src="js/ros-render.js?v=2026121908"></script>
-  <script src="js/eksport-word.js?v=2026121908"></script>
+  <script src="js/ros-render.js?v=2026122601"></script>
+  <script src="js/eksport-word.js?v=2026122601"></script>
   <script src="js/send-bekreft.js"></script>
-  <script src="js/sider/ros.js?v=2026122401"></script>
+  <script src="js/sider/ros.js?v=2026122601"></script>
 </body>
 </html>

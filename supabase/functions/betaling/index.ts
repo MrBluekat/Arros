@@ -4,6 +4,7 @@
 //   sjekk_kode      -> pris med rabattkode
 //   kjop            -> gratis: gir analyse med en gang. Ellers: lager Stripe Checkout og returnerer url
 //   kjop_engelsk    -> tillegg: 10 engelske sammendrag på kontoen, til bruk på alle analyser (fast pris, ingen rabattkoder)
+//   kjop_oppdatering -> tillegg: 1 oppdatering av en ferdig analyse på kontoen (49 kr, ingen rabattkoder)
 //   status          -> status for et kjøp (etter retur fra Stripe)
 //   admin_*         -> bare for admin: oversikt, pris, nye og endrede koder, aktiv/inaktiv, slett ubrukt kode
 // Hemmeligheter (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY
@@ -38,9 +39,13 @@ async function innstillinger() {
 }
 
 const MAKS_ANTALL = 50;
-// Tillegg: 10 engelske sammendrag på kontoen (felles for alle analysene), fast pris inkl. mva.
-const ENGELSK_TOTAL_ORE = 5900;
-const ENGELSK_ANTALL = 10;
+// Tillegg med fast pris inkl. mva. De legges på kontoen og kan brukes på alle analysene.
+//   engelsk:     10 engelske sammendrag for 59 kr
+//   oppdatering: 1 oppdatering av en ferdig analyse (ny research før arrangementet) for 49 kr
+const TILLEGG: Record<string, { total_ore: number; navn: string; beskrivelse: string; retur: string }> = {
+  engelsk: { total_ore: 5900, navn: "10 engelske sammendrag – Arros", beskrivelse: "10 engelske sammendrag som kan brukes på alle analysene dine.", retur: "" },
+  oppdatering: { total_ore: 4900, navn: "Oppdatering av ROS-analyse – Arros", beskrivelse: "Én oppdatering av en ferdig analyse med ny research før arrangementet. Kan brukes på alle analysene dine.", retur: "&oppdatering=1" },
+};
 const antallFra = (v: unknown) => Math.min(MAKS_ANTALL, Math.max(1, int(v) || 1));
 
 // Pris for antall analyser. Prosent gjelder hele kjøpet, kronebeløp trekkes én gang, og gratis gir én analyse gratis.
@@ -168,22 +173,25 @@ async function handle(req: Request, user: any, b: any) {
       return { url: s.url, kjop_id: kjop.id };
     }
 
-    case "kjop_engelsk": {
+    case "kjop_engelsk":
+    case "kjop_oppdatering": {
+      const produkt = b.action === "kjop_engelsk" ? "engelsk" : "oppdatering";
+      const t = TILLEGG[produkt];
       const analyseId = str(b.analyse_id, 60);
       const { data: a } = await admin.from("ros_analyses").select("id, title, status, eksempel").eq("id", analyseId).eq("user_id", user.id).maybeSingle();
       if (!a || a.eksempel) throw new HttpError(404, "Fant ikke analysen.");
-      if (a.status !== "ferdig") throw new HttpError(409, "Analysen må være ferdig før du kan kjøpe engelske sammendrag.");
-      const mva = Math.round(ENGELSK_TOTAL_ORE * inn.mva_prosent / (100 + inn.mva_prosent));
-      const netto = ENGELSK_TOTAL_ORE - mva;
+      if (a.status !== "ferdig") throw new HttpError(409, "Analysen må være ferdig før du kan kjøpe dette.");
+      const mva = Math.round(t.total_ore * inn.mva_prosent / (100 + inn.mva_prosent));
+      const netto = t.total_ore - mva;
       const { data: kjop, error } = await admin.from("kjop").insert({
         user_id: user.id, epost: user.email, navn: prof?.full_name ?? null, organisasjon: prof?.organization ?? null,
-        antall: 1, pris_ore_eks_mva: netto, rabatt_ore: 0, mva_ore: mva, total_ore: ENGELSK_TOTAL_ORE,
-        leverandor: "stripe", produkt: "engelsk", analyse_id: a.id,
+        antall: 1, pris_ore_eks_mva: netto, rabatt_ore: 0, mva_ore: mva, total_ore: t.total_ore,
+        leverandor: "stripe", produkt, analyse_id: a.id,
       }).select("id").single();
       if (error) { console.error(error); throw new HttpError(500, "Kunne ikke registrere kjøpet."); }
       const origin = req.headers.get("origin") ?? "";
       const base = ALLOWED_ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : ALLOWED_ORIGINS[0];
-      const tilbake = `${base}/ros.html?id=${encodeURIComponent(a.id)}`;
+      const tilbake = `${base}/ros.html?id=${encodeURIComponent(a.id)}${t.retur}`;
       const s = await stripe("checkout/sessions", {
         mode: "payment",
         locale: "nb",
@@ -193,9 +201,9 @@ async function handle(req: Request, user: any, b: any) {
         "payment_intent_data[metadata][kjop_id]": kjop.id,
         "line_items[0][quantity]": "1",
         "line_items[0][price_data][currency]": "nok",
-        "line_items[0][price_data][unit_amount]": String(ENGELSK_TOTAL_ORE),
-        "line_items[0][price_data][product_data][name]": `${ENGELSK_ANTALL} engelske sammendrag – Arros`,
-        "line_items[0][price_data][product_data][description]": `${ENGELSK_ANTALL} engelske sammendrag som kan brukes på alle analysene dine. ` +
+        "line_items[0][price_data][unit_amount]": String(t.total_ore),
+        "line_items[0][price_data][product_data][name]": t.navn,
+        "line_items[0][price_data][product_data][description]": `${t.beskrivelse} ` +
           `${(netto / 100).toLocaleString("nb-NO", { minimumFractionDigits: 2 })} kr + ${inn.mva_prosent} % mva`,
         success_url: `${tilbake}&betalt=${kjop.id}`,
         cancel_url: `${tilbake}&avbrutt=${kjop.id}`,

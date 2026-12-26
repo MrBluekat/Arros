@@ -175,6 +175,9 @@
       const en = p?.engelsk_kreditt ?? 0;
       $("acc-engelsk").textContent = String(en);
       $("acc-engelsk-dt").hidden = $("acc-engelsk-dd").hidden = en < 1;
+      const op = p?.oppdatering_kreditt ?? 0;
+      $("acc-oppd").textContent = String(op);
+      $("acc-oppd-dt").hidden = $("acc-oppd-dd").hidden = op < 1;
       const c = p?.role === "admin" ? 0 : (p?.ros_credits ?? 0);
       $("til-gode").hidden = c < 1;
       $("til-gode").textContent = c === 1 ? "Du har 1 analyse til gode" : `Du har ${c} analyser til gode`;
